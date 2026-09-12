@@ -171,14 +171,12 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         if not entry:
             raise ValueError(f"Unknown supplier: {supplier_code}")
 
-        db_category_map = None
+        # DB mappings first: install the strictly supplier-scoped, ID-based
+        # resolver (no category map / name fallback).
         try:
             resolver = MappingResolver(supplier_code)
             if resolver.has_rules():
                 set_db_resolver(resolver)
-                cat_map = resolver.build_category_map()
-                if cat_map:
-                    db_category_map = cat_map
         except Exception:
             set_db_resolver(None)
 
@@ -199,8 +197,7 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
 
         progress("authenticating", 0, 0, 0, 0, 0, 0, "Авторизація...")
         progress("downloading", 0, 0, 0, 0, 0, 0, "Завантаження каталогу...")
-        importer_kwargs = {"category_map": db_category_map}
-        importer = entry["importer"](**importer_kwargs)
+        importer = entry["importer"]()
 
         # ── Step 1: Synchronize supplier dictionaries ───────────────────────
         # Download/parse the feed and upsert supplier_categories /

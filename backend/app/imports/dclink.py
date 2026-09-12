@@ -24,7 +24,6 @@ from app.imports.attribute_processor import (
 from app.imports.pricing_service import (
     calculate_price, calculate_old_price, find_markup_multiplier, get_usd_rate,
 )
-from app.imports.category_utils import resolve_category_path
 from app.imports.import_stats import ImportStats as SharedImportStats
 from app.core.config import settings
 from app.services.seo import generate_product_seo
@@ -118,11 +117,10 @@ class DCLinkImporter:
     SUPPLIER_CODE = "dclink"
 
     def __init__(self, feed_path: str = None, categories_path: str = None,
-                 category_map: dict = None, resolver=None):
+                 resolver=None):
         self.feed_path = feed_path
         self.categories_path = categories_path
         self.stats = ImportStats()
-        self.category_map = dict(category_map) if category_map else {}
         self.resolver = resolver
 
     def _login(self) -> str:
@@ -373,16 +371,14 @@ class DCLinkImporter:
             category_name = dc_cat_map.get(category_id, "")
 
             # Resolve category BEFORE price calculation.
-            # Unmapped categories are skipped (not failed).
+            # Strictly ID-based, supplier-scoped: supplier + category_id ->
+            # supplier-specific mapping -> internal category.  There is NO
+            # category-name fallback: an unmapped category is skipped
+            # (not failed) and reported.
             category_path = None
             resolver = getattr(self, "resolver", None)
             if resolver is not None and category_id:
                 category_path = resolver.resolve_category(external_id=category_id)
-            if category_path is None:
-                try:
-                    category_path = resolve_category_path(category_name, self.category_map, sku=sku)
-                except (ValueError, KeyError):
-                    pass
             if category_path is None:
                 self.stats.record_unmapped_category(
                     name=category_name,

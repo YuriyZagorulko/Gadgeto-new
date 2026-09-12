@@ -1,11 +1,19 @@
 """
 Database-backed mapping resolution for supplier imports.
 
-Priority (highest first):
+Category resolution (strictly supplier-scoped, ID-based):
+    supplier + external_category_id  ->  supplier-specific category mapping
+    ->  internal Gadgeto category
+
+There are NO global category mappings and NO category-name fallback at
+import time.  A supplier category either resolves through its own
+supplier-specific mapping or stays UNMAPPED.
+
+Attribute/value resolution priority (highest first):
     1. external-ID mapping (supplier attribute/value ID from the feed)
     2. category-specific supplier mapping   (attribute_mappings.category_id = X)
     3. supplier-specific mapping            (supplier_attributes.supplier_id = <sid>)
-    4. global mapping                       (supplier_id IS NULL)
+    4. global mapping                       (supplier_attributes.supplier_id IS NULL)
 
 External-ID resolution rules (per supplier capability):
   - Brain:       supplier_id + external_id   (category, attribute, value)
@@ -13,9 +21,8 @@ External-ID resolution rules (per supplier capability):
   - IT-Link:     category: supplier_id + external_id;  attr/value: name-based (no stable IDs)
 
 When an external ID is provided to the resolver, it is the primary identity.
-Name-based resolution is ONLY used when:
-  - the supplier does not provide stable IDs (IT-Link attributes/values), OR
-  - the caller explicitly resolves by name (backward-compatible path).
+Name-based resolution is ONLY used for supplier attributes/values of
+ID-less suppliers (IT-Link attr/value) — never for categories.
 
 The resolver preloads every rule once per importer run, so resolution cost is
 in-memory -- same model the legacy JSON loader used.
@@ -135,41 +142,37 @@ class MappingResolver:
                             self.values_by_ext[vk] = ventry
 
             # -- categories ------------------------------------------------
+            # Strictly supplier-scoped: only mappings that belong to this
+            # supplier.  No global (supplier_id IS NULL) category rows exist.
             cur.execute(
                 """SELECT sc.id AS sc_id, sc.supplier_name AS raw,
                           sc.external_id,
                           m.is_active, m.category_id,
-                          c.name AS internal_name,
-                          (sc.supplier_id IS NOT NULL) AS specific
-                   FROM category_mappings m
-                   JOIN supplier_categories sc ON sc.id = m.supplier_category_id
-                   LEFT JOIN suppliers s ON s.id = sc.supplier_id
-                   LEFT JOIN categories c ON c.id = m.category_id
-                   WHERE sc.supplier_id IS NULL OR s.code = %s""",
+                          c.name AS internal_name
+                    FROM category_mappings m
+                    JOIN supplier_categories sc ON sc.id = m.supplier_category_id
+                    JOIN suppliers s ON s.id = sc.supplier_id
+                    LEFT JOIN categories c ON c.id = m.category_id
+                    WHERE s.code = %s""",
                 (self.supplier_code,),
             )
             for r in cur.fetchall():
                 raw_name = r["raw"].strip()
-                prev = self.cats.get(raw_name)
-                if prev is not None and prev["specific"] and not r["specific"]:
-                    continue
                 centry = {
                     "sc_id": r["sc_id"],
                     "category_id": r["category_id"],
                     "internal_name": r["internal_name"],
                     "active": r["is_active"],
-                    "specific": r["specific"],
+                    "specific": True,
                 }
                 self.cats[raw_name] = centry
 
-                # External-ID map for category
+                # External-ID map for category (ID-only resolution)
                 ext_id = r["external_id"]
                 if ext_id is not None:
                     ext_id = ext_id.strip()
                     if ext_id:
-                        prev_ext = self.cats_by_ext.get(ext_id)
-                        if prev_ext is None or (r["specific"] and not prev_ext.get("specific")):
-                            self.cats_by_ext[ext_id] = centry
+                        self.cats_by_ext[ext_id] = centry
         finally:
             conn.close()
 
@@ -178,32 +181,28 @@ class MappingResolver:
         """False => caller should fall back to the legacy JSON pipeline."""
         return bool(self.attrs or self.values or self.cats)
 
-    def resolve_category(self, external_id: str | None = None,
-                         name: str | None = None) -> str | None:
-        """Resolve a supplier category to an internal category name.
+    def resolve_category(self, external_id: str | None = None) -> str | None:
+        """Resolve a supplier category by its external ID (ID-only).
+
+        The resolution is supplier-scoped: only this supplier's own
+        category mappings participate.  There is deliberately NO
+        category-name fallback — an unknown/disabled/NULL-target mapping
+        yields None (UNMAPPED), never a name-based guess.
 
         Args:
             external_id: Supplier's stable category ID.
-            name: Supplier category name (used when external_id is absent).
 
         Returns:
-            Internal category name, or None if the source category is unmapped.
+            Internal category name, or None if the source category is
+            unmapped / the mapping is disabled / the target is pending.
         """
-        # ID-first: external_id provided -> resolve by ID only
-        if external_id is not None and str(external_id).strip():
-            eid = str(external_id).strip()
-            entry = self.cats_by_ext.get(eid)
-            if entry is not None and entry["active"] and entry["internal_name"]:
-                return entry["internal_name"]
-            return None  # ID expected but no mapping -> unmapped
-
-        # Name-based fallback (IT-Link categories, or backward compat)
-        if name is not None:
-            key = name.strip()
-            entry = self.cats.get(key)
-            if entry is not None and entry["active"] and entry["internal_name"]:
-                return entry["internal_name"]
-        return None
+        if external_id is None or not str(external_id).strip():
+            return None
+        eid = str(external_id).strip()
+        entry = self.cats_by_ext.get(eid)
+        if entry is not None and entry["active"] and entry["internal_name"]:
+            return entry["internal_name"]
+        return None  # ID expected but no (active, resolved) mapping -> unmapped
 
     def process_attribute(self, supplier_name: str, supplier_value: str,
                           category_id: int | None = None,
@@ -278,22 +277,3 @@ class MappingResolver:
                 return ATTR_SKIP
             return (internal, ventry["value_name"] or value)
         return ATTR_UNKNOWN_VALUE
-
-    def build_category_map(self) -> dict:
-        """{raw_category: internal_category_name} for active, resolved rows."""
-        return {
-            raw: entry["internal_name"]
-            for raw, entry in self.cats.items()
-            if entry["active"] and entry["internal_name"]
-        }
-
-    @staticmethod
-    def category_map_for(supplier_code: str) -> "dict | None":
-        """Convenience: DB-derived map, or None when the DB holds no rules."""
-        try:
-            resolver = MappingResolver(supplier_code)
-        except Exception:
-            return None
-        if not resolver.cats:
-            return None
-        return resolver.build_category_map()

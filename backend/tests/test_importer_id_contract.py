@@ -36,8 +36,8 @@ class CapturingResolver:
         })
         return (name, value)
 
-    def resolve_category(self, external_id=None, name=None):
-        return None  # force name-based fallback path in importers
+    def resolve_category(self, external_id=None):
+        return None  # force the UNMAPPED path in importers (no name fallback)
 
 
 # ===================== DC-Link ==============================================

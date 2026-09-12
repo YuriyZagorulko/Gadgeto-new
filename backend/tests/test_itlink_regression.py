@@ -27,14 +27,14 @@ def test_category_path_assigned_before_use():
 
     assert "category_path" in names_in_body,         "category_path must be referenced in parse_offers"
 
-    # Now check ordering: find the resolve_category_path CALL
+    # New contract (migration 046): find the resolver.resolve_category CALL
     # and verify it comes BEFORE the first usage in calculate_price/find_markup_multiplier
     # We do this by checking the AST line numbers
     assign_line = None
     first_calculate_price_use = None
 
     for node in ast.walk(parse_offers):
-        # Find assignment to category_path via resolve_category_path
+        # Find assignment to category_path via resolver.resolve_category
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id == "category_path":
@@ -45,7 +45,7 @@ def test_category_path_assigned_before_use():
                             func_name = func.attr
                         elif isinstance(func, ast.Name):
                             func_name = func.id
-                        if func_name and "resolve_category_path" in func_name:
+                        if func_name and "resolve_category" in func_name:
                             assign_line = node.lineno
 
         # Find usage of category_path as Name (not target)
@@ -62,9 +62,27 @@ def test_category_path_assigned_before_use():
                 if first_calculate_price_use is None or node.lineno < first_calculate_price_use:
                     first_calculate_price_use = node.lineno
 
-    assert assign_line is not None,         "category_path must be assigned via resolve_category_path() in parse_offers"
+    assert assign_line is not None,         "category_path must be assigned via resolver.resolve_category() in parse_offers"
     assert first_calculate_price_use is not None,         "category_path must be used in parse_offers"
-    assert assign_line < first_calculate_price_use,         f"BUG: category_path assigned at line {assign_line} but "         f"first used at line {first_calculate_price_use}. "         "Move resolve_category_path() BEFORE price calculation."
+    assert assign_line < first_calculate_price_use,         f"BUG: category_path assigned at line {assign_line} but "         f"first used at line {first_calculate_price_use}. "         "Move resolver.resolve_category() BEFORE price calculation."
+
+
+def test_itlink_no_name_fallback():
+    """Migration 046 contract: IT-Link must not use a category-name fallback.
+
+    parse_offers resolves categories strictly through the resolver's
+    external-ID map — no resolve_category_path import, no name-keyed
+    category_map.
+    """
+    with open(_ITLINK_PATH, "r") as f:
+        tree = ast.parse(f.read())
+    module_src = open(_ITLINK_PATH).read()
+    assert "resolve_category_path" not in module_src,         "IT-Link must not resolve categories by name (migration 046)"
+    assert "category_map" not in module_src,         "IT-Link must not carry a name-keyed category_map (migration 046)"
+    # the file must still parse and define parse_offers
+    found = any(isinstance(n, ast.FunctionDef) and n.name == "parse_offers"
+                for n in ast.walk(tree))
+    assert found
 
 
 def test_itlink_import_stats_alias():

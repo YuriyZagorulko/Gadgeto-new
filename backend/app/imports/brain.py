@@ -50,7 +50,6 @@ from app.imports.attribute_processor import (
     ATTR_UNKNOWN_NAME,
     ATTR_UNKNOWN_VALUE,
 )
-from app.imports.category_utils import resolve_category_path
 from app.imports.import_stats import ImportStats as SharedImportStats
 from app.imports.pricing_service import calculate_price, calculate_old_price, find_markup_multiplier
 from app.core.config import settings
@@ -520,7 +519,7 @@ class BrainImporter:
 
     Usage (via the shared import pipeline)::
 
-        importer = BrainImporter(category_map=db_category_map)
+        importer = BrainImporter()
         stats = importer.run("full")   # stats.products is a generator
 
     The importer walks top-level BRAIN categories (each fetch covers the
@@ -534,12 +533,10 @@ class BrainImporter:
     SUPPLIER_CODE = SUPPLIER_CODE
 
     def __init__(self, feed_path: str = None, categories_path: str = None,
-                 category_map: dict = None, client: Optional[BrainClient] = None,
-                 resolver=None):
+                 client: Optional[BrainClient] = None, resolver=None):
         self.feed_path = feed_path
         self.categories_path = categories_path
         self.stats = ImportStats()
-        self.category_map = dict(category_map) if category_map else {}
         self.client = client
         self.resolver = resolver
         # categoryID -> category name
@@ -1050,9 +1047,10 @@ class BrainImporter:
 
         # Resolve category BEFORE price calculation (established convention).
         # Unmapped categories are skipped, not failed.
-        # V2 precedence: VIRTUAL resolves locally through realcat first;
-        # then ID-first resolver (supplier_id=3 + external_id, never name);
-        # unmapped/EXCLUDE -> record + skip (never silently import).
+        # Strictly ID-based, supplier-scoped: VIRTUAL resolves locally through
+        # realcat first, then the resolver (supplier_id=3 + external_id).
+        # There is NO category-name fallback: an unmapped/EXCLUDE category is
+        # recorded + skipped (never silently imported).
         raw_cat_id = item.get("categoryID")
         try:
             raw_cat_int = int(raw_cat_id) if raw_cat_id is not None else None
@@ -1061,20 +1059,12 @@ class BrainImporter:
         real_id = self._resolve_real_category(raw_cat_int)
         cat_name = self._cat_name_by_id.get(real_id, "") if real_id is not None else ""
 
-        # ID-first category resolution: use the resolver if available and it has
-        # ID-based mappings.  Falls back to the name-based category_map during
-        # the transition period (before ID mappings are populated).
         category_path = None
         resolver = getattr(self, "resolver", None)
         if resolver is not None and real_id is not None:
             try:
                 category_path = resolver.resolve_category(external_id=str(real_id))
             except Exception:
-                category_path = None
-        if category_path is None and cat_name:
-            try:
-                category_path = resolve_category_path(cat_name, self.category_map, sku=sku)
-            except (ValueError, KeyError):
                 category_path = None
         if category_path is None:
             self.stats.record_unmapped_category(

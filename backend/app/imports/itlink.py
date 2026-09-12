@@ -16,7 +16,6 @@ from app.imports.attribute_processor import (
     ATTR_UNKNOWN_NAME,
     ATTR_UNKNOWN_VALUE,
 )
-from app.imports.category_utils import resolve_category_path
 from app.imports.import_stats import ImportStats as SharedImportStats
 from app.imports.pricing_service import calculate_price, calculate_old_price, find_markup_multiplier
 from app.core.config import settings
@@ -88,11 +87,9 @@ class ITLinkImporter:
     SKU_PREFIX = "ITL-"
     SUPPLIER_CODE = "itlink"
 
-    def __init__(self, feed_path: str = None, category_map: dict = None,
-                 resolver=None):
+    def __init__(self, feed_path: str = None, resolver=None):
         self.feed_path = feed_path
         self.stats = ImportStats()
-        self.category_map = dict(category_map) if category_map else {}
         self.resolver = resolver
 
     def download_feed(self) -> str:
@@ -158,22 +155,17 @@ class ITLinkImporter:
             available = (offer.findtext("available", "") or "").strip()
 
             # Resolve category BEFORE price calculation.
-            # Unmapped categories are skipped (not failed).
+            # Strictly ID-based, supplier-scoped: supplier + categoryId ->
+            # supplier-specific mapping -> internal category.  There is NO
+            # category-name fallback: an unmapped category is skipped
+            # (not failed) and reported.
             category_id = offer.findtext("categoryId", "")
             category_name = xml_categories.get(category_id, "")
-            # ID-first: resolver result (wins if present).
-            resolved_path = None
+            category_path = None
             _cat_ext_id = str(category_id).strip() if category_id else ""
             resolver = getattr(self, "resolver", None)
             if resolver is not None and _cat_ext_id:
-                resolved_path = resolver.resolve_category(external_id=_cat_ext_id)
-            # Name-based fallback (assign category_path first).
-            try:
-                category_path = resolve_category_path(category_name, self.category_map)
-            except (ValueError, KeyError):
-                category_path = None
-            if resolved_path:
-                category_path = resolved_path
+                category_path = resolver.resolve_category(external_id=_cat_ext_id)
             if category_path is None:
                 self.stats.record_unmapped_category(
                     name=category_name,

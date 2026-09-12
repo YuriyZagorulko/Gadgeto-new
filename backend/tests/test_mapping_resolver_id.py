@@ -61,18 +61,26 @@ def test_category_id_null_target():
 
 
 def test_category_no_id_name_based():
-    """No external_id -> name-based resolution works."""
+    pass
+
+
+def test_category_no_id_cannot_resolve_by_name():
+    """No external_id -> UNMAPPED even when the name is mapped.
+
+    Category resolution is strictly ID-based: the name-keyed cats map is
+    diagnostics-only and never used as a runtime fallback.
+    """
     r = _make_resolver(
         cats={"Ноутбуки": {"active": True, "internal_name": "Ноутбуки"}},
     )
-    result = r.resolve_category(name="Ноутбуки")
-    assert result == "Ноутбуки"
+    assert r.resolve_category() is None
+    assert r.resolve_category(external_id="") is None
 
 
 def test_category_no_id_name_missing():
-    """No external_id, name not in map -> UNMAPPED."""
+    """No external_id, nothing loaded -> UNMAPPED."""
     r = _make_resolver(cats={})
-    result = r.resolve_category(name="Unknown")
+    result = r.resolve_category()
     assert result is None
 
 
@@ -243,14 +251,18 @@ def test_empty_name_or_value():
     assert r.process_attribute("", "") == ATTR_SKIP
 
 
-def test_category_both_id_and_name():
-    """When both external_id and name are provided, external_id wins."""
+def test_category_inactive_id_not_fall_through_to_name():
+    """A disabled mapping never resurrects through another mapping.
+
+    The entry is ID-keyed only — with the mapping inactive the ID yields
+    None, and a name-keyed entry for the same category cannot take over.
+    """
     r = _make_resolver(
-        cats_by_ext={"123": {"active": True, "internal_name": "ID-based"}},
+        cats_by_ext={"123": {"active": False, "internal_name": "ID-based"}},
         cats={"Name-based": {"active": True, "internal_name": "Name-based"}},
     )
-    result = r.resolve_category(external_id="123", name="Name-based")
-    assert result == "ID-based"  # ID wins
+    result = r.resolve_category(external_id="123")
+    assert result is None  # disabled ID mapping -> UNMAPPED, no name takeover
 
 
 def test_attr_inactive_skipped():

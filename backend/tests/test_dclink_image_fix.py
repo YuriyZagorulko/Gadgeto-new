@@ -188,10 +188,14 @@ def test_parse_products_marks_out_of_stock():
     # Patch dependencies used inside parse_products.
     imp._pick_price = lambda item, category_path=None: 1000
     imp._process_attributes = lambda raw, sku="", category_id=None: ([], [], [])
-    imp.category_map = {}
 
-    # resolve_category_path is imported as module-level name; patch it.
-    dclink.resolve_category_path = lambda name, map, sku="": "Тест Категорія"
+    # Migration 046: categories resolve strictly through the resolver's
+    # external-ID map (supplier + category_id -> internal category).
+    class StubResolver:
+        def resolve_category(self, external_id=None):
+            return "Тест Категорія" if external_id == "11" else None
+
+    imp.resolver = StubResolver()
 
     # The internal-category DB lookup inside parse_products is wrapped in
     # try/except and degrades to _internal_cat_id=None on failure.
@@ -210,8 +214,12 @@ def test_parse_products_marks_in_stock():
 
     imp._pick_price = lambda item, category_path=None: 1000
     imp._process_attributes = lambda raw, sku="", category_id=None: ([], [], [])
-    imp.category_map = {}
-    dclink.resolve_category_path = lambda name, map, sku="": "Тест Категорія"
+
+    class StubResolver:
+        def resolve_category(self, external_id=None):
+            return "Тест Категорія" if external_id == "11" else None
+
+    imp.resolver = StubResolver()
 
     feed = [{"articul": "R80", "name": "Bloody R80",
              "category_id": "11", "stocks": [1000], "available": {"1000": "*"}}]
@@ -219,3 +227,31 @@ def test_parse_products_marks_in_stock():
     assert len(items) == 1
     assert items[0].in_stock is True, \
         "stocks=[1000] must be interpreted as in stock"
+
+
+def test_parse_products_no_name_fallback_for_unmapped():
+    """Migration 046 contract: an unmapped DC-Link category is skipped.
+
+    Even with the feed carrying the category name, parse_products must NOT
+    import a product whose category has no ID-based mapping.
+    """
+    dclink = _load_module("dclink_parse3", _DCLINK_PATH)
+    imp = dclink.DCLinkImporter()
+
+    imp._pick_price = lambda item, category_path=None: 1000
+    imp._process_attributes = lambda raw, sku="", category_id=None: ([], [], [])
+
+    class EmptyResolver:
+        def resolve_category(self, external_id=None):
+            return None  # nothing mapped
+
+    imp.resolver = EmptyResolver()
+
+    stats = imp.stats
+    feed = [{"articul": "R80", "name": "Bloody R80",
+             "category_id": "11", "stocks": [1000], "available": []}]
+    items = list(imp.parse_products(feed, {"11": "Миші"}))
+    assert items == [], \
+        "an unmapped category must never import through name matching"
+    assert stats.skipped == 1
+    assert "Миші" in stats.unmapped_categories

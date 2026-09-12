@@ -162,17 +162,35 @@ CATEGORY_MAP = {"Ноутбуки": "Ноутбуки", "Ігрові ноутб
                 "Телефони": "Смартфони"}
 
 
-def make_importer(brain, client, category_map=CATEGORY_MAP):
-    importer = brain.BrainImporter(category_map=category_map, client=client)
+def _stub_brain_resolver(resolvable: dict):
+    """Supplier-scoped ID-based category resolver stub.
+
+    Mirrors MappingResolver.resolve_category(external_id=...) — strictly
+    external-ID based, never name-based (migration 046).
+    """
+
+    class StubBrainResolver:
+        def resolve_category(self, external_id=None):
+            return resolvable.get(str(external_id).strip()) if external_id else None
+
+    return StubBrainResolver()
+
+
+def make_importer(brain, client, resolvable=None):
+    importer = brain.BrainImporter(client=client)
     # Pre-seed the internal category-id cache so normalization never
     # touches a real database in unit tests.
     for internal in ("Ноутбуки", "Смартфони"):
         importer._internal_cat_ids[internal] = None
+    # Default: supplier + external ID -> internal category (ID-based only).
+    importer.resolver = _stub_brain_resolver(
+        resolvable if resolvable is not None else
+        {"10": "Ноутбуки", "12": "Ноутбуки", "11": "Смартфони"})
     return importer
 
 
-def run_import(brain, client, category_map=CATEGORY_MAP):
-    importer = make_importer(brain, client, category_map=category_map)
+def run_import(brain, client, resolvable=None):
+    importer = make_importer(brain, client, resolvable=resolvable)
     stats = importer.run("full")
     products = list(stats.products)
     return importer, stats, products
@@ -285,21 +303,37 @@ def test_attribute_mapping_through_resolver(brain, fake_pricing, monkeypatch):
 
 
 def test_brain_category_mapping_isolated(brain, fake_pricing):
-    """Brain category mapping uses supplier-scoped map keys — a name mapped
-    for IT-Link semantics does not leak: only names in the Brain map apply."""
+    """Brain category mapping is supplier-scoped and ID-based — a name
+    mapped for IT-Link semantics does not leak: only external IDs in the
+    Brain resolver apply (migration 046)."""
     client = FakeBrainClient(
         categories=make_categories(),
         flat_pages={10: [make_product(1)], 11: [make_product(2, cat=11)]},
     )
-    # Only "Ноутбуки" mapped for Brain — "Телефони" intentionally not.
+    # Only external ID "10" mapped for Brain — "11" (Телефони) intentionally not.
     importer, stats, products = run_import(
-        brain, client, category_map={"Ноутбуки": "Ноутбуки"})
+        brain, client, resolvable={"10": "Ноутбуки"})
     assert [p.category_path for p in products] == ["Ноутбуки"]
     assert stats.skipped == 1
     assert "Телефони" in stats.unmapped_categories
     info = stats.unmapped_categories["Телефони"]
     assert info.supplier_item_id == "11"
     assert info.skus == ["BRA-S0000002"]
+
+
+def test_brain_same_name_different_supplier_no_leak(brain, fake_pricing):
+    """The same category NAME mapped for another supplier must NOT resolve
+    a Brain product — resolution is by external ID only (migration 046)."""
+    client = FakeBrainClient(
+        categories=make_categories(),
+        flat_pages={11: [make_product(2, cat=11)]},
+    )
+    # Brain resolver has nothing mapped; the product's category name
+    # ("Телефони") is mapped for other suppliers — must still be skipped.
+    importer, stats, products = run_import(brain, client, resolvable={})
+    assert products == []
+    assert stats.skipped == 1
+    assert "Телефони" in stats.unmapped_categories
 
 
 # -------------------------------------------------------- streaming & paging

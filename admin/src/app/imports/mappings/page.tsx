@@ -56,8 +56,10 @@ type Row = {
   holder_name?: string | null;
   catalog_item_id: number | null;
   catalog_name: string | null;
+  supplier_external_id?: string | null;
   category_id?: number | null;
   internal_category_name?: string | null;
+  internal_category_parent_id?: number | null;
 };
 type ListResp = { items: Row[]; total: number; page: number; per_page: number };
 type Opt = { id: number; name: string };
@@ -296,6 +298,10 @@ const openCreate = () => {
       if (kind === 'values' && !fParentName.trim()) {
         toast.push('error', "Вкажіть атрибут, до якого належить значення"); return;
       }
+      if (kind === 'categories' && !fScope) {
+        toast.push('error', "Оберіть постачальника — маппінг категорій завжди прив'язаний до постачальника");
+        return;
+      }
       if (fActive && !catId) {
         toast.push('error', "Оберіть внутрішній об'єкт або статус «Не імпортувати»");
         return;
@@ -422,7 +428,7 @@ const openCreate = () => {
           <label className="block text-xs text-gray-500 mb-1">Область</label>
           <Select value={fScope} onChange={(e) => setFScope(e.target.value)}>
             <option value="">Усі</option>
-            <option value="global">Глобальний</option>
+            {kind !== 'categories' && <option value="global">Глобальний</option>}
             {suppliers.map((sp) => <option key={sp.code} value={sp.code}>{sp.name}</option>)}
           </Select>
         </div>
@@ -455,7 +461,8 @@ const openCreate = () => {
                 <Th>
                   <button type="button" onClick={() => toggleSort('supplier')}
                     className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-gray-800">
-                    Область<span className="text-[10px]" aria-hidden>{sortIndicator('supplier')}</span>
+                    {kind === 'categories' ? 'Постачальник' : 'Область'}
+                    <span className="text-[10px]" aria-hidden>{sortIndicator('supplier')}</span>
                   </button>
                 </Th>
                 {kind === 'values' && (
@@ -501,19 +508,30 @@ const openCreate = () => {
               <tr key={row.id} className="hover:bg-gray-50">
                 <Td className="font-mono text-xs text-gray-400">{row.id}</Td>
                 <Td className="text-sm">
-                  {row.is_global
-                    ? <Badge tone="blue">Глобальний</Badge>
-                    : <>{row.supplier_name}
-                        <span className="block font-mono text-[10px] text-gray-400">{row.supplier_code}</span></>}
+                  {kind === 'categories'
+                    ? <>{row.supplier_name}
+                        <span className="block font-mono text-[10px] text-gray-400">{row.supplier_code}</span></>
+                    : row.is_global
+                      ? <Badge tone="blue">Глобальний</Badge>
+                      : <>{row.supplier_name}
+                          <span className="block font-mono text-[10px] text-gray-400">{row.supplier_code}</span></>}
                 </Td>
                 {kind === 'values' && (
                   <Td className="text-sm break-all max-w-[200px]">
                     {row.holder_name || <span className="text-gray-400">—</span>}
                   </Td>
                 )}
-                <Td className="text-sm break-all max-w-[280px]">{row.supplier_item_name}</Td>
                 <Td className="text-sm break-all max-w-[280px]">
-                  {row.catalog_name || <span className="text-gray-400">—</span>}
+                  {kind === 'categories'
+                    ? <><span className="font-mono text-gray-500">{row.supplier_external_id || `#${row.supplier_item_id}`}</span> — {row.supplier_item_name}</>
+                    : row.supplier_item_name}
+                </Td>
+                <Td className="text-sm break-all max-w-[280px]">
+                  {kind === 'categories'
+                    ? row.catalog_item_id
+                      ? <><span className="font-mono text-gray-500">{row.catalog_item_id}</span> — {buildCatPath(row.catalog_item_id, internalCatOpts) || row.catalog_name}</>
+                      : <span className="text-gray-400">—</span>
+                    : row.catalog_name || <span className="text-gray-400">—</span>}
                 </Td>
                 <Td>
                   <button
@@ -568,6 +586,20 @@ const openCreate = () => {
               <div className="text-sm bg-gray-50 border border-gray-100 rounded px-3 py-2 w-full">
                 {editing.is_global ? 'Глобальний (усі постачальники)' : (editing.supplier_name + '')}
               </div>
+            ) : kind === 'categories' ? (
+              <>
+                <Select value={fScope} onChange={(e) => setFScope(e.target.value)} className="w-full">
+                  <option value="">Оберіть постачальника *</option>
+                  {suppliers.map((sp) => (
+                    <option key={sp.code} value={sp.code}>{sp.name} — тільки цей постачальник</option>
+                  ))}
+                </Select>
+                <p className="text-xs text-gray-400 mt-1">
+                  Маппінг категорій завжди належить конкретному постачальнику:
+                  категорія постачальника (за її external ID) → внутрішня категорія Gadgeto.
+                  Глобальних категорій не існує.
+                </p>
+              </>
             ) : (
               <>
                 <Select value={fScope} onChange={(e) => setFScope(e.target.value)} className="w-full">
@@ -577,7 +609,7 @@ const openCreate = () => {
                   ))}
                 </Select>
                 <p className="text-xs text-gray-400 mt-1">
-                  За замовчуванням маппінг створюється глобальним. Постачальник обирається
+                  За замовчуванням маппінг атрибутів створюється глобальним. Постачальник обирається
                   лише для точкового перевизначення.
                 </p>
               </>
@@ -631,8 +663,10 @@ const openCreate = () => {
               <Select value={fCatalogId} className="w-full"
                 onChange={(e) => setFCatalogId(e.target.value)}>
                 <option value="">Оберіть…</option>
-                {(kind === 'categories' ? cats : attrs).map((o) => (
-                  <option key={o.id} value={o.id}>{o.name}</option>
+                {(kind === 'categories' ? internalCatOpts : attrs).map((o) => (
+                  <option key={o.id} value={o.id}>{kind === 'categories'
+                    ? `${o.id} — ${buildCatPath(o.id, internalCatOpts)}`
+                    : o.name}</option>
                 ))}
               </Select>
             </div>
@@ -690,6 +724,17 @@ const openCreate = () => {
 
 
 
+// ===================== Helper: internal category path from parent_id tree =====
+function buildCatPath(catId: number | null | undefined, cats: CatOpt[]): string {
+  if (catId == null) return '';
+  const parts: string[] = [];
+  let current = cats.find(c => c.id === catId);
+  while (current) {
+    parts.unshift(current.name);
+    current = current.parent_id ? cats.find(c => c.id === current!.parent_id) : null;
+  }
+  return parts.join(' → ');
+}
 
 
 

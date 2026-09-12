@@ -37,7 +37,10 @@ _LIST_SQL = {
         "joins": """JOIN supplier_categories sc ON sc.id = m.supplier_category_id
                     LEFT JOIN suppliers s ON s.id = sc.supplier_id
                     LEFT JOIN categories c ON c.id = m.category_id""",
-        "select_names": "sc.supplier_name AS supplier_item_name, c.name AS catalog_name,\n                         (sc.supplier_id IS NULL) AS is_global, sc.external_id AS supplier_external_id",
+        "select_names": "sc.supplier_name AS supplier_item_name, "
+                        "c.name AS catalog_name, "
+                        "sc.external_id AS supplier_external_id, "
+                        "c.parent_id AS internal_category_parent_id",
         "search": ["sc.supplier_name", "s.code", "c.name"],
         "sort": {
             "id": "m.id", "supplier": "s.name", "supplier_code": "s.code",
@@ -120,6 +123,7 @@ def lookup_supplier_categories(
                          "WHERE cm.supplier_category_id=sc.id)") if unmapped else "true"
         where = " AND ".join(conds)
         sql = f"""SELECT sc.id, sc.supplier_id, sc.supplier_name,
+                         sc.external_id,
                          cm.id AS mapping_id, c.name AS catalog_name
                   FROM supplier_categories sc
                   LEFT JOIN category_mappings cm ON cm.supplier_category_id=sc.id
@@ -1595,14 +1599,26 @@ def create_mapping(kind: str, body: MappingCreate, user: dict = Depends(require_
             if not row:
                 raise HTTPException(status_code=404, detail="Запис постачальника не знайдено")
             sid, s_item_id = row["supplier_id"], row["id"]
+            if kind == "categories" and sid is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Маппінг категорій завжди належить постачальнику — "
+                           "глобальні категорії видалено (міграція 046)")
         else:
-            # Global mapping by default: no supplier required.
+            # Global mappings remain possible for supplier attributes/values
+            # (ID-less suppliers).  Category mappings are ALWAYS
+            # supplier-owned: there is no global category mapping.
             name = (body.supplier_item_name or "").strip()
             if not name:
                 raise HTTPException(status_code=422,
                                     detail="Вкажіть запис постачальника")
             code = (body.supplier_code or "").strip() or None
             sid = None
+            if code is None and kind == "categories":
+                raise HTTPException(
+                    status_code=422,
+                    detail="Оберіть постачальника — маппінг категорій завжди "
+                           "прив'язаний до постачальника")
             if code is not None:
                 if code not in SYSTEM_SUPPLIERS:
                     raise HTTPException(status_code=400,
