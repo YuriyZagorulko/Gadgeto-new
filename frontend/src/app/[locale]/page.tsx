@@ -6,22 +6,23 @@ import { routing } from '@/i18n/routing';
 import ProductCard from '@/components/ProductCard';
 import HomepageSlider from '@/components/HomepageSlider';
 import HomepageViewedProducts from '@/components/HomepageViewedProducts';
+import HomepageCategorySidebar from '@/components/HomepageCategorySidebar';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://backend:8000').replace(/\/+$/, '');
 
 interface Slide { id: number; image: string; title: string | null; subtitle: string | null; button_text: string | null; url: string; }
 interface Product { id: number; sku?: string; name: string; slug: string; price: number; old_price?: number | null; stock_status?: string; image?: string; brand?: string; }
-interface Category { id: number; name: string; slug: string; parent_id: number | null; product_count?: number; children?: Category[]; }
+interface Category { id: number; name: string; slug: string; parent_id: number | null; product_count: number; seo_title?: string; children?: Category[]; }
 
 async function getHomepageData() {
   try {
     const [homeRes, catsRes] = await Promise.all([
       fetch(new URL('/api/v1/home', API_BASE).toString(), { cache: 'no-store' }),
-      fetch(new URL('/api/v1/categories', API_BASE).toString(), { cache: 'no-store' }),
+      fetch(new URL('/api/v1/categories/homepage', API_BASE).toString(), { cache: 'no-store' }),
     ]);
     const home = homeRes.ok ? await homeRes.json() : { slides: [], recommended: [], new_arrivals: [] };
     const cats = catsRes.ok ? await catsRes.json() : { items: [] };
-    return { ...home, categories: (cats.items || []).filter((c: Category) => !c.parent_id).slice(0, 10) };
+    return { ...home, categories: cats.items || [] };
   } catch { return { slides: [], recommended: [], new_arrivals: [], categories: [] }; }
 }
 
@@ -38,24 +39,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       {/* Hero + Categories Sidebar */}
       <div className="max-w-7xl mx-auto px-4 pt-6">
         <div className="flex gap-4">
-          {/* Categories sidebar — desktop only */}
-          {categories.length > 0 && (
-            <aside className="hidden md:block w-56 shrink-0 bg-white rounded-lg border border-gray-200 p-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Категорії</h3>
-              <ul className="space-y-0.5">
-                {(categories as Category[]).map((cat) => (
-                  <li key={cat.id}>
-                    <Link href={`/catalog/${cat.slug}`} className="block text-sm py-1 text-gray-700 hover:text-blue-700 hover:bg-blue-50 rounded px-2 transition">
-                      {cat.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <Link href="/catalog" className="block text-xs text-blue-600 hover:underline mt-2 px-2">
-                Всі категорії →
-              </Link>
-            </aside>
-          )}
+          {/* Marketplace-style category sidebar — desktop only */}
+          <HomepageCategorySidebar categories={categories} />
 
           {/* Slider */}
           <div className="flex-1 min-w-0">

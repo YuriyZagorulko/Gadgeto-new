@@ -10,7 +10,6 @@ export default function Header() {
   const t = useTranslations('header');
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [categories, setCategories] = useState<any[]>([]);
   const [user, setUser] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const initSession = useCartStore((s) => s.initSession);
@@ -50,7 +49,6 @@ export default function Header() {
   }, []);
 
   useEffect(() => {
-    fetch('/api/categories').then(r => r.json()).then(d => setCategories(d.items || [])).catch(() => {});
     fetchUser();
 
     // Initialise cart session and sync with backend
@@ -83,9 +81,6 @@ export default function Header() {
           <div className="flex items-center justify-between h-16">
             <Link href="/" className="text-2xl font-bold text-blue-700">Gadgeto</Link>
             <nav className="hidden md:flex items-center gap-6 text-sm">
-              {categories.slice(0, 3).map((c: any) => (
-                <Link key={c.slug} href={`/catalog/${c.slug}`} className="hover:text-blue-600 transition">{c.name}</Link>
-              ))}
             </nav>
             <SearchBox
               wrapperClassName="hidden md:flex items-center gap-2 flex-1 max-w-[600px]"
@@ -136,9 +131,6 @@ export default function Header() {
           </div>
           {menuOpen && (
             <div className="md:hidden pb-4 space-y-2">
-              {categories.slice(0, 6).map((c: any) => (
-                <Link key={c.slug} href={`/catalog/${c.slug}`} className="block px-2 py-1 hover:bg-gray-100 rounded">{c.name}</Link>
-              ))}
               <SearchBox
                 wrapperClassName="mt-2"
                 formClassName="flex gap-2"

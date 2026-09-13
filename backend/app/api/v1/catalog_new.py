@@ -34,6 +34,76 @@ def list_categories(cur=Depends(get_cursor_dep)):
     
     return {"items": roots, "total": len(cats)}
 
+@router.get("/categories/homepage")
+def list_homepage_categories(cur=Depends(get_cursor_dep)):
+    """Return major root categories for the homepage sidebar.
+
+    Selects root categories that have active products in their subtree,
+    ordered by total product count (most important first).
+    Each root includes its immediate children for expandable navigation.
+    """
+    # Compute subtree product counts using recursive CTE
+    cur.execute("""
+        WITH RECURSIVE subtree AS (
+            SELECT id AS root_id, id, parent_id, product_count
+            FROM categories WHERE parent_id IS NULL AND is_active = true
+            UNION ALL
+            SELECT s.root_id, c.id, c.parent_id, c.product_count
+            FROM categories c
+            JOIN subtree s ON c.parent_id = s.id
+            WHERE c.is_active = true
+        )
+        SELECT s.root_id AS id, SUM(s.product_count) AS total_products
+        FROM subtree s
+        GROUP BY s.root_id
+        HAVING SUM(s.product_count) > 0
+        ORDER BY total_products DESC
+        LIMIT 8
+    """)
+    root_totals = {row["id"]: row["total_products"] for row in cur.fetchall()}
+
+    if not root_totals:
+        cur.connection.close()
+        return {"items": [], "total": 0}
+
+    root_ids = list(root_totals.keys())
+
+    # Fetch root categories
+    cur.execute("""
+        SELECT id, name, slug, parent_id, product_count,
+               COALESCE(seo_title, '') as seo_title
+        FROM categories
+        WHERE id = ANY(%s)
+        ORDER BY array_position(%s, id)
+    """, (root_ids, root_ids))
+    roots = cur.fetchall()
+
+    # Fetch immediate children for each root
+    cur.execute("""
+        SELECT id, name, slug, parent_id, product_count,
+               COALESCE(seo_title, '') as seo_title
+        FROM categories
+        WHERE parent_id = ANY(%s) AND is_active = true
+        ORDER BY COALESCE(sort_order, 0), name
+    """, (root_ids,))
+    children = cur.fetchall()
+
+    cur.connection.close()
+
+    # Build tree
+    by_id = {}
+    for r in roots:
+        by_id[r["id"]] = dict(r, children=[])
+
+    for c in children:
+        if c["parent_id"] in by_id:
+            by_id[c["parent_id"]]["children"].append(dict(c, children=[]))
+
+    # Order roots by importance
+    result = [by_id[rid] for rid in root_ids if rid in by_id]
+
+    return {"items": result, "total": len(result)}
+
 
 @router.get("/categories/{slug}")
 def get_category(slug: str, cur=Depends(get_cursor_dep)):
