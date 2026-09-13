@@ -370,7 +370,7 @@ export default function SuppliersPage() {
             ) : jobs.length === 0 ? (
               <p className="text-xs text-gray-400">Імпортів для цього постачальника ще не було.</p>
             ) : (
-              <Table head={<tr><Th>#</Th><Th>Тип</Th><Th>Статус</Th><Th>Створено</Th><Th>Завершено</Th></tr>}>
+              <Table head={<tr><Th>#</Th><Th>Тип</Th><Th>Статус</Th><Th>Створено</Th><Th>Завершено</Th><Th>Звіт</Th></tr>}>
                 {jobs.map((j) => {
                   const status = normStatus(j.status);
                   return (
@@ -384,6 +384,11 @@ export default function SuppliersPage() {
                       </Td>
                       <Td className="whitespace-nowrap text-xs text-gray-500">{formatDateTime(j.created_at)}</Td>
                       <Td className="whitespace-nowrap text-xs text-gray-500">{formatDateTime(j.finished_at)}</Td>
+                      <Td>
+                        <Link href={`/imports/${j.id}`} className="text-blue-600 hover:underline text-sm whitespace-nowrap">
+                          📋 Звіт
+                        </Link>
+                      </Td>
                     </tr>
                   );
                 })}
