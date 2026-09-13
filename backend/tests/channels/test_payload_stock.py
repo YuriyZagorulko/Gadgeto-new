@@ -22,6 +22,7 @@ def _transformed(**overrides):
         "currency": "UAH",
         "stock_qty": 0,
         "stock_status": "in_stock",
+        "product_status": "PUBLISHED",
         "sku": "DCL-R80 Plus (Black)",
         "brand": "Bloody",
         "category": {"external_id": "80172", "name": "Комп'ютерні миші"},
@@ -140,3 +141,195 @@ def test_update_stock_hidden_product_returns_0():
     assert _update_stock_quantity("out_of_stock", 0, product_status="HIDDEN") == 0
     assert _update_stock_quantity("in_stock", 10, product_status="DRAFT") == 0
     assert _update_stock_quantity("in_stock", 10, product_status="ARCHIVED") == 0
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Business-rule matrix (publication status × stock) — the required cases
+# ═════════════════════════════════════════════════════════════════════════════
+
+
+def test_rule_published_stock_10_sends_10():
+    """Published + stock 10 → stock_quantity = 10."""
+    assert _update_stock_quantity("in_stock", 10) == 10
+
+
+def test_rule_published_stock_0_sends_0():
+    """Published + stock 0 (out_of_stock) → stock_quantity = 0."""
+    assert _update_stock_quantity("out_of_stock", 0) == 0
+    assert _update_stock_quantity("", 0) == 0
+
+
+def test_rule_published_in_stock_without_exact_qty_keeps_default():
+    """Published + in_stock qty 0 keeps the documented Rozetka default 10."""
+    assert _update_stock_quantity("in_stock", 0) == ROZETKA_IN_STOCK_QUANTITY
+
+
+def test_rule_hidden_stock_10_sends_0():
+    """Hidden + stock 10 → stock_quantity = 0."""
+    assert _update_stock_quantity("in_stock", 10, product_status="HIDDEN") == 0
+
+
+def test_rule_hidden_stock_0_sends_0():
+    """Hidden + stock 0 → stock_quantity = 0."""
+    assert _update_stock_quantity("out_of_stock", 0, product_status="HIDDEN") == 0
+    assert _update_stock_quantity("", 0, product_status="HIDDEN") == 0
+
+
+def test_rule_hidden_supplier_stock_positive_sends_0():
+    """Hidden + supplier stock > 0 → stock_quantity = 0 (the publication
+    override wins over every supplier-stock source)."""
+    assert _update_stock_quantity("in_stock", 500, product_status="HIDDEN") == 0
+    assert _update_stock_quantity("in_stock", 25, product_status="HIDDEN") == 0
+
+
+def test_rule_published_supplier_stock_positive_kept():
+    """Published + supplier stock > 0 → supplier stock is used as before."""
+    assert _update_stock_quantity("in_stock", 25) == 25
+    assert _update_stock_quantity("in_stock", 500) == 500
+
+
+def test_rule_hidden_to_published_restores_calculated_stock():
+    """Switch Hidden → Published → the calculated stock appears again."""
+    hidden = _update_stock_quantity("in_stock", 25, product_status="HIDDEN")
+    published = _update_stock_quantity("in_stock", 25, product_status="PUBLISHED")
+    assert hidden == 0
+    assert published == 25
+
+
+def test_rule_published_to_hidden_zeroes_stock():
+    """Switch Published → Hidden → the stock becomes 0."""
+    published = _update_stock_quantity("in_stock", 25, product_status="PUBLISHED")
+    hidden = _update_stock_quantity("in_stock", 25, product_status="HIDDEN")
+    assert published == 25
+    assert hidden == 0
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# CREATE payload path — must apply the SAME publication-status override
+# ═════════════════════════════════════════════════════════════════════════════
+
+
+def test_create_payload_hidden_product_uses_0():
+    """CREATE payload for a HIDDEN product must carry stock_quantity=0 even
+    when the supplier reports in_stock with a positive qty (the raw supplier
+    stock must never leak into the payload through a second code path)."""
+    payload, _ = build_create_payload(
+        _transformed(stock_status="in_stock", stock_qty=25,
+                     product_status="HIDDEN"),
+        ATTR_SPECS)
+    assert payload["stock_quantity"] == 0
+    assert payload["available"] is False
+
+
+def test_create_payload_published_keeps_calculated_stock():
+    """CREATE payload for a PUBLISHED product keeps the normal stock rule."""
+    payload, _ = build_create_payload(
+        _transformed(stock_status="in_stock", stock_qty=25,
+                     product_status="PUBLISHED"),
+        ATTR_SPECS)
+    assert payload["stock_quantity"] == 25
+    assert payload["available"] is True
+
+
+def test_create_payload_hidden_name_price_article_still_exported():
+    """HIDDEN products are still exported normally — only the stock is forced
+    to 0; name, price, article, category and pictures stay intact."""
+    payload, _ = build_create_payload(
+        _transformed(stock_status="in_stock", stock_qty=42,
+                     product_status="HIDDEN"),
+        ATTR_SPECS)
+    assert payload["stock_quantity"] == 0
+    assert payload["price"] == 2400
+    assert payload["name"] == "Test Product"
+    assert payload["article"] == "DCL-R80 Plus (Black)"
+    assert payload["category_id"] == 80172
+    assert payload["pictures"]
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Listing-hash pipeline — PUBLISHED ↔ HIDDEN must change the commercial hash
+# so the export runner does NOT skip the de-activation/re-activation update.
+# ═════════════════════════════════════════════════════════════════════════════
+
+
+class _FakeResolver:
+    """Minimal resolver for compute_listing_hashes (content-hash inputs)."""
+
+    def resolve_category(self, internal_category_id):
+        return {"external_category_id": "80172",
+                "external_category_name": "Комп'ютерні миші"}
+
+    def resolve_attribute(self, internal_attribute_id, external_category_id=None):
+        return None
+
+    def resolve_value(self, internal_value_id, external_category_id=None):
+        return None
+
+    def resolve_value_by_text(self, attribute_id, value_text,
+                              external_category_id=None):
+        return None
+
+
+def _listing_hashes(product_status, stock_status, stock_qty):
+    """(content_hash, commercial_hash) — mirrors what _process_product would
+    compute for a product with the given publication/stock state."""
+    from app.channels.export_run import compute_listing_hashes
+
+    resolver = _FakeResolver()
+    product = {
+        "id": 1, "name": "Test Product",
+        "description": "Test description", "price": 2400,
+        "currency": "UAH", "stock_qty": stock_qty,
+        "stock_status": stock_status, "status": product_status,
+        "brand": {"id": 1, "name": "Bloody"},
+        "sku": "DCL-R80 Plus (Black)", "supplier_sku": None,
+        "categories": [{"category_id": 5, "category_name": "Миші"}],
+        "attributes": [], "images": [
+            {"id": 1, "url": "https://example.com/img.jpg", "path": None,
+             "alt": "", "sort_order": 0, "is_primary": True,
+             "is_suppressed": False}],
+    }
+    transformed = {
+        "brand": "Bloody", "producer_id": 1980,
+        "export_price": 2400.0, "stock_qty": stock_qty,
+        "stock_status": stock_status, "currency": "UAH",
+        "product_status": product_status,
+    }
+    return compute_listing_hashes(resolver, product, transformed, None)
+
+
+def test_commercial_hash_changes_for_published_to_hidden():
+    """PUBLISHED in_stock 10 → HIDDEN in_stock 10 MUST change the commercial
+    hash even though the raw supplier fields are identical.  Without this the
+    export runner reports the product as 'unchanged' and never de-activates
+    the existing Rozetka listing (the root cause of the reported bug)."""
+    published, hidden = (
+        _listing_hashes("PUBLISHED", "in_stock", 10),
+        _listing_hashes("HIDDEN", "in_stock", 10),
+    )
+    assert published[1] != hidden[1]
+    # Content is untouched by the status flip — only commercial changes.
+    assert published[0] == hidden[0]
+
+
+def test_commercial_hash_lifecycle_published_hidden_published():
+    """Hash lifecycle: PUBLISHED → HIDDEN → PUBLISHED changes back, so the
+    stock re-activation update (0 → calculated) is also re-triggered."""
+    first, hidden, third = (
+        _listing_hashes("PUBLISHED", "in_stock", 10),
+        _listing_hashes("HIDDEN", "in_stock", 10),
+        _listing_hashes("PUBLISHED", "in_stock", 10),
+    )
+    assert first[1] != hidden[1]
+    assert hidden[1] != third[1]
+    assert first[1] == third[1]
+
+
+def test_commercial_hash_stock_change_still_detected_for_published():
+    """A real stock change on a PUBLISHED product still changes the hash
+    (existing supplier-stock logic is not broken)."""
+    pub10, pub25 = (
+        _listing_hashes("PUBLISHED", "in_stock", 10),
+        _listing_hashes("PUBLISHED", "in_stock", 25),
+    )
+    assert pub10[1] != pub25[1]

@@ -21,6 +21,40 @@ ROZETKA_NO_BRAND_PRODUCER_TITLE = "Без бренда"
 logger = logging.getLogger("channels.rozetka.payload")
 
 
+def final_stock_quantity(transformed: dict) -> int:
+    """Final Rozetka ``stock_quantity`` for a transformed product.
+
+    THIS is the single source of truth for the stock value that is actually
+    sent to Rozetka.  It is used by every code path that determines the
+    final quantity (create payload, price/stock update, export preview and
+    the export-runner listing-hash computation), so the publication-status
+    override can never be bypassed.
+
+    Business rule (priority order):
+      1. Compute the *normal* stock from the transformed product first:
+         - ``in_stock`` with an exact positive qty  -> that exact qty;
+         - ``in_stock`` without an exact qty           -> fixed default
+           (ROZETKA_IN_STOCK_QUANTITY — DC-Link does not provide counts);
+         - anything else                             -> raw ``stock_qty``.
+      2. THEN apply the publication-status override: products whose internal
+         publication status is NOT ``PUBLISHED`` (``HIDDEN``, ``DRAFT``,
+         ``ARCHIVED``, ...) remain in the export (their listing is kept and
+         synced), but their stock is FORCED to 0 so the existing Rozetka
+         listing is de-activated.  No later pipeline layer may replace this
+         0 with raw supplier stock.
+
+    Returns an ``int`` >= 0.
+    """
+    product_status = (transformed.get("product_status") or "").strip()
+    if product_status != "PUBLISHED":
+        return 0
+    stock_status = (transformed.get("stock_status") or "").strip()
+    if stock_status == "in_stock":
+        existing = int(transformed.get("stock_qty") or 0)
+        return existing if existing > 0 else ROZETKA_IN_STOCK_QUANTITY
+    return int(transformed.get("stock_qty") or 0)
+
+
 def _sanitize_name(name: str) -> str:
     """Strip HTML tag characters from a product name.
 
@@ -131,10 +165,10 @@ def build_create_payload(transformed, attr_specs, producer_id: int = 0):
     if not title:
         raise PayloadBuildError("Missing product title")
     description = (transformed.get("description") or "").strip()
-    stock_qty = int(transformed.get("stock_qty") or 0)
-    stock_status = (transformed.get("stock_status") or "").strip()
-    if stock_status == "in_stock" and stock_qty <= 0:
-        stock_qty = ROZETKA_IN_STOCK_QUANTITY
+    # Final stock via the canonical rule — HIDDEN/non-PUBLISHED products are
+    # still created/synced but always carry stock_quantity=0 (never the raw
+    # supplier stock).
+    stock_qty = final_stock_quantity(transformed)
     export_price = transformed.get("export_price")
     base_price = transformed.get("price") or 0
     price_value = export_price if export_price is not None else base_price

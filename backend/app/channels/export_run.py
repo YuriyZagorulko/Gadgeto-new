@@ -59,26 +59,24 @@ MAX_RESULTS = 1000
 def rozetka_stock_quantity(transformed: dict) -> int:
     """Rozetka stock_quantity from a transformed product.
 
+    Thin compatibility wrapper around the canonical rule
+    ``app.channels.rozetka.payload.final_stock_quantity`` — the SINGLE
+    source of truth for the stock value that will actually be sent to
+    Rozetka:
+
     Business rule: in_stock → 10, out_of_stock → 0.  DC-Link API does not
     provide exact stock counts, so a fixed value is used for in-stock
     products (see ROZETKA_IN_STOCK_QUANTITY in payload.py).  Any existing
     positive stock_qty from a supplier that DOES provide exact quantities
     is preserved.
 
-    Products that are not PUBLISHED (e.g. HIDDEN after supplier removal)
-    always get stock_quantity = 0 so their existing Rozetka listing is
-    deactivated.
+    Products that are not PUBLISHED (e.g. HIDDEN) always get
+    stock_quantity = 0 so their existing Rozetka listing is de-activated —
+    and NO later pipeline layer may replace that 0 with the raw supplier
+    stock.
     """
-    product_status = (transformed.get("product_status") or "").strip()
-    if product_status != "PUBLISHED":
-        return 0
-    from app.channels.rozetka.payload import ROZETKA_IN_STOCK_QUANTITY
-
-    stock_status = (transformed.get("stock_status") or "").strip()
-    if stock_status == "in_stock":
-        existing = int(transformed.get("stock_qty") or 0)
-        return existing if existing > 0 else ROZETKA_IN_STOCK_QUANTITY
-    return int(transformed.get("stock_qty") or 0)
+    from app.channels.rozetka.payload import final_stock_quantity
+    return final_stock_quantity(transformed)
 
 
 class ExportRunBusy(Exception):
@@ -173,11 +171,20 @@ def compute_listing_hashes(resolver, product: dict, transformed: dict,
     content_hash = hashlib.sha256(
         (content_hash + producer_id_str).encode("utf-8")
     ).hexdigest()
+    # The commercial hash MUST reflect the FINAL stock value that will be
+    # sent to Rozetka, not just the raw supplier fields.  A publication
+    # status change (PUBLISHED ↔ HIDDEN) forces the final value to 0 even
+    # when `stock_qty` / `stock_status` stay identical — if it were missing
+    # from the hash, the export would report such a product as "unchanged"
+    # and would never de-activate/re-activate its Rozetka listing (the root
+    # cause of HIDDEN products staying "в наявності" on the marketplace).
     commercial_raw = json.dumps({
         "price": transformed.get("export_price"),
         "stock_qty": transformed.get("stock_qty"),
         "stock_status": transformed.get("stock_status"),
         "currency": transformed.get("currency"),
+        "product_status": transformed.get("product_status"),
+        "stock_quantity": rozetka_stock_quantity(transformed),
     }, sort_keys=True, ensure_ascii=False, default=str)
     return content_hash, hashlib.sha256(commercial_raw.encode()).hexdigest()
 
@@ -755,6 +762,18 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
         payload = build_payload_update(refs, transformed, attr_specs,
                                        include_category,
                                        producer_id=producer_id)
+
+    # ── Final stock enforcement ──────────────────────────────────────────
+    # `stock_qty` was computed by rozetka_stock_quantity() (the canonical
+    # rule: non-PUBLISHED/HIDDEN -> 0, otherwise the normal calculated
+    # stock).  The CREATE payload builder already runs the SAME canonical
+    # rule, but we hard-enforce it here as the last word so NO later layer
+    # can ever replace the publication-status override (0 for HIDDEN) with
+    # the raw supplier stock.  Basic-data (UPDATE content) payloads carry no
+    # stock field — their commercial state is pushed via update_price_stock
+    # which already receives `stock_qty`.
+    if isinstance(payload, dict) and "stock_quantity" in payload:
+        payload["stock_quantity"] = stock_qty
 
     # ── Pre-API guard: Producer (brand) must be present and non-empty ──────
     producer = payload.get("producer") if isinstance(payload, dict) else None
