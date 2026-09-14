@@ -116,18 +116,31 @@ class RozetkaPricingResolver:
     def _resolve_exact(self, external_category_id: str,
                        base_price: int = 0,
                        brand: Optional[str] = None) -> Optional[PricingRule]:
-        """Find the best matching rule for the exact category."""
+        """Find the best matching rule for the exact category.
+
+        UNITS: `base_price` is in kopecks (products.price, minor units) while
+        `price_min` / `price_max` are in UAH — the same major-unit values that
+        appear in the Rozetka tariff XLSX column «Діапазон цін» (e.g.
+        `13000-21999` means 13000..21999 UAH).  The base price is normalized
+        to UAH here, once, so tier selection and the commission formula
+        compare consistent units.  Regression: comparing kopecks against UAH
+        bounds pushed every product above ~1000 UAH into the lowest-commission
+        tier (3% instead of 10% for product 117245).
+        """
         candidates: list[PricingRule] = []
+        # Exact decimal kopecks -> UAH conversion; no float drift at tier
+        # boundaries (2199900 kopecks == 21999 UAH exactly).
+        base_price_uah = Decimal(str(base_price)) / Decimal(100)
         for r in self._rules:
             if r.external_category_id != external_category_id:
                 continue
             # Check brand match
             brand_match = r.brand is None or (brand and r.brand.lower() == brand.lower())
-            # Check price range match
+            # Check price range match (bounds are UAH, see docstring)
             price_match = True
-            if r.price_min is not None and base_price < r.price_min:
+            if r.price_min is not None and base_price_uah < Decimal(str(r.price_min)):
                 price_match = False
-            if r.price_max is not None and base_price > r.price_max:
+            if r.price_max is not None and base_price_uah > Decimal(str(r.price_max)):
                 price_match = False
 
             if brand_match and price_match:
@@ -156,6 +169,9 @@ class RozetkaPricingResolver:
         Walks up the Rozetka category hierarchy when no exact match is found.
         Priority: exact > parent > grandparent > ... > root.
         Returns None when no rule matches anywhere in the hierarchy.
+
+        `base_price` is products.price in kopecks (minor units); tier bounds
+        are UAH — converted inside `_resolve_exact`.
         """
         # Try exact category first
         rule = self._resolve_exact(external_category_id, base_price, brand)
