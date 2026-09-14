@@ -102,8 +102,10 @@ def test_attr_id_exists():
 
 
 def test_attr_id_missing():
-    """external_id supplied but no mapping -> ATTR_UNKNOWN_NAME (no name fallback)."""
+    """external_id supplied but no mapping -> ATTR_UNKNOWN_NAME (no name
+    fallback for suppliers outside NAME_FALLBACK_SUPPLIERS, e.g. Brain)."""
     r = _make_resolver(
+        supplier_code="brain",
         attrs={"Діагональ дисплея": {"sa_id": 1, "active": True, "internal_name": "Діагональ екрану"}},
         attrs_by_ext={},
     )
@@ -111,7 +113,25 @@ def test_attr_id_missing():
         "Діагональ дисплея", "15.6",
         supplier_attr_external_id="999",
     )
-    assert result == ATTR_UNKNOWN_NAME  # NO name fallback for ID-capable supplier
+    assert result == ATTR_UNKNOWN_NAME  # NO name fallback for strict ID suppliers
+
+
+def test_attr_id_missing_name_fallback_dclink():
+    """DC-Link: ID miss falls back to name-based resolution.
+
+    DC-Link OptionIDs are per-category definition numbers — one attribute
+    name carries many IDs, so the dictionary holds one row per name."""
+    r = _make_resolver(
+        supplier_code="dclink",
+        attrs={"Діагональ дисплея": {"sa_id": 1, "active": True, "internal_name": "Діагональ екрану"}},
+        values={("Діагональ дисплея", "15.6"): {"active": True, "value_name": "15.6"}},
+        attrs_by_ext={},
+    )
+    result = r.process_attribute(
+        "Діагональ дисплея", "15.6",
+        supplier_attr_external_id="999",  # unknown per-category ID
+    )
+    assert result == ("Діагональ екрану", "15.6")
 
 
 def test_attr_id_value_missing():
@@ -156,8 +176,10 @@ def test_val_id_exists():
 
 
 def test_val_id_missing_no_name_fallback():
-    """value external_id supplied but not found -> ATTR_UNKNOWN_VALUE."""
+    """value external_id supplied but not found -> ATTR_UNKNOWN_VALUE for
+    suppliers outside NAME_FALLBACK_SUPPLIERS."""
     r = _make_resolver(
+        supplier_code="brain",
         attrs_by_ext={"456": {"sa_id": 1, "active": True, "internal_name": "Колір"}},
         values={("Колір", "black"): {"active": True, "value_name": "Чорний"}},
         values_by_ext={},
@@ -168,6 +190,42 @@ def test_val_id_missing_no_name_fallback():
         supplier_value_external_id="999",
     )
     assert result == ATTR_UNKNOWN_VALUE  # NO name fallback when value ID supplied
+
+
+def test_val_id_missing_name_fallback_dclink():
+    """DC-Link: value ID miss falls back to (attr_name, raw_value) resolution.
+
+    DC-Link ValueIDs are unstable: the same value string carries many
+    ValueIDs across categories."""
+    r = _make_resolver(
+        supplier_code="dclink",
+        attrs_by_ext={"456": {"sa_id": 1, "active": True, "internal_name": "Колір"}},
+        values={("Колір", "black"): {"active": True, "value_name": "Чорний"}},
+        values_by_ext={},
+    )
+    result = r.process_attribute(
+        "Колір", "black",
+        supplier_attr_external_id="456",
+        supplier_value_external_id="999",  # unknown per-category ValueID
+    )
+    assert result == ("Колір", "Чорний")
+
+
+def test_val_id_missing_name_fallback_dclink_null_target():
+    """DC-Link: value mapping with NULL target passes the raw value through."""
+    r = _make_resolver(
+        supplier_code="dclink",
+        attrs={"Тип": {"sa_id": 7, "active": True, "internal_name": "Тип пристрою"}},
+        values={("Тип", "кабель"): {"active": True, "value_name": None}},
+        attrs_by_ext={},
+        values_by_ext={},
+    )
+    result = r.process_attribute(
+        "Тип", "кабель",
+        supplier_attr_external_id="11908",
+        supplier_value_external_id="189444",
+    )
+    assert result == ("Тип пристрою", "кабель")
 
 
 # ===================== IT-Link (name-based) ==================================

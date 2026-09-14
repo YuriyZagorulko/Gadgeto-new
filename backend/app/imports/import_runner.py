@@ -50,6 +50,12 @@ def _slugify(text: str) -> str:
     return s[:120] or 'product'
 
 
+def _normalize_category_name(name: str) -> str:
+    """Normalize a category name for duplicate-safe lookup."""
+    import unicodedata
+    return unicodedata.normalize('NFKC', name.strip()).lower()
+
+
 def _unique_slug(cur, base: str, table: str, column: str = 'slug') -> str:
     slug = base
     i = 2
@@ -161,9 +167,10 @@ class ImportRunner:
         conn = psycopg2.connect(DB)
         cur = conn.cursor()
         try:
-            # Case-insensitive lookup to avoid duplicates with different casing
-            cur.execute('SELECT id FROM categories WHERE LOWER(TRIM(name)) = %s',
-                        (name.strip().lower(),))
+            # Normalized exact match to prevent Unicode-variant duplicates
+            normalized = _normalize_category_name(name)
+            cur.execute('SELECT id FROM categories WHERE LOWER(TRIM(name)) = %s ORDER BY id',
+                        (normalized,))
             row = cur.fetchone()
             if row:
                 return row[0]

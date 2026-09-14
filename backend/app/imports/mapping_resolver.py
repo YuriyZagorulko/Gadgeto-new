@@ -20,9 +20,20 @@ External-ID resolution rules (per supplier capability):
   - DC-Link:     supplier_id + external_id   (category, attribute, value)
   - IT-Link:     category: supplier_id + external_id;  attr/value: name-based (no stable IDs)
 
+DC-Link ID fallback (name-based):
+  DC-Link OptionID/ValueID are per-(category, attribute-definition) numbers,
+  NOT stable global IDs: one attribute name carries many OptionIDs across
+  categories ("Колір" — 67 IDs) and one value string carries many ValueIDs.
+  The supplier dictionary keeps one row per attribute name, so a strict
+  ID-only lookup resolves only a fraction of feed occurrences.  Therefore
+  for DC-Link (see NAME_FALLBACK_SUPPLIERS) an ID miss falls through to
+  name-based attribute/value resolution.  Category resolution stays
+  strictly ID-based for every supplier.
+
 When an external ID is provided to the resolver, it is the primary identity.
 Name-based resolution is ONLY used for supplier attributes/values of
-ID-less suppliers (IT-Link attr/value) — never for categories.
+ID-less suppliers (IT-Link attr/value) and for NAME_FALLBACK_SUPPLIERS on
+ID miss — never for categories.
 
 The resolver preloads every rule once per importer run, so resolution cost is
 in-memory -- same model the legacy JSON loader used.
@@ -32,6 +43,12 @@ import psycopg2
 import psycopg2.extras
 
 from app.core.db_connect import DB
+
+# Suppliers whose attribute/value external IDs are per-category definition
+# numbers rather than stable global IDs.  For these, an external-ID miss
+# falls back to name-based attribute/value resolution (same model as the
+# IT-Link name-based pipeline).  Category resolution is never affected.
+NAME_FALLBACK_SUPPLIERS = frozenset({"dclink"})
 
 
 class MappingResolver:
@@ -211,10 +228,11 @@ class MappingResolver:
         """Resolve a supplier attribute to an internal attribute name.
 
         External-ID resolution (Brain/DC-Link):
-          - supplier_attr_external_id provided -> resolve by ID only.
-          - If not found -> ATTR_UNKNOWN_NAME (no name fallback).
+          - supplier_attr_external_id provided -> resolve by ID first.
+          - ID miss -> ATTR_UNKNOWN_NAME, except for NAME_FALLBACK_SUPPLIERS
+            (e.g. DC-Link) where resolution falls back to names.
 
-        Name-based resolution (IT-Link attr/value):
+        Name-based resolution (IT-Link attr/value, DC-Link on ID miss):
           - supplier_attr_external_id is None -> existing name-based logic.
 
         Returns:
@@ -238,8 +256,16 @@ class MappingResolver:
         if supplier_attr_external_id is not None and str(supplier_attr_external_id).strip():
             eid = str(supplier_attr_external_id).strip()
             entry = self.attrs_by_ext.get(eid)
-            if entry is None:
+            if entry is not None and entry.get("category_id") not in (None, category_id):
+                # ID belongs to a mapping scoped to a different internal
+                # category — treat as a miss so category-scoped mappings
+                # resolve deterministically via the name path below.
+                entry = None
+            if entry is None and self.supplier_code not in NAME_FALLBACK_SUPPLIERS:
                 return ATTR_UNKNOWN_NAME  # ID expected but no mapping -> unmapped
+            # For NAME_FALLBACK_SUPPLIERS an ID miss falls through to the
+            # name-based priorities below: DC-Link OptionIDs are per-category
+            # definition numbers, one attribute name carries many of them.
 
         # Priority 2: category-specific mapping (name-based)
         if entry is None and category_id is not None:
@@ -264,8 +290,10 @@ class MappingResolver:
             sa_id = entry.get("sa_id")
             if sa_id:
                 ventry = self.values_by_ext.get((sa_id, veid))
-            if ventry is None:
+            if ventry is None and self.supplier_code not in NAME_FALLBACK_SUPPLIERS:
                 return ATTR_UNKNOWN_VALUE  # ID expected but no value mapping
+            # NAME_FALLBACK_SUPPLIERS: an ID miss falls through to name-based
+            # value resolution (DC-Link ValueIDs are unstable across categories).
 
         # Priority 2: name-based value resolution
         if ventry is None:

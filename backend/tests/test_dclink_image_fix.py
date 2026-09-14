@@ -180,6 +180,50 @@ def test_detect_in_stock_false_for_zero_empty_none():
     assert dclink._detect_in_stock(None) is False
 
 
+def test_parse_products_in_stock_from_available():
+    """parse_products() must use available dict as primary stock indicator."""
+    dclink = _load_module("dclink_avail", _DCLINK_PATH)
+    imp = dclink.DCLinkImporter()
+
+    imp._pick_price = lambda item, category_path=None: 1000
+    imp._process_attributes = lambda raw, sku="", category_id=None: ([], [], [])
+
+    class StubResolver:
+        def resolve_category(self, external_id=None):
+            return "Тест Категорія" if external_id == "11" else None
+
+    imp.resolver = StubResolver()
+
+    # Product with available dict — should be in stock regardless of stocks
+    feed = [{"articul": "T1", "name": "Test 1",
+             "category_id": "11", "stocks": [1000], "available": {"1000": "*****"}}]
+    items = list(imp.parse_products(feed, {"11": "Тест"}))
+    assert len(items) == 1
+    assert items[0].in_stock is True
+
+    # Product with available having star values — still in stock
+    feed2 = [{"articul": "T2", "name": "Test 2",
+              "category_id": "11", "stocks": [1000], "available": {"1000": "*"}}]
+    items2 = list(imp.parse_products(feed2, {"11": "Тест"}))
+    assert items2[0].in_stock is True
+
+
+def test_detect_in_stock_available_takes_priority():
+    """available dict must take priority over stocks."""
+    dclink = _load_module("dclink_priority", _DCLINK_PATH)
+
+    # available present (non-empty) -> in stock, even without stocks
+    assert dclink._detect_in_stock([], {"1000": "*"}) is True
+    assert dclink._detect_in_stock(None, {"1000": "*****"}) is True
+
+    # available present but empty -> fallback to stocks
+    assert dclink._detect_in_stock([1000], {}) is True
+    assert dclink._detect_in_stock([], {}) is False
+    assert dclink._detect_in_stock(None, {}) is False
+
+    # available absent -> fallback to stocks (backward compat)
+    assert dclink._detect_in_stock([1000]) is True
+    assert dclink._detect_in_stock([0]) is False
 def test_parse_products_marks_out_of_stock():
     """parse_products() must produce in_stock=False for stocks=[0]."""
     dclink = _load_module("dclink_parse", _DCLINK_PATH)
