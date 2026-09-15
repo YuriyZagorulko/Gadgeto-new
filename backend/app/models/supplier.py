@@ -27,10 +27,7 @@ class SupplierCategory(Base):
 
 class SupplierAttribute(Base):
     __tablename__ = "supplier_attributes"
-    # NULL supplier_id => GLOBAL dictionary entry shared by attribute/value
-    # mappings of ID-less suppliers (see migration 014; categories are
-    # supplier-scoped — see migration 046).
-    supplier_id = Column(Integer, ForeignKey("suppliers.id"), nullable=True)
+    supplier_id = Column(Integer, ForeignKey("suppliers.id"), nullable=False)
     external_id = Column(String(255), nullable=True, index=True)
     supplier_name = Column(String(500), nullable=False, index=True)
     is_removed = Column(Boolean, default=False, nullable=False)

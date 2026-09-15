@@ -204,9 +204,9 @@ class ImportRunner:
                 return row[0]
             slug = _unique_slug(cur, _slugify(name), 'attributes')
             cur.execute(
-                """INSERT INTO attributes (name, slug, is_global, is_filterable,
+                """INSERT INTO attributes (name, slug, is_filterable,
                                           sort_order, created_at, updated_at)
-                   VALUES (%s, %s, TRUE, FALSE, 0, NOW(), NOW())
+                   VALUES (%s, %s, FALSE, 0, NOW(), NOW())
                    ON CONFLICT (slug) DO NOTHING RETURNING id""",
                 (name, slug),
             )

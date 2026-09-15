@@ -50,7 +50,6 @@ type Row = {
   supplier_id: number | null;
   supplier_code: string | null;
   supplier_name: string | null;
-  is_global: boolean;
   supplier_item_id: number;
   supplier_item_name: string;
   holder_name?: string | null;
@@ -266,7 +265,7 @@ const openCreate = () => {
 
   const openEdit = (row: Row) => {
     setEditing(row);
-    setFScope(row.is_global ? '' : (row.supplier_code || ''));
+    setFScope(row.supplier_code || '');
     setFItemName(row.supplier_item_name);
     setFParentName('');
     setFInternalAttrId('');
@@ -511,10 +510,8 @@ const openCreate = () => {
                   {kind === 'categories'
                     ? <>{row.supplier_name}
                         <span className="block font-mono text-[10px] text-gray-400">{row.supplier_code}</span></>
-                    : row.is_global
-                      ? <Badge tone="blue">Глобальний</Badge>
-                      : <>{row.supplier_name}
-                          <span className="block font-mono text-[10px] text-gray-400">{row.supplier_code}</span></>}
+                    : <>{row.supplier_name}
+                        <span className="block font-mono text-[10px] text-gray-400">{row.supplier_code}</span></>}
                 </Td>
                 {kind === 'values' && (
                   <Td className="text-sm break-all max-w-[200px]">
@@ -584,7 +581,7 @@ const openCreate = () => {
             <label className="block text-xs text-gray-500 mb-1">Область дії</label>
             {editing ? (
               <div className="text-sm bg-gray-50 border border-gray-100 rounded px-3 py-2 w-full">
-                {editing.is_global ? 'Глобальний (усі постачальники)' : (editing.supplier_name + '')}
+                {editing.supplier_name + ''}
               </div>
             ) : kind === 'categories' ? (
               <>

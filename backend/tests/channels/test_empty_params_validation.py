@@ -253,7 +253,7 @@ def _seed_default_product(conn, suffix):
         )
         cur.execute(
             "INSERT INTO attributes "
-            "  (slug, name, type, is_global, is_filterable, sort_order, "
+            "  (slug, name, type, is_filterable, sort_order, "
             "   created_at, updated_at) "
             "VALUES (%s, %s, 'select', TRUE, TRUE, 0, NOW(), NOW()) RETURNING id",
             (f"diagonal-{suffix}", "Діагональ дисплея"),
@@ -273,7 +273,7 @@ def _seed_default_product(conn, suffix):
         # external attrs for the same internal attr + category).
         cur.execute(
             "INSERT INTO attributes "
-            "  (slug, name, type, is_global, is_filterable, sort_order, "
+            "  (slug, name, type, is_filterable, sort_order, "
             "   created_at, updated_at) "
             "VALUES (%s, %s, 'select', TRUE, TRUE, 0, NOW(), NOW()) RETURNING id",
             (f"gaming-{suffix}", "Ігрові технології"),

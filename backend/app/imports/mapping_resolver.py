@@ -52,7 +52,12 @@ NAME_FALLBACK_SUPPLIERS = frozenset({"dclink"})
 
 
 class MappingResolver:
-    """Preloaded view of the three mapping tables scoped to one supplier."""
+    """Preloaded view of the three mapping tables scoped to one supplier.
+
+    All supplier attributes and values are supplier-specific (supplier_id NOT
+    NULL).  There is no global/supplier-independent fallback — the resolver
+    loads only rows belonging to the current supplier.
+    """
 
     def __init__(self, supplier_code: str):
         self.supplier_code = supplier_code
@@ -76,13 +81,12 @@ class MappingResolver:
                 """SELECT sa.id AS sa_id, sa.supplier_name AS raw,
                           sa.external_id,
                           m.is_active, m.attribute_id,
-                          a.name AS internal_name, m.category_id,
-                          (sa.supplier_id IS NOT NULL) AS specific
+                          a.name AS internal_name, m.category_id
                    FROM attribute_mappings m
                    JOIN supplier_attributes sa ON sa.id = m.supplier_attribute_id
-                   LEFT JOIN suppliers s ON s.id = sa.supplier_id
+                   JOIN suppliers s ON s.id = sa.supplier_id
                    LEFT JOIN attributes a ON a.id = m.attribute_id
-                   WHERE sa.supplier_id IS NULL OR s.code = %s""",
+                   WHERE s.code = %s""",
                 (self.supplier_code,),
             )
             for r in cur.fetchall():
@@ -92,28 +96,22 @@ class MappingResolver:
                     key = (raw_name, cat_id)
                 else:
                     key = raw_name
-                prev = self.attrs.get(key)
-                if prev is not None and prev["specific"] and not r["specific"]:
-                    continue
                 entry = {
                     "sa_id": r["sa_id"],
                     "internal_name": r["internal_name"],
                     "active": r["is_active"],
-                    "specific": r["specific"],
                     "category_id": cat_id,
                 }
                 self.attrs[key] = entry
                 if cat_id is None and raw_name not in self.attrs:
                     self.attrs[raw_name] = entry
 
-                # External-ID map: specific wins over global
+                # External-ID map
                 ext_id = r["external_id"]
                 if ext_id is not None:
                     ext_id = ext_id.strip()
-                    if ext_id:
-                        prev_ext = self.attrs_by_ext.get(ext_id)
-                        if prev_ext is None or (r["specific"] and not prev_ext.get("specific")):
-                            self.attrs_by_ext[ext_id] = entry
+                    if ext_id and ext_id not in self.attrs_by_ext:
+                        self.attrs_by_ext[ext_id] = entry
 
             # -- values -----------------------------------------------------
             cur.execute(
@@ -122,28 +120,23 @@ class MappingResolver:
                           sav.id AS sav_id, sav.supplier_value AS raw_value,
                           sav.external_id,
                           m.is_active, m.attribute_value_id,
-                          av.value AS value_name,
-                          (ha.supplier_id IS NOT NULL) AS specific
+                          av.value AS value_name
                    FROM attribute_value_mappings m
                    JOIN supplier_attribute_values sav ON sav.id = m.supplier_attribute_value_id
                    JOIN supplier_attributes ha ON ha.id = sav.supplier_attribute_id
-                   LEFT JOIN suppliers s ON s.id = ha.supplier_id
+                   JOIN suppliers s ON s.id = ha.supplier_id
                    LEFT JOIN attribute_values av ON av.id = m.attribute_value_id
-                   WHERE ha.supplier_id IS NULL OR s.code = %s""",
+                   WHERE s.code = %s""",
                 (self.supplier_code,),
             )
             for r in cur.fetchall():
                 holder = r["holder"].strip()
                 raw_val = r["raw_value"].strip()
                 key = (holder, raw_val)
-                prev = self.values.get(key)
-                if prev is not None and prev["specific"] and not r["specific"]:
-                    continue
                 ventry = {
                     "sav_id": r["sav_id"],
                     "value_name": r["value_name"],
                     "active": r["is_active"],
-                    "specific": r["specific"],
                     "sa_id": r["sa_id"],
                 }
                 self.values[key] = ventry
@@ -154,8 +147,7 @@ class MappingResolver:
                     val_ext = val_ext.strip()
                     if val_ext:
                         vk = (r["sa_id"], val_ext)
-                        prev_ext = self.values_by_ext.get(vk)
-                        if prev_ext is None or (r["specific"] and not prev_ext.get("specific")):
+                        if vk not in self.values_by_ext:
                             self.values_by_ext[vk] = ventry
 
             # -- categories ------------------------------------------------

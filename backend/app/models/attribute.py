@@ -7,7 +7,6 @@ class Attribute(Base):
     slug = Column(String(255), unique=True, index=True, nullable=False)
     name = Column(String(255), nullable=False)
     type = Column(String(50), default="select")
-    is_global = Column(Boolean, default=True, nullable=False)
     is_filterable = Column(Boolean, default=True, nullable=False)
     legacy_value_set = Column(Text, nullable=True)
     sort_order = Column(Integer, default=0, nullable=False)

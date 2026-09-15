@@ -55,7 +55,7 @@ _LIST_SQL = {
                     LEFT JOIN suppliers s ON s.id = sa.supplier_id
                     LEFT JOIN attributes a ON a.id = m.attribute_id
                     LEFT JOIN categories cat ON cat.id = m.category_id""",
-        "select_names": "sa.supplier_name AS supplier_item_name, a.name AS catalog_name,\n                         (sa.supplier_id IS NULL) AS is_global,                         m.category_id, cat.name AS internal_category_name, sa.external_id AS supplier_external_id",
+        "select_names": "sa.supplier_name AS supplier_item_name, a.name AS catalog_name,\n                         m.category_id, cat.name AS internal_category_name, sa.external_id AS supplier_external_id",
         "search": ["sa.supplier_name", "s.code", "a.name", "cat.name"],
         "sort": {
             "id": "m.id", "supplier": "s.name", "supplier_code": "s.code",
@@ -76,7 +76,6 @@ _LIST_SQL = {
         "select_names": """ha.supplier_name AS holder_name,
                            sav.supplier_value AS supplier_item_name, av.value AS catalog_name,
                            attr.name AS internal_attr_name,
-                           (ha.supplier_id IS NULL) AS is_global,
                            sav.external_id AS supplier_external_id""",
         "search": ["ha.supplier_name", "sav.supplier_value", "av.value", "attr.name", "s.code"],
         "sort": {
@@ -390,7 +389,7 @@ def list_review_attributes(
                    (SELECT count(DISTINCT ca.category_id) FROM category_attributes ca WHERE ca.attribute_id = a.id) AS attr_category_count,
                    (SELECT count(*) FROM product_attributes pa WHERE pa.attribute_id = a.id) AS attr_product_usage,
                    EXISTS (SELECT 1 FROM category_attributes ca WHERE ca.attribute_id = a.id) AS has_categories,
-                   (sa.supplier_id IS NULL) AS is_global
+                   (sa.supplier_id IS NOT NULL) AS has_supplier
             FROM attribute_mappings m
             JOIN supplier_attributes sa ON sa.id = m.supplier_attribute_id
             LEFT JOIN suppliers s ON s.id = sa.supplier_id
@@ -584,7 +583,7 @@ def get_review_attribute_detail(
                    sa.supplier_id,
                    s.code AS supplier_code, s.name AS supplier_name,
                    a.id AS attribute_id, a.name AS attribute_name,
-                   (sa.supplier_id IS NULL) AS is_global
+                   (sa.supplier_id IS NOT NULL) AS has_supplier
             FROM attribute_mappings m
             JOIN supplier_attributes sa ON sa.id = m.supplier_attribute_id
             LEFT JOIN suppliers s ON s.id = sa.supplier_id
@@ -1605,29 +1604,26 @@ def create_mapping(kind: str, body: MappingCreate, user: dict = Depends(require_
                     detail="Маппінг категорій завжди належить постачальнику — "
                            "глобальні категорії видалено (міграція 046)")
         else:
-            # Global mappings remain possible for supplier attributes/values
-            # (ID-less suppliers).  Category mappings are ALWAYS
-            # supplier-owned: there is no global category mapping.
+            # Global mappings are no longer supported (migration 047 removed
+            # supplier-independent supplier_attributes rows).  A supplier_code
+            # is required for all mapping types.
             name = (body.supplier_item_name or "").strip()
             if not name:
                 raise HTTPException(status_code=422,
                                     detail="Вкажіть запис постачальника")
-            code = (body.supplier_code or "").strip() or None
-            sid = None
-            if code is None and kind == "categories":
+            code = (body.supplier_code or "").strip()
+            if not code:
                 raise HTTPException(
                     status_code=422,
-                    detail="Оберіть постачальника — маппінг категорій завжди "
-                           "прив'язаний до постачальника")
-            if code is not None:
-                if code not in SYSTEM_SUPPLIERS:
-                    raise HTTPException(status_code=400,
-                                        detail="Невірний постачальник. Доступні: IT-Link, DC-Link, BRAIN")
-                cur.execute("SELECT id FROM suppliers WHERE code = %s", (code,))
-                srow = cur.fetchone()
-                if not srow:
-                    raise HTTPException(status_code=404, detail="Постачальника не знайдено")
-                sid = srow["id"]
+                    detail="Оберіть постачальника — усі маппінги прив'язані до постачальника")
+            if code not in SYSTEM_SUPPLIERS:
+                raise HTTPException(status_code=400,
+                                    detail="Невірний постачальник. Доступні: IT-Link, DC-Link, BRAIN")
+            cur.execute("SELECT id FROM suppliers WHERE code = %s", (code,))
+            srow = cur.fetchone()
+            if not srow:
+                raise HTTPException(status_code=404, detail="Постачальника не знайдено")
+            sid = srow["id"]
             s_item_id = _ensure_supplier_item(cur, kind, sid, name, body.supplier_parent_name,
                                                  external_id=body.external_id)
 
