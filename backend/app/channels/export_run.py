@@ -550,10 +550,16 @@ def resolve_producer_for_export(ctx: dict, transformed: dict) -> None:
 
 
 def _validate_with_ctx(ctx: dict, product_id: int) -> dict:
-    """validate_product on the caller's cursor with the shared settings."""
+    """validate_product on the caller's cursor with the shared settings.
+
+    Uses the export-run-level resolver (loaded once, not per product)
+    and the cached channel_id so neither is re-queried from the DB.
+    """
     from app.channels.validation import _validate
     return _validate(ctx["cur"], product_id, ctx["code"],
-                     ctx["public_base_url"], export_settings=ctx["settings"])
+                     ctx["public_base_url"], export_settings=ctx["settings"],
+                     resolver=ctx.get("resolver"),
+                     channel_id=ctx.get("channel_id"))
 
 
 def _process_product(ctx: dict, product_id: int) -> dict:
@@ -593,7 +599,11 @@ def _process_product(ctx: dict, product_id: int) -> dict:
     # Clear any stale validation issues from a previous failed export attempt.
     store_validation_issues(ctx["cur"], listing["id"], [])
 
-    product = ctx["load_product"](ctx["cur"], product_id)
+    # Use product data already loaded by _validate() — avoids a second
+    # round of 4 SELECTs per product (the single-product persist path).
+    # When validation returned early (PRODUCT_NOT_FOUND) product_data is
+    # absent and we handle that below.
+    product = validation.get("product_data")
     if product is None:
         finish_listing_error(ctx["cur"], listing["id"], "validation",
                              f"Товар {product_id} не знайдено")

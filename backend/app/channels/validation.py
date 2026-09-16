@@ -271,7 +271,8 @@ def validate_product(product_id: int, channel_code: str = "rozetka",
 
 def _validate(cur, product_id: int, channel_code: str = "rozetka",
               public_base_url: str | None = None,
-              export_settings: dict | None = None) -> dict:
+              export_settings: dict | None = None,
+              resolver=None, channel_id=None) -> dict:
     issues: list[dict] = []
     product = _load_product_data(cur, product_id)
     if product is None:
@@ -280,14 +281,19 @@ def _validate(cur, product_id: int, channel_code: str = "rozetka",
             "message": f"Товар з ID {product_id} не знайдено",
             "details": {},
         }], "sku": "", "name": "", "external_category_id": None}
-    channel_id = _get_channel_id(cur, channel_code)
+    # Use the caller-provided channel_id/resolver when available (export run
+    # path — created once per run in ctx) instead of querying the channel and
+    # loading all mappings from scratch for every single product.
     if channel_id is None:
-        return {"ready": False, "issues": [{
-            "code": "CHANNEL_NOT_FOUND", "severity": SEVERITY_ERROR,
-            "message": f"Канал {channel_code} не знайдено",
-            "details": {},
-        }], "sku": "", "name": "", "external_category_id": None}
-    resolver = ChannelMappingResolver(channel_id=channel_id, channel_code=channel_code)
+        channel_id = _get_channel_id(cur, channel_code)
+        if channel_id is None:
+            return {"ready": False, "issues": [{
+                "code": "CHANNEL_NOT_FOUND", "severity": SEVERITY_ERROR,
+                "message": f"Канал {channel_code} не знайдено",
+                "details": {},
+            }], "sku": "", "name": "", "external_category_id": None}
+    if resolver is None:
+        resolver = ChannelMappingResolver(channel_id=channel_id, channel_code=channel_code)
     ready = True
     if product["status"] != "PUBLISHED":
         issues.append({"code": ISSUE_PRODUCT_NOT_PUBLISHED, "severity": SEVERITY_ERROR,
@@ -575,7 +581,8 @@ def _validate(cur, product_id: int, channel_code: str = "rozetka",
     return {"ready": ready, "issues": issues,
             "sku": product.get("sku") or product.get("supplier_sku") or "",
             "name": title,
-            "external_category_id": ext_cat_id}
+            "external_category_id": ext_cat_id,
+            "product_data": product if product is not None else None}
 
 
 def compute_content_hash(product: dict, resolver: ChannelMappingResolver,
