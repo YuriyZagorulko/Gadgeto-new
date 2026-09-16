@@ -665,17 +665,28 @@ def _process_product(ctx: dict, product_id: int) -> dict:
                 new_rz = str(refs["rz_item_id"])
                 if new_rz != listing.get("external_id"):
                     finish_listing_ok(ctx["cur"], listing, new_rz,
-                                      content_hash, commercial_hash, None)
+                                      content_hash, commercial_hash, None,
+                                      rz_item_id=new_rz)
                     store_validation_issues(ctx["cur"], listing["id"], [])
                     return {"product_id": product_id, "sku": sku,
                             "status": "unchanged",
                             "operation": "none",
                             "rz_item_id_updated": True}
+                elif not listing.get("rz_item_id"):
+                    # rz_item_id matches external_id (already correct), but
+                    # the rz_item_id column is still NULL (legacy record).
+                    # Persist it now to enable future stock updates.
+                    ctx["cur"].execute(
+                        "UPDATE channel_listings SET rz_item_id=%s, updated_at=NOW() WHERE id=%s",
+                        (new_rz, listing["id"]),
+                    )
+                    listing["rz_item_id"] = new_rz
         except Exception as exc:
             logger.info("rz_item_id re-resolution failed for product %s: %s",
                         product_id, exc)
         finish_listing_ok(ctx["cur"], listing, listing.get("external_id"),
-                          content_hash, commercial_hash, None)
+                          content_hash, commercial_hash, None,
+                          rz_item_id=listing.get("rz_item_id"))
         store_validation_issues(ctx["cur"], listing["id"], [])
         return {"product_id": product_id, "sku": sku, "status": "unchanged",
                 "operation": "none"}
@@ -721,6 +732,20 @@ def _resolve_and_push(ctx: dict, listing: dict, product_id: int, sku: str,
     result: dict = {"product_id": product_id, "sku": sku}
     price = transformed.get("export_price")
     stock_qty = rozetka_stock_quantity(transformed)
+
+    # ── Persist newly discovered rz_item_id ───────────────────────────────
+    # Even when the export later fails (content/commercial push), the
+    # identifier is an independent fact about the Rozetka listing and must
+    # be saved.  A returned NULL never overwrites an existing value.
+    new_rz = refs.get("rz_item_id")
+    old_rz = listing.get("rz_item_id")
+    if new_rz is not None and str(new_rz) != str(old_rz) if old_rz else True:
+        ctx["cur"].execute(
+            "UPDATE channel_listings SET rz_item_id=%s, updated_at=NOW() WHERE id=%s",
+            (str(new_rz), listing["id"]),
+        )
+        listing["rz_item_id"] = str(new_rz)
+
     return _push_product_ops(ctx, adapter, operation, transformed,
                              attr_specs, refs, adopted, listing,
                              content_hash, commercial_hash, price,
@@ -870,7 +895,12 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
             if details and details.get("rz_item_id"):
                 rz_item_id = int(details["rz_item_id"])
             refs = {"item_id": item_id, "rz_item_id": rz_item_id}
-            external_id = str(rz_item_id) if rz_item_id else str(item_id)
+            external_id = str(item_id)
+            # If rz_item_id was discovered post-CREATE, store it
+            # immediately as a separate fact — independent of whether the
+            # subsequent get_item_details succeeds later.
+            if rz_item_id is not None:
+                listing["rz_item_id"] = str(rz_item_id)
             created_now = True
         else:
             # payload already built above
@@ -890,7 +920,13 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
         # mass-update-basic-data has no price fields.
         commercial_warning = None
         if not created_now:
-            if refs.get("rz_item_id") is None:
+            # Use the resolved rz_item_id from this export, falling back to
+            # a previously persisted value (e.g. from a post-CREATE lookup
+            # or an earlier resolve_external_ref that succeeded).
+            rz_for_stock = (refs.get("rz_item_id")
+                            if refs.get("rz_item_id") is not None
+                            else listing.get("rz_item_id"))
+            if rz_for_stock is None:
                 commercial_warning = ("Ціну/залишок не оновлено: товар ще не "
                                       "отримав rz_item_id від Rozetka")
                 logger.info("%s sku=%s product_id=%s", commercial_warning,
@@ -898,7 +934,7 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
             else:
                 adapter.update_price_stock({
                     "sku": sku,
-                    "external_ref": {"rz_item_id": refs.get("rz_item_id")},
+                    "external_ref": {"rz_item_id": int(rz_for_stock)},
                     "price": float(price or 0),
                     "stock_quantity": stock_qty,
                 })
@@ -907,7 +943,8 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
                           if refs.get("rz_item_id") is not None
                           else str(refs.get("item_id") or external_id))
         finish_listing_ok(cur, listing, final_external, content_hash,
-                          commercial_hash, remote_status)
+                          commercial_hash, remote_status,
+                          rz_item_id=listing.get("rz_item_id"))
         result.update({
             "status": "created" if created_now else "updated",
             "operation": operation,

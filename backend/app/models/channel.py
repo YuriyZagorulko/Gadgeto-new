@@ -107,6 +107,12 @@ class ChannelListing(Base):
     # Stable external identifier returned by the marketplace (e.g. item id).
     external_id = Column(String(255), nullable=True, index=True)
 
+    # Marketplace-side identifier required for commercial operations
+    # (price/stock update).  Rozetka's PUT /items/mass-update requires
+    # rz_item_id; it is discovered via GET /goods/details and stored
+    # separately so the generic external_id can keep its original value.
+    rz_item_id = Column(String(255), nullable=True)
+
     # Change detection (Phase 6): content vs commercial hashes.
     content_hash = Column(String(64), nullable=True)
     commercial_hash = Column(String(64), nullable=True)

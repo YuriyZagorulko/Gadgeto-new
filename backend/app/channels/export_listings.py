@@ -20,7 +20,7 @@ ENUM_SYNC = "channelsyncstatus"
 def upsert_listing_pending(cur, channel_id: int, product_id: int) -> dict:
     """Create-or-fetch the listing row and mark it SYNCING for this attempt."""
     cur.execute(
-        "SELECT id, external_id, content_hash, commercial_hash"
+        "SELECT id, external_id, rz_item_id, content_hash, commercial_hash"
         " FROM channel_listings WHERE channel_id=%s AND product_id=%s",
         (channel_id, product_id),
     )
@@ -36,7 +36,7 @@ def upsert_listing_pending(cur, channel_id: int, product_id: int) -> dict:
                    SET last_attempt_at=NOW(),
                        sync_status='SYNCING'::{ENUM_SYNC},
                        updated_at=NOW()
-                RETURNING id, external_id, content_hash, commercial_hash""",
+                RETURNING id, external_id, rz_item_id, content_hash, commercial_hash""",
             (product_id, channel_id),
         )
     else:
@@ -46,7 +46,7 @@ def upsert_listing_pending(cur, channel_id: int, product_id: int) -> dict:
                     sync_status='SYNCING'::{ENUM_SYNC},
                     updated_at=NOW()
                 WHERE id=%s
-                RETURNING id, external_id, content_hash, commercial_hash""",
+                RETURNING id, external_id, rz_item_id, content_hash, commercial_hash""",
             (row["id"],),
         )
     return cur.fetchone()
@@ -72,17 +72,26 @@ def store_validation_issues(cur, listing_id: int, issues: list[dict]) -> None:
 
 
 def finish_listing_ok(cur, listing: dict, external_id, content_hash: str,
-                      commercial_hash: str, remote_status=None) -> None:
-    """Success state for one attempt (clears errors + stale issue rows)."""
+                      commercial_hash: str, remote_status=None,
+                      rz_item_id=None) -> None:
+    """Success state for one attempt (clears errors + stale issue rows).
+
+    ``rz_item_id`` is saved when provided (even if the subsequent content
+    or commercial push fails) because it is an independent fact about the
+    Rozetka listing.  A NULL value never overwrites a previously stored
+    ``rz_item_id`` — existing identifiers are preserved.
+    """
+    new_rz = rz_item_id if rz_item_id is not None else listing.get("rz_item_id")
     cur.execute(
         f"""UPDATE channel_listings
             SET sync_status='SUCCESS'::{ENUM_SYNC},
                 publication_status='PUBLISHED'::{ENUM_PUBLICATION},
-                external_id=%s, content_hash=%s, commercial_hash=%s,
+                external_id=%s, rz_item_id=%s,
+                content_hash=%s, commercial_hash=%s,
                 remote_status=%s, last_error_type=NULL,
                 last_error_message=NULL, last_synced_at=NOW(), updated_at=NOW()
             WHERE id=%s""",
-        (external_id, content_hash, commercial_hash, remote_status,
+        (external_id, new_rz, content_hash, commercial_hash, remote_status,
          listing["id"]),
     )
     cur.execute("DELETE FROM channel_validation_issues WHERE listing_id=%s",
