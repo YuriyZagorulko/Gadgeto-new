@@ -58,6 +58,11 @@ def export_history_list(
         ch = _resolve_channel(cur, code)
         cid = ch["id"]
 
+        # Orphaned runs (worker killed by a container restart/recreate) must
+        # never keep reporting RUNNING to the polling UI.
+        from app.channels.export_run import reconcile_stale_runs_and_commit
+        reconcile_stale_runs_and_commit(conn, cur)
+
         conds = ["sr.channel_id=%s", "sr.run_type=%s"]
         params: list = [cid, RUN_TYPE]
 
@@ -113,6 +118,9 @@ def export_history_detail(
         ch = _resolve_channel(cur, code)
         cid = ch["id"]
 
+        from app.channels.export_run import reconcile_stale_runs_and_commit
+        reconcile_stale_runs_and_commit(conn, cur)
+
         cur.execute("""
             SELECT sr.*
             FROM sync_runs sr
@@ -157,8 +165,12 @@ def cancel_export_run(code: str, run_id: int, user=Depends(require_admin)):
         ch = _resolve_channel(cur, code)
         cid = ch["id"]
 
-        cur.execute("""
-            SELECT id, status, heartbeat_at FROM sync_runs
+        from app.channels.export_run import HEARTBEAT_FRESH_SQL
+
+        cur.execute(f"""
+            SELECT id, status, heartbeat_at,
+                   {HEARTBEAT_FRESH_SQL} AS heartbeat_fresh
+            FROM sync_runs
             WHERE id=%s AND channel_id=%s AND run_type=%s
         """, (run_id, cid, RUN_TYPE))
         run = cur.fetchone()
@@ -172,8 +184,12 @@ def cancel_export_run(code: str, run_id: int, user=Depends(require_admin)):
                 detail="Експорт можна скасувати лише у статусах QUEUED або RUNNING.",
             )
 
-        heartbeat_at = run.get("heartbeat_at")
-        worker_alive = status == "RUNNING" and heartbeat_at is not None
+        # A RUNNING run can only be cancelled "gracefully" while its worker is
+        # actually alive — the heartbeat must be FRESH, not merely present.
+        # An orphaned run (worker container restarted/recreated mid-run) has a
+        # heartbeat row but no worker, so requesting cancellation would be a
+        # no-op that leaves the run RUNNING forever.
+        worker_alive = status == "RUNNING" and bool(run.get("heartbeat_fresh"))
 
         if worker_alive:
             cur.execute(

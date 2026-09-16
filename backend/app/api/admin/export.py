@@ -1246,11 +1246,18 @@ def export_status(
         user=Depends(require_admin),
 ):
     """Poll the live progress/final result of an export run."""
-    from app.channels.export_run import get_export_run_status
+    from app.channels.export_run import (
+        get_export_run_status,
+        reconcile_stale_runs_and_commit,
+    )
 
     conn, cur = admin_cursor()
     try:
         ch = _resolve_channel(cur, code)
+        # Reconcile BEFORE reading: a run whose worker died (container
+        # restart/recreate) must not keep reporting RUNNING forever to the
+        # polling UI.
+        reconcile_stale_runs_and_commit(conn, cur)
         status = get_export_run_status(cur, ch["id"], run_id)
     finally:
         conn.close()

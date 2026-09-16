@@ -204,6 +204,43 @@ def reconcile_stale_runs(cur) -> int:
     return len(cur.fetchall())
 
 
+# Freshness predicate for a RUNNING export run — the SINGLE definition shared
+# by the cancel endpoint and the stale-run reconciler.  The comparison is done
+# inside PostgreSQL on purpose: heartbeat_at is written with the DB clock
+# (NOW()) and the API process may run in another timezone (the backend
+# container runs in UTC while PostgreSQL uses the host timezone), so a
+# Python-side datetime comparison would be off by hours.
+HEARTBEAT_FRESH_SQL = (
+    "(heartbeat_at IS NOT NULL"
+    f" AND heartbeat_at > NOW() - interval '{STALE_RUN_MINUTES} minutes')"
+)
+
+
+def reconcile_stale_runs_and_commit(conn, cur) -> int:
+    """Best-effort stale-run reconciliation for READ endpoints.
+
+    Marks orphaned QUEUED/RUNNING export runs as PARTIAL using the exact same
+    ``reconcile_stale_runs`` rule, so status/history reads never keep showing a
+    phantom RUNNING run whose worker died (e.g. the backend container was
+    recreated while a manual export ran in its worker thread).
+
+    Never raises and never leaves an open transaction: read endpoints must
+    stay available even when the cleanup cannot run.
+    """
+    try:
+        marked = reconcile_stale_runs(cur)
+        if not getattr(conn, "autocommit", False):
+            conn.commit()
+        return marked
+    except Exception:
+        logger.warning("Stale export-run reconciliation failed", exc_info=True)
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return 0
+
+
 def start_export_run(channel_id: int, product_ids: list[int],
                      public_base_url,
                      user_id: Optional[int] = None) -> int:
