@@ -17,9 +17,17 @@ async function getProduct(slug: string) {
   try {
     // Build URL via URL constructor for correct encoding
     const url = new URL(`/api/v1/products/${slug}`, API_BASE).toString();
-    const res = await fetch(url, { next: { revalidate: 60 } });
+    // Availability must always be fresh: stock can change at any re-import,
+    // and a cached response may carry a stale stock_status/slug. Never cache.
+    const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return null;
-    return res.json();
+    const product = await res.json();
+    // Guard against serving a product whose canonical slug no longer matches
+    // the requested URL (e.g. after a re-import changed the slug). Search
+    // engines may keep indexing the old URL, but the user must see either a
+    // 404 or the product under its current canonical URL — never stale data.
+    if (typeof product?.slug === 'string' && product.slug !== slug) return null;
+    return product;
   } catch { return null; }
 }
 
