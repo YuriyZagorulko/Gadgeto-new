@@ -43,6 +43,19 @@ PROTECTED_CORE_FIELDS = frozenset({
 })
 
 
+# Core warehouse IDs (from DC-Link API stocks endpoint)
+# 382 = Киев_Основной — main stock (in stock)
+# 67  = Харьков_Основной — main stock (in stock)
+# Other warehouses do NOT represent current physical availability:
+#   1000 = Ожидается (expected delivery)
+#   1001 = Под заказ (pre-order)
+#   12  = Харьков_КБТ (other)
+#   187 = Харьков_КБТ2 (other)
+#   203 = Trade In (other)
+#   396 = Стрый_Основной (other)
+MAIN_STOCK_WAREHOUSE_IDS = {382, 67}
+
+
 def _detect_in_stock(stocks, available=None) -> bool:
     """Determine whether a DC-Link product is in stock.
 
@@ -51,27 +64,40 @@ def _detect_in_stock(stocks, available=None) -> bool:
       available:     {warehouseID: availability} — primary availability indicator
       stocks_expected: {warehouseID: date} — upcoming deliveries
 
-    ``available`` determines stock status:
-      dict with any non-empty value → in stock
-      empty list []                 → out of stock
-      absent/None                   → falls to stocks fallback below
+    A product is considered in stock ONLY when at least one MAIN warehouse
+    (see MAIN_STOCK_WAREHOUSE_IDS) has a star-pattern value ('*'..'*****').
 
-    ``available`` is guaranteed by DC-Link contract and always present in
-    every product response. Verified: 9134/9134 in-stock products have
-    available as dict with non-empty star values ('*'..'*****').
-    198/198 out-of-stock products have available as empty list.
+    ``available`` determines stock status:
+      star pattern on warehouse 382 (Киев_Основной) or 67 (Харьков_Основной) → in stock
+      star pattern on other warehouses (1000, 1001, ...)                   → out of stock
+      empty list []                                                        → out of stock
+      absent/None                                                          → falls to stocks fallback below
 
     ``stocks`` contains warehouse IDs, NOT stock quantities.
     The stocks fallback below is backward-compatibility only — it is NEVER
     reached with current DC-Link API responses. It exists solely to preserve
     behaviour for unit tests and hypothetical future API variants.
     """
+    import re
+    _STAR_PATTERN = re.compile(r'^\*+$')
+
     if available is not None:
         if isinstance(available, dict):
-            for val in available.values():
+            has_any_value = False
+            for wid_str, val in available.items():
+                if val is not None and isinstance(val, str) and _STAR_PATTERN.match(val):
+                    try:
+                        wid = int(wid_str)
+                    except (ValueError, TypeError):
+                        continue
+                    if wid in MAIN_STOCK_WAREHOUSE_IDS:
+                        return True
                 if val is not None and str(val).strip():
-                    return True
-            return False  # dict with all None/empty values
+                    has_any_value = True
+            # If dict has entries but none matched main warehouse: out of stock
+            if has_any_value:
+                return False
+            # Empty dict {} falls through to stocks fallback (backward compat)
         elif isinstance(available, (list, tuple)):
             return len(available) > 0
 
@@ -171,7 +197,16 @@ class DCLinkImporter:
         data = response.json()
         if data.get("status") != 1:
             raise RuntimeError(f"Помилка аутентифікації DC-Link: {data}")
+        if "result" not in data:
+            raise RuntimeError(
+                f"DC-Link auth API: 'result' key missing. "
+                f"status={data.get('status')}, keys={list(data.keys())}"
+            )
         return data["result"]
+
+    def _reauthenticate(self) -> str:
+        """Re-authenticate and return a fresh session ID."""
+        return self._login()
 
     def _get_categories(self, sid: str) -> List[dict]:
         """Download supplier categories from DC-Link API."""
@@ -181,21 +216,63 @@ class DCLinkImporter:
             timeout=30,
         )
         response.raise_for_status()
-        return response.json()["result"]
+        data = response.json()
+        if "result" not in data:
+            raise RuntimeError(
+                f"DC-Link categories API: 'result' key missing. "
+                f"status={data.get('status')}, keys={list(data.keys())}, "
+                f"body={str(data)[:200]}"
+            )
+        return data["result"]
 
     def _get_products(self, sid: str, category_id: int) -> list:
         """Download products for a category with pagination."""
         products = []
         offset = 0
+        reauthed = False
         while True:
-            response = requests.get(
-                f"{BASE_URL}/products/{category_id}/{sid}",
-                params={"lang": "ua", "limit": PRODUCTS_LIMIT, "offset": offset},
-                timeout=60,
-            )
-            response.raise_for_status()
-            result = response.json()["result"]
-            chunk = result["list"]
+            try:
+                response = requests.get(
+                    f"{BASE_URL}/products/{category_id}/{sid}",
+                    params={"lang": "ua", "limit": PRODUCTS_LIMIT, "offset": offset},
+                    timeout=60,
+                )
+                response.raise_for_status()
+                data = response.json()
+            except Exception as e:
+                if not reauthed:
+                    sid = self._reauthenticate()
+                    reauthed = True
+                    continue
+                raise
+            if "result" not in data or not isinstance(data["result"], dict):
+                if data.get("status") == 0:
+                    # API returned an error — log and skip this category
+                    self.stats.warnings.append(
+                        f"DC-Link products API повернув помилку для категорії {category_id}: "
+                        f"error_code={data.get('error_code')}, {data.get('error_message', '')}"
+                    )
+                    break
+                if not reauthed:
+                    sid = self._reauthenticate()
+                    reauthed = True
+                    continue
+                raise RuntimeError(
+                    f"DC-Link products API: unexpected response for category {category_id}. "
+                    f"status={data.get('status')}, result_type={type(data.get('result')).__name__}, "
+                    f"body={str(data)[:200]}"
+                )
+            result = data["result"]
+            chunk = result.get("list")
+            if chunk is None:
+                if not reauthed:
+                    sid = self._reauthenticate()
+                    reauthed = True
+                    continue
+                raise RuntimeError(
+                    f"DC-Link products API: 'list' key missing for category {category_id}. "
+                    f"result_keys={list(result.keys())}, body={str(data)[:200]}"
+                )
             if not chunk:
                 break
             products.extend(chunk)
@@ -206,74 +283,55 @@ class DCLinkImporter:
         return products
 
     def _get_products_content(self, sid: str, product_ids: list) -> list:
-        """Download full product details (attributes, images, descriptions).
-
-        Uses the proven endpoint from the historical DC-Link integration:
-        POST /products/content/{sid}  with comma-separated productIDs.
-
-        Batches up to 500 products per request.
-        """
+        """Download full product details (attributes, images, descriptions)."""
         all_content = []
         batch_size = 500
         total = len(product_ids)
+        reauthed = False
 
         for i in range(0, total, batch_size):
             batch = product_ids[i:i + batch_size]
             ids_str = ",".join(map(str, batch))
 
-            print(f"[DCLINK] content batch request: {len(batch)} product IDs (IDs {i + 1}-{min(i + batch_size, total)} of {total})")
-
-            try:
-                response = requests.post(
-                    f"{BASE_URL}/products/content/{sid}",
-                    json={"lang": "ua", "productIDs": ids_str},
-                    headers={"Content-Type": "application/json"},
-                    timeout=120,
-                )
-                if response.status_code == 200:
-                    data = response.json()
-                    if data.get("status") == 1:
-                        fetched = data.get("result")
-                        if isinstance(fetched, list):
-                            all_content.extend(fetched)
-                        else:
-                            self.stats.warnings.append(
-                                f"Неочікуваний формат відповіді для {len(batch)} продуктів"
-                            )
-                    else:
-                        self.stats.warnings.append(
-                            f"Помилка отримання деталей для {len(batch)} продуктів: статус {data.get('status')}"
-                        )
-                elif response.status_code == 429:
-                    # Rate limited — wait and retry once
-                    time.sleep(5)
-                    try:
-                        response = requests.post(
-                            f"{BASE_URL}/products/content/{sid}",
-                            json={"lang": "ua", "productIDs": ids_str},
-                            headers={"Content-Type": "application/json"},
-                            timeout=120,
-                        )
-                        if response.status_code == 200:
-                            data = response.json()
-                            if data.get("status") == 1:
-                                fetched = data.get("result")
-                                if isinstance(fetched, list):
-                                    all_content.extend(fetched)
-                    except requests.RequestException:
-                        pass
-                else:
-                    self.stats.warnings.append(
-                        f"Не вдалося отримати деталі товарів: HTTP {response.status_code} для {len(batch)} продуктів"
+            while True:
+                try:
+                    response = requests.post(
+                        f"{BASE_URL}/products/content/{sid}",
+                        json={"lang": "ua", "productIDs": ids_str},
+                        headers={"Content-Type": "application/json"},
+                        timeout=120,
                     )
-            except requests.RequestException as e:
-                self.stats.warnings.append(
-                    f"Не вдалося отримати деталі товарів: {e} для {len(batch)} продуктів"
-                )
+                    if response.status_code == 200:
+                        data = response.json()
+                        if data.get("status") == 1:
+                            fetched = data.get("result")
+                            if isinstance(fetched, list):
+                                all_content.extend(fetched)
+                                break
+                            # result is not a list — try once more
+                    if not reauthed:
+                        sid = self._reauthenticate()
+                        reauthed = True
+                        continue
+                    # Log warning for non-retryable failure
+                    code = response.status_code if 'response' in dir() else 0
+                    self.stats.warnings.append(
+                        f"Не вдалося отримати деталі товарів: HTTP {code} для {len(batch)} продуктів"
+                    )
+                    break
+                except requests.RequestException as e:
+                    if not reauthed:
+                        sid = self._reauthenticate()
+                        reauthed = True
+                        continue
+                    self.stats.warnings.append(
+                        f"Не вдалося отримати деталі товарів: {e} для {len(batch)} продуктів"
+                    )
+                    break
 
             time.sleep(0.2)
 
-        return all_content
+        return all_content, sid
 
     def download_feed(self) -> Tuple[list, dict]:
         """Download full catalog via DC-Link API.
@@ -313,6 +371,8 @@ class DCLinkImporter:
 
         # Step 2: Fetch enriched content from content endpoint (has options, description, images)
         content_list = self._get_products_content(sid, all_product_ids)
+        if isinstance(content_list, tuple):
+            content_list, sid = content_list
 
         # Step 3: Merge content into base products
         for enriched in content_list:

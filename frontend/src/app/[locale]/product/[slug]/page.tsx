@@ -4,6 +4,7 @@ import ProductCard from '@/components/ProductCard';
 import PriceDisplay from '@/components/PriceDisplay';
 import AddToCartButton from '@/components/AddToCartButton';
 import TrackViewedProduct from '@/components/TrackViewedProduct';
+import ProductGallery from '@/components/ProductGallery';
 import ProductReviews from '@/components/ProductReviews';
 import { routing, type Locale } from '@/i18n/routing';
 import { notFound } from 'next/navigation';
@@ -92,18 +93,7 @@ function ProductView({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         <div>
-          {product.images?.length > 0 ? (
-            <img src={product.images[0].url} alt={product.name} className="w-full rounded-lg" />
-          ) : (
-            <div className="aspect-square bg-gray-100 rounded-lg flex items-center justify-center text-gray-400">{tProducts('noImage')}</div>
-          )}
-          {product.images?.length > 1 && (
-            <div className="flex gap-2 mt-2 overflow-x-auto">
-              {product.images.map((img: any) => (
-                <img key={img.id} src={img.url} alt="" className="w-16 h-16 object-cover rounded border cursor-pointer hover:border-blue-500" />
-              ))}
-            </div>
-          )}
+          <ProductGallery images={product.images ?? []} alt={product.name} />
 
           {/* Product Reviews */}
           {product.id && <ProductReviews productId={product.id} />}

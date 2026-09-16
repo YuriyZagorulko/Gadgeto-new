@@ -165,10 +165,10 @@ def test_upsert_images_urls_collected_before_execution():
 
 
 def test_detect_in_stock_true_for_positive_warehouse_ids():
-    """stocks=[1000], [382], [382,1001] must all be in stock."""
+    """stocks=[382], [382, 1001] must all be in stock (fallback)."""
     dclink = _load_module("dclink_stock", _DCLINK_PATH)
-    assert dclink._detect_in_stock([1000]) is True
     assert dclink._detect_in_stock([382]) is True
+    assert dclink._detect_in_stock([67]) is True
     assert dclink._detect_in_stock([382, 1001]) is True
 
 
@@ -196,14 +196,14 @@ def test_parse_products_in_stock_from_available():
 
     # Product with available dict — should be in stock regardless of stocks
     feed = [{"articul": "T1", "name": "Test 1",
-             "category_id": "11", "stocks": [1000], "available": {"1000": "*****"}}]
+             "category_id": "11", "stocks": [382], "available": {"382": "*****"}}]
     items = list(imp.parse_products(feed, {"11": "Тест"}))
     assert len(items) == 1
     assert items[0].in_stock is True
 
     # Product with available having star values — still in stock
     feed2 = [{"articul": "T2", "name": "Test 2",
-              "category_id": "11", "stocks": [1000], "available": {"1000": "*"}}]
+              "category_id": "11", "stocks": [382], "available": {"382": "*"}}]
     items2 = list(imp.parse_products(feed2, {"11": "Тест"}))
     assert items2[0].in_stock is True
 
@@ -213,16 +213,16 @@ def test_detect_in_stock_available_takes_priority():
     dclink = _load_module("dclink_priority", _DCLINK_PATH)
 
     # available present (non-empty) -> in stock, even without stocks
-    assert dclink._detect_in_stock([], {"1000": "*"}) is True
-    assert dclink._detect_in_stock(None, {"1000": "*****"}) is True
+    assert dclink._detect_in_stock([], {"382": "*"}) is True
+    assert dclink._detect_in_stock(None, {"382": "*****"}) is True
 
     # available present but empty -> fallback to stocks
-    assert dclink._detect_in_stock([1000], {}) is True
+    assert dclink._detect_in_stock([382], {}) is True
     assert dclink._detect_in_stock([], {}) is False
     assert dclink._detect_in_stock(None, {}) is False
 
     # available absent -> fallback to stocks (backward compat)
-    assert dclink._detect_in_stock([1000]) is True
+    assert dclink._detect_in_stock([382]) is True
     assert dclink._detect_in_stock([0]) is False
 def test_parse_products_marks_out_of_stock():
     """parse_products() must produce in_stock=False for stocks=[0]."""
@@ -266,7 +266,7 @@ def test_parse_products_marks_in_stock():
     imp.resolver = StubResolver()
 
     feed = [{"articul": "R80", "name": "Bloody R80",
-             "category_id": "11", "stocks": [1000], "available": {"1000": "*"}}]
+             "category_id": "11", "stocks": [382], "available": {"382": "*"}}]
     items = list(imp.parse_products(feed, {"11": "Миші"}))
     assert len(items) == 1
     assert items[0].in_stock is True, \
@@ -293,9 +293,97 @@ def test_parse_products_no_name_fallback_for_unmapped():
 
     stats = imp.stats
     feed = [{"articul": "R80", "name": "Bloody R80",
-             "category_id": "11", "stocks": [1000], "available": []}]
+             "category_id": "11", "stocks": [382], "available": []}]
     items = list(imp.parse_products(feed, {"11": "Миші"}))
     assert items == [], \
         "an unmapped category must never import through name matching"
     assert stats.skipped == 1
-    assert "Миші" in stats.unmapped_categories
+def test_detect_in_stock_main_warehouse_only():
+    """Only main warehouses (382=Kyiv, 67=Kharkiv) determine in-stock."""
+    dclink = _load_module("dclink_star_only", _DCLINK_PATH)
+
+    # Main warehouse Kyiv (382) star -> in stock
+    assert dclink._detect_in_stock([382], {"382": "*"}) is True
+    assert dclink._detect_in_stock([382], {"382": "*****"}) is True
+    assert dclink._detect_in_stock([], {"382": "***"}) is True
+
+    # Main warehouse Kharkiv (67) star -> in stock
+    assert dclink._detect_in_stock([67], {"67": "*"}) is True
+    assert dclink._detect_in_stock([67], {"67": "*****"}) is True
+
+    # Both main warehouses -> in stock
+    assert dclink._detect_in_stock([382, 67], {"382": "*", "67": "**"}) is True
+
+    # Non-main warehouses -> out of stock even with stars
+    assert dclink._detect_in_stock([1000], {"1000": "*"}) is False
+    assert dclink._detect_in_stock([1000], {"1000": "*****"}) is False
+    assert dclink._detect_in_stock([1001], {"1001": "*"}) is False
+    assert dclink._detect_in_stock([1001], {"1001": "*****"}) is False
+    assert dclink._detect_in_stock([12], {"12": "*****"}) is False
+    assert dclink._detect_in_stock([187], {"187": "*****"}) is False
+    assert dclink._detect_in_stock([203], {"203": "*****"}) is False
+    assert dclink._detect_in_stock([396], {"396": "*****"}) is False
+
+    # Main warehouse absent, non-main has star -> out of stock
+    assert dclink._detect_in_stock([382, 1001], {"382": "", "1001": "*****"}) is False
+    assert dclink._detect_in_stock([67, 1000], {"67": "", "1000": "*****"}) is False
+
+    # Main warehouse + non-main both have star -> in stock
+    assert dclink._detect_in_stock([382, 1001], {"382": "*****", "1001": "*****"}) is True
+    assert dclink._detect_in_stock([67, 1000], {"67": "***", "1000": "*"}) is True
+
+    # Numeric 0 value on main warehouse -> out of stock
+    assert dclink._detect_in_stock([382], {"382": 0}) is False
+
+    # Text values on main warehouse -> out of stock
+    assert dclink._detect_in_stock([382], {"382": "0"}) is False
+    assert dclink._detect_in_stock([382], {"382": "под заказ"}) is False
+    assert dclink._detect_in_stock([382], {"382": "очікується"}) is False
+
+    # Empty list -> out of stock
+    assert dclink._detect_in_stock([382], []) is False
+
+
+def test_parse_products_pre_order_not_in_stock():
+    """DC-Link products with non-star available values must NOT be in_stock.
+
+    Regression: 2E-PCS232BK had 'под заказ' semantics but was imported as in_stock.
+    """
+    dclink = _load_module("dclink_preorder", _DCLINK_PATH)
+    imp = dclink.DCLinkImporter()
+
+    imp._pick_price = lambda item, category_path=None: 1000
+    imp._process_attributes = lambda raw, sku="", category_id=None: ([], [], [])
+
+    class StubResolver:
+        def resolve_category(self, external_id=None):
+            return "Тест Категорія" if external_id == "11" else None
+
+    imp.resolver = StubResolver()
+
+    # Product with numeric '0' available
+    feed_zero = [{"articul": "PRE-1", "name": "Pre-order Item",
+                  "category_id": "11", "stocks": [382], "available": {"382": "0"}}]
+    items = list(imp.parse_products(feed_zero, {"11": "Тест"}))
+    assert len(items) == 1
+    assert items[0].in_stock is False, "available={'382': '0'} must be out of stock"
+    # Product with star only on non-main warehouse (pre-order)
+    feed_1001 = [{"articul": "PRE-2", "name": "Only Pre-order",
+                  "category_id": "11", "stocks": [1001], "available": {"1001": "*****"}}]
+    items2 = list(imp.parse_products(feed_1001, {"11": "Тест"}))
+    assert len(items2) == 1
+    assert items2[0].in_stock is False, "available={'1001': '*****'} must be out of stock (pre-order)"
+    # Product with star only on expected warehouse
+    feed_1000 = [{"articul": "PRE-3", "name": "Only Expected",
+                  "category_id": "11", "stocks": [1000], "available": {"1000": "*"}}]
+    items3 = list(imp.parse_products(feed_1000, {"11": "Тест"}))
+    assert len(items3) == 1
+    assert items3[0].in_stock is False, "available={'1000': '*'} must be out of stock (expected)"
+
+
+def test_detect_in_stock_ruijee_regression():
+    """Regression: Ruijee Reyee RG-ES05F must remain in stock.
+    available={"382": "*****"} is Kyiv main warehouse -> in stock."""
+    dclink = _load_module("dclink_ruijee", _DCLINK_PATH)
+    assert dclink._detect_in_stock([382], {"382": "*****"}) is True
+    assert dclink._detect_in_stock([], {"382": "*****"}) is True

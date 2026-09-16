@@ -81,7 +81,17 @@
     "outOfStock": "Немає в наявності",
     "loading": "Завантаження...",
     "specifications": "Характеристики",
-    "description": "Опис"
+    "description": "Опис",
+    "gallery": {
+      "openLightbox": "Відкрити зображення на весь екран",
+      "closeLightbox": "Закрити перегляд зображення",
+      "previousImage": "Попереднє зображення",
+      "nextImage": "Наступне зображення",
+      "thumbnails": "Зображення товару",
+      "thumbnail": "Показати зображення {index}",
+      "lightboxLabel": "Перегляд зображення {index} з {total}",
+      "counter": "{current} / {total}"
+    }
   },
   "reviews": {
     "title": "Відгуки",
