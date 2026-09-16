@@ -54,8 +54,24 @@ class BrandResolver:
         self._brand_cache = None
         self._cache_loaded = False
 
-    def _load_brand_cache(self) -> dict:
+    def _load_brand_cache(self, cur=None) -> dict:
         if self._cache_loaded:
+            return self._brand_cache
+        if cur is not None:
+            # Shared-cursor path: run inside the caller's (ImportRunner batch)
+            # transaction — NO connect/commit/close here.
+            self._brand_cache = {}
+            cur.execute("SELECT id, name FROM brands WHERE is_active = TRUE")
+            for row in cur:
+                # Support both tuple rows (plain cursor) and dict rows
+                # (RealDictCursor from the persist batch path).
+                try:
+                    bid = row["id"] if isinstance(row, dict) else row[0]
+                    bname = row["name"] if isinstance(row, dict) else row[1]
+                except Exception:
+                    continue
+                self._brand_cache[bname.lower()] = {'id': bid, 'name': bname}
+            self._cache_loaded = True
             return self._brand_cache
         self._brand_cache = {}
         conn = psycopg2.connect(DB)
@@ -71,18 +87,20 @@ class BrandResolver:
         return self._brand_cache
 
     def resolve(self, raw_brand: str, source: BrandSource = None,
-                confidence: BrandConfidence = BrandConfidence.MEDIUM) -> Optional[ResolvedBrand]:
+                confidence: BrandConfidence = BrandConfidence.MEDIUM,
+                cur=None) -> Optional[ResolvedBrand]:
         if not raw_brand or not raw_brand.strip():
             return None
         if source is None:
             source = BrandSource.UNKNOWN
         candidate = BrandCandidate(raw_brand, source, confidence)
-        return self._resolve_candidate(candidate)
+        return self._resolve_candidate(candidate, cur=cur)
 
-    def _resolve_candidate(self, candidate: BrandCandidate) -> Optional[ResolvedBrand]:
+    def _resolve_candidate(self, candidate: BrandCandidate,
+                           cur=None) -> Optional[ResolvedBrand]:
         if not candidate.normalized:
             return None
-        cache = self._load_brand_cache()
+        cache = self._load_brand_cache(cur=cur)
         normalized_lower = candidate.normalized.lower()
         if normalized_lower in cache:
             info = cache[normalized_lower]
@@ -90,6 +108,27 @@ class BrandResolver:
                 name=info['name'], id=info['id'],
                 confidence=candidate.confidence, source=candidate.source
             )
+        if cur is not None:
+            # Shared-cursor (batch transaction) path: single read-only
+            # SELECT, no extra connection.  Misses simply memoize nothing;
+            # the caller falls back to preserving the existing brand.
+            cur.execute(
+                "SELECT id, name FROM brands WHERE LOWER(name) = %s AND is_active = TRUE",
+                (normalized_lower,),
+            )
+            row = cur.fetchone()
+            if row:
+                try:
+                    bid = row["id"] if isinstance(row, dict) else row[0]
+                    bname = row["name"] if isinstance(row, dict) else row[1]
+                except Exception:
+                    return None
+                cache[normalized_lower] = {'id': bid, 'name': bname}
+                return ResolvedBrand(
+                    name=bname, id=bid,
+                    confidence=candidate.confidence, source=candidate.source
+                )
+            return None
         conn = psycopg2.connect(DB)
         try:
             cur = conn.cursor()
@@ -109,9 +148,10 @@ class BrandResolver:
             conn.close()
         return None
 
-    def resolve_with_fallback(self, candidates: List[BrandCandidate]) -> Optional[ResolvedBrand]:
+    def resolve_with_fallback(self, candidates: List[BrandCandidate],
+                              cur=None) -> Optional[ResolvedBrand]:
         for candidate in candidates:
-            result = self._resolve_candidate(candidate)
+            result = self._resolve_candidate(candidate, cur=cur)
             if result:
                 return result
         return None

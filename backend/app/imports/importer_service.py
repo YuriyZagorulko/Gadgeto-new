@@ -262,11 +262,30 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         runner.total = stats.total or stats.processed or 0
         runner.initialize()
 
+        # Batch persist: one DB connection/transaction per batch, SAVEPOINT
+        # per product (see ImportRunner.persist_batch).  Progress cadence
+        # intentionally stays PROGRESS_EVERY-based UI observability below —
+        # it is NOT the DB batch size.
+        _pending: list = []
+
+        def _drain_pending(force: bool = False):
+            if not _pending:
+                return
+            if not force and len(_pending) < (runner.persist_batch_size or 1000):
+                return
+            chunk = _pending[:]
+            del _pending[:]
+            if len(chunk) == 1:
+                runner.persist_product(chunk[0])
+            else:
+                runner.persist_batch(chunk)
+
         for prod in normalized_products:
             if prod is None:
                 continue
-            runner.persist_product(prod)
+            _pending.append(prod)
             runner.processed += 1
+            _drain_pending()
             if runner.processed % PROGRESS_EVERY == 0 or runner.processed == runner.total:
                 if _cancelled(job_id):
                     raise ImportCancelled()
@@ -276,6 +295,9 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
                          f"Оброблено {runner.processed}/{runner.total}",
                          current_item=getattr(prod, "supplier_sku", None) or getattr(prod, "sku", None) or "",
                          error_count=len(runner.errors), warning_count=len(runner.warnings))
+
+        # Drain the trailing partial batch before final cancellation check.
+        _drain_pending(force=True)
 
         if _cancelled(job_id):
             raise ImportCancelled()
