@@ -52,7 +52,10 @@ def final_stock_quantity(transformed: dict) -> int:
     if stock_status == "in_stock":
         existing = int(transformed.get("stock_qty") or 0)
         return existing if existing > 0 else ROZETKA_IN_STOCK_QUANTITY
-    return int(transformed.get("stock_qty") or 0)
+    # Any status other than "in_stock" (out_of_stock, empty, unknown,
+    # backorder, …) means the product is not available for purchase.
+    # Return 0 regardless of any stale positive stock_qty in the DB.
+    return 0
 
 
 def _sanitize_name(name: str) -> str:

@@ -62,6 +62,40 @@ def test_create_payload_missing_stock_status_defaults_zero():
     assert payload["available"] is False
 
 
+def test_create_payload_out_of_stock_stale_qty_ignored():
+    """Regression: out_of_stock with old positive stock_qty must give 0.
+
+    Gadgeto's business rule: ``in_stock`` is the single source of truth.
+    A stale positive ``stock_qty`` from a previous in-stock period must
+    NOT leak into Rozetka when the product is now out of stock.
+    """
+    payload, _ = build_create_payload(
+        _transformed(stock_status="out_of_stock", stock_qty=7), ATTR_SPECS)
+    assert payload["stock_quantity"] == 0
+    assert payload["available"] is False
+
+
+def test_create_payload_out_of_stock_zero_qty_still_zero():
+    """out_of_stock with explicit zero stock_qty → 0."""
+    payload, _ = build_create_payload(
+        _transformed(stock_status="out_of_stock", stock_qty=0), ATTR_SPECS)
+    assert payload["stock_quantity"] == 0
+    assert payload["available"] is False
+
+
+def test_final_stock_out_of_stock_stale_qty_ignored():
+    """Direct final_stock_quantity test: out_of_stock + stale qty → 0."""
+    from app.channels.rozetka.payload import final_stock_quantity
+    assert final_stock_quantity({
+        "stock_status": "out_of_stock", "stock_qty": 7,
+        "product_status": "PUBLISHED",
+    }) == 0
+    assert final_stock_quantity({
+        "stock_status": "out_of_stock", "stock_qty": 0,
+        "product_status": "PUBLISHED",
+    }) == 0
+
+
 def test_create_payload_price_pipeline_untouched():
     """export_price flows through unchanged; price uses export_price."""
     payload, _ = build_create_payload(
