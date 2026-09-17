@@ -23,11 +23,11 @@ adapts them to the ChannelAdapter contract used by the export engine.
 
 from abc import ABC, abstractmethod
 from typing import Any, Optional
+import time
 
 import logging
 
 logger = logging.getLogger("channels.adapter")
-
 
 class ChannelAdapter(ABC):
     """Contract every marketplace adapter must satisfy.
@@ -73,8 +73,6 @@ class ChannelAdapter(ABC):
     def classify_error(self, exc: Exception) -> tuple[str, bool]:
         """Classify an exception into (error_type, retryable).  error_type is a
         SyncJobErrorType value ('network', 'rate_limit', 'auth', ...)."""
-
-
 
 class RozetkaAdapter(ChannelAdapter):
     """Rozetka Seller API adapter (Phase 6.3).
@@ -175,6 +173,132 @@ class RozetkaAdapter(ChannelAdapter):
                 return str(details[key])
         return None
 
+    def load_all_listed_items(self) -> tuple[dict[str, dict], dict[str, dict], dict[str, dict]]:
+        """Load ALL seller items from Rozetka via paginated GET /goods/all.
+
+        Returns three dicts:
+            by_item_id[str(item_id)]     = {"rz_item_id": str|None, "article": str}
+            by_rz_item_id[str(rz_item_id)] = {"item_id": str, "article": str}
+            by_article[article]           = {"item_id": str, "rz_item_id": str|None}
+
+        All IDs are normalised to strings (matching channel_listings.external_id).
+        Products without ``item_id`` are skipped.
+        """
+        page = 1
+        page_size = 100
+        by_item_id: dict[str, dict] = {}
+        by_rz_item_id: dict[str, dict] = {}
+        by_article: dict[str, dict] = {}
+        total_pages = None
+
+        while True:
+            try:
+                content = self._client._request(
+                    "GET", "/goods/all",
+                    params={"page": page, "pageSize": page_size},
+                )
+            except Exception:
+                logger.warning("Bulk load failed at page %s, using partial data", page)
+                break
+
+            meta = (content or {}).get("_meta") or {}
+            if total_pages is None:
+                total_pages = meta.get("pageCount") or 0
+            items = (content or {}).get("items") or []
+
+            for item in items:
+                iid = item.get("item_id")
+                if iid is None:
+                    continue
+                iid_str = str(iid)
+                rz = item.get("rz_item_id")
+                rz_str = str(rz) if rz is not None else None
+                article = (item.get("article") or "").strip()
+
+                if iid_str not in by_item_id:
+                    by_item_id[iid_str] = {
+                        "rz_item_id": rz_str,
+                        "article": article,
+                    }
+                else:
+                    # Update rz_item_id if current is null but new has it
+                    existing = by_item_id[iid_str]
+                    if existing.get("rz_item_id") is None and rz_str is not None:
+                        existing["rz_item_id"] = rz_str
+
+                if article and article not in by_article:
+                    by_article[article] = {
+                        "item_id": iid_str,
+                        "rz_item_id": rz_str,
+                    }
+                elif article and article in by_article:
+                    # Prefer the entry that has rz_item_id
+                    existing = by_article[article]
+                    if existing.get("rz_item_id") is None and rz_str is not None:
+                        by_article[article] = {
+                            "item_id": iid_str,
+                            "rz_item_id": rz_str,
+                        }
+
+                # Build by_rz_item_id index if rz_item_id is present
+                if rz_str is not None and rz_str not in by_rz_item_id:
+                    by_rz_item_id[rz_str] = {
+                        "item_id": iid_str,
+                        "article": article,
+                    }
+                elif rz_str is not None and rz_str in by_rz_item_id:
+                    # Prefer entry with existing item_id (first occurrence wins)
+                    pass
+
+            if page >= (total_pages or page):
+                break
+            page += 1
+
+        return by_item_id, by_rz_item_id, by_article
+
+    @staticmethod
+    def resolve_from_bulk_maps(
+        external_id: str,
+        sku: str,
+        by_item_id: dict[str, dict],
+        by_rz_item_id: dict[str, dict],
+        by_article: dict[str, dict],
+    ) -> dict:
+        """Local-dict lookup replacing resolve_external_ref HTTP calls.
+
+        Order:
+          1. Look up ``external_id`` in ``by_item_id`` (works for item_id keys).
+          2. Look up ``external_id`` in ``by_rz_item_id`` (works for rz_item_id keys).
+          3. If not found, look up ``sku`` (article) in ``by_article``.
+          4. If still not found, return {} (caller may fall back to HTTP).
+
+        Returns ``{item_id: str|None, rz_item_id: str|None}`` with string keys.
+        """
+        refs: dict[str, str | None] = {}
+
+        # Step 1: external_id as item_id
+        if external_id and external_id in by_item_id:
+            entry = by_item_id[external_id]
+            refs["item_id"] = external_id
+            refs["rz_item_id"] = entry.get("rz_item_id")
+            return refs
+
+        # Step 2: external_id as rz_item_id
+        if external_id and external_id in by_rz_item_id:
+            entry = by_rz_item_id[external_id]
+            refs["item_id"] = entry.get("item_id")
+            refs["rz_item_id"] = external_id
+            return refs
+
+        # Step 3: article/SKU map
+        if sku and sku in by_article:
+            entry = by_article[sku]
+            refs["item_id"] = entry.get("item_id")
+            refs["rz_item_id"] = entry.get("rz_item_id")
+            return refs
+
+        return refs
+
     def resolve_external_ref(self, listing: dict) -> dict:
         """Normalise a possibly-stale stored external_id into the full
         {item_id, rz_item_id} pair using GET /goods/details.
@@ -235,13 +359,11 @@ class RozetkaAdapter(ChannelAdapter):
             return ("server_5xx", True)
         return ("invalid_data", False)
 
-
 def _preferred_external_id(ext_ref: dict) -> str:
     """Marketplace-side id wins (it can address commercial updates)."""
     if ext_ref.get("rz_item_id") is not None:
         return str(ext_ref["rz_item_id"])
     return str(ext_ref.get("item_id") or "")
-
 
 def get_adapter(channel_code: str) -> ChannelAdapter:
     """Resolve an adapter by stable channel code.
@@ -259,9 +381,6 @@ def get_adapter(channel_code: str) -> ChannelAdapter:
     if cls is None:
         raise LookupError(f"Немає адаптера для каналу '{channel_code}'")
     return cls()
-
-
-
 
 def get_adapter(channel_code: str) -> ChannelAdapter:
     """Resolve an adapter by stable channel code.

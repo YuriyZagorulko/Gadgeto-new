@@ -214,3 +214,119 @@ class TestGetAdapter:
             get_adapter("prom")
         with pytest.raises(LookupError):
             get_adapter("amazon")
+class TestBulkResolveMaps:
+    """Tests for RozetkaAdapter.resolve_from_bulk_maps() — pure dict lookup, no HTTP."""
+
+    def _make_maps(self):
+        by_item_id = {
+            "1001": {"rz_item_id": "50001", "article": "SKU-001"},
+            "1002": {"rz_item_id": None, "article": "SKU-002"},
+            "50001": {"rz_item_id": "50001", "article": "SKU-001"},
+        }
+        by_rz_item_id = {
+            "50001": {"item_id": "1001", "article": "SKU-001"},
+        }
+        by_article = {
+            "SKU-001": {"item_id": "1001", "rz_item_id": "50001"},
+            "SKU-002": {"item_id": "1002", "rz_item_id": None},
+            "SKU-DUP": {"item_id": "2001", "rz_item_id": None},
+            "SKU-DUP-RZ": {"item_id": "2002", "rz_item_id": "70001"},
+        }
+        return by_item_id, by_rz_item_id, by_article
+
+    def test_item_id_found_has_rz(self):
+        """external_id matches item_id, rz_item_id present."""
+        by_item_id, by_rz, by_article = self._make_maps()
+        refs = RozetkaAdapter.resolve_from_bulk_maps(
+            "1001", "", by_item_id, by_rz, by_article)
+        assert refs.get("item_id") == "1001"
+        assert refs.get("rz_item_id") == "50001"
+
+    def test_item_id_found_no_rz(self):
+        """external_id matches item_id, rz_item_id is None (under moderation)."""
+        by_item_id, by_rz, by_article = self._make_maps()
+        refs = RozetkaAdapter.resolve_from_bulk_maps(
+            "1002", "", by_item_id, by_rz, by_article)
+        assert refs.get("item_id") == "1002"
+        assert refs.get("rz_item_id") is None
+
+    def test_rz_item_id_as_external_id(self):
+        """external_id IS the rz_item_id — matches via rz_item_id map."""
+        by_item_id, by_rz, by_article = self._make_maps()
+        # Remove 50001 from by_item_id to simulate real-world separation
+        del by_item_id["50001"]
+        refs = RozetkaAdapter.resolve_from_bulk_maps(
+            "50001", "", by_item_id, by_rz, by_article)
+        assert refs.get("item_id") == "1001"
+        assert refs.get("rz_item_id") == "50001"
+
+    def test_item_id_not_found_article_found(self):
+        """external_id not in maps, falls back to SKU/article lookup."""
+        by_item_id, by_rz, by_article = self._make_maps()
+        refs = RozetkaAdapter.resolve_from_bulk_maps(
+            "9999", "SKU-001", by_item_id, by_rz, by_article)
+        assert refs.get("item_id") == "1001"
+        assert refs.get("rz_item_id") == "50001"
+
+    def test_both_not_found_returns_empty(self):
+        """Neither external_id nor article found → empty dict."""
+        by_item_id, by_rz, by_article = self._make_maps()
+        refs = RozetkaAdapter.resolve_from_bulk_maps(
+            "9999", "UNKNOWN", by_item_id, by_rz, by_article)
+        assert refs == {}
+
+    def test_empty_external_id_article_only(self):
+        """Empty external_id string falls back to article lookup."""
+        by_item_id, by_rz, by_article = self._make_maps()
+        refs = RozetkaAdapter.resolve_from_bulk_maps(
+            "", "SKU-002", by_item_id, by_rz, by_article)
+        assert refs.get("item_id") == "1002"
+        assert refs.get("rz_item_id") is None
+
+    def test_duplicate_article_prefers_entry_with_rz(self):
+        """When same article appears twice, prefer the one with rz_item_id."""
+        by_item_id = {
+            "2001": {"rz_item_id": None, "article": "SKU-DUP"},
+            "2002": {"rz_item_id": "70001", "article": "SKU-DUP"},
+        }
+        by_rz_item_id = {
+            "70001": {"item_id": "2002", "article": "SKU-DUP"},
+        }
+        by_article = {
+            "SKU-DUP": {"item_id": "2002", "rz_item_id": "70001"},
+        }
+        refs = RozetkaAdapter.resolve_from_bulk_maps(
+            "9999", "SKU-DUP", by_item_id, by_rz_item_id, by_article)
+        assert refs.get("item_id") == "2002"
+        assert refs.get("rz_item_id") == "70001"
+
+    def test_item_id_update_rz_over_time(self):
+        """After bulk refresh, previously null rz_item_id becomes available."""
+        by_item_id = {
+            "3001": {"rz_item_id": None, "article": "SKU-XXX"},
+        }
+        by_rz_item_id: dict[str, dict] = {}
+        by_article = {
+            "SKU-XXX": {"item_id": "3001", "rz_item_id": None},
+        }
+        # First lookup — no rz (new item, under moderation)
+        refs = RozetkaAdapter.resolve_from_bulk_maps(
+            "3001", "", by_item_id, by_rz_item_id, by_article)
+        assert refs.get("rz_item_id") is None
+        # Simulate a later page/refresh where rz_item_id appeared
+        by_item_id["3001"]["rz_item_id"] = "80001"
+        by_rz_item_id["80001"] = {"item_id": "3001", "article": "SKU-XXX"}
+        by_article["SKU-XXX"]["rz_item_id"] = "80001"
+        refs = RozetkaAdapter.resolve_from_bulk_maps(
+            "3001", "", by_item_id, by_rz_item_id, by_article)
+        assert refs.get("rz_item_id") == "80001"
+
+    def test_rz_item_id_hit(self):
+        """external_id is an rz_item_id — found via by_rz_item_id map."""
+        by_item_id = {}
+        by_rz_item_id = {"618944864": {"item_id": "179202016", "article": "SKU-RZTST"}}
+        by_article = {}
+        refs = RozetkaAdapter.resolve_from_bulk_maps(
+            "618944864", "", by_item_id, by_rz_item_id, by_article)
+        assert refs.get("item_id") == "179202016"
+        assert refs.get("rz_item_id") == "618944864"

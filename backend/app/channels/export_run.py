@@ -61,7 +61,6 @@ MAX_RESULTS = 1000
 # default matching the mass-update-basic-data size used elsewhere.
 MASS_UPDATE_BATCH_SIZE = int(os.getenv("ROZETKA_MASS_UPDATE_BATCH_SIZE", "100"))
 
-
 def rozetka_stock_quantity(transformed: dict) -> int:
     """Rozetka stock_quantity from a transformed product.
 
@@ -84,17 +83,13 @@ def rozetka_stock_quantity(transformed: dict) -> int:
     from app.channels.rozetka.payload import final_stock_quantity
     return final_stock_quantity(transformed)
 
-
 class ExportRunBusy(Exception):
     """An export run is already active for this channel."""
-
 
 class ExportSelectionEmpty(Exception):
     """The selection resolved to zero products."""
 
-
 # ── commercial-batch helpers ────────────────────────────────────────────────
-
 
 def _flush_commercial_updates(ctx: dict) -> None:
     """Send accumulated price/stock updates to Rozetka in batches.
@@ -123,6 +118,7 @@ def _flush_commercial_updates(ctx: dict) -> None:
             })
         try:
             adapter._client.mass_update_price_stock(items)
+            elapsed = time.time() - t0
             # Entire batch succeeded — write commercial_hash for every item.
             for entry in batch:
                 cur.execute(
@@ -167,7 +163,6 @@ def _flush_commercial_updates(ctx: dict) -> None:
                     (etype, message, entry["listing_id"]),
                 )
     ctx["_pending_commercial"] = []
-
 
 def _enqueue_commercial(ctx: dict, listing_id: int, rz_item_id: int,
                         sku: str, price: float, stock_qty: int,
@@ -225,7 +220,6 @@ def apply_product_result(progress: dict, status: str) -> str:
     progress["errors"] += 1
     return "ПОМИЛКА"
 
-
 def final_run_status(cancelled: bool, failed: int, skipped: int) -> str:
     """Run-level status once the worker finished (or was interrupted).
 
@@ -242,13 +236,11 @@ def final_run_status(cancelled: bool, failed: int, skipped: int) -> str:
         return "CANCELLED"
     return "SUCCEEDED" if failed == 0 and skipped == 0 else "PARTIAL"
 
-
 def final_export_status(failed: int, not_exported: int) -> str:
     """Normal-completion variant used by the worker loop (never CANCELLED —
     cancellation is handled by the caller)."""
     return final_run_status(cancelled=False, failed=failed,
                             skipped=not_exported)
-
 
 def compute_listing_hashes(resolver, product: dict, transformed: dict,
                            public_base_url) -> tuple[str, str]:
@@ -299,7 +291,6 @@ def compute_listing_hashes(resolver, product: dict, transformed: dict,
     }, sort_keys=True, ensure_ascii=False, default=str)
     return content_hash, hashlib.sha256(commercial_raw.encode()).hexdigest()
 
-
 def reconcile_stale_runs(cur) -> int:
     """Mark orphaned QUEUED/RUNNING export runs as PARTIAL (restart safety)."""
     cur.execute(
@@ -314,7 +305,6 @@ def reconcile_stale_runs(cur) -> int:
             RETURNING id""")
     return len(cur.fetchall())
 
-
 # Freshness predicate for a RUNNING export run — the SINGLE definition shared
 # by the cancel endpoint and the stale-run reconciler.  The comparison is done
 # inside PostgreSQL on purpose: heartbeat_at is written with the DB clock
@@ -325,7 +315,6 @@ HEARTBEAT_FRESH_SQL = (
     "(heartbeat_at IS NOT NULL"
     f" AND heartbeat_at > NOW() - interval '{STALE_RUN_MINUTES} minutes')"
 )
-
 
 def reconcile_stale_runs_and_commit(conn, cur) -> int:
     """Best-effort stale-run reconciliation for READ endpoints.
@@ -350,7 +339,6 @@ def reconcile_stale_runs_and_commit(conn, cur) -> int:
         except Exception:
             pass
         return 0
-
 
 def start_export_run(channel_id: int, product_ids: list[int],
                      public_base_url,
@@ -499,7 +487,6 @@ def get_export_run_status(cur, channel_id: int, run_id: int) -> Optional[dict]:
         "logs": (progress.get("logs") or [])[-50:],
     }
 
-
 # ── per-product pipeline ─────────────────────────────────────────────────────
 
 def _summarize_validation_issues(error_issues: list,
@@ -544,7 +531,6 @@ def _summarize_validation_issues(error_issues: list,
                                  if external_category_id else None),
     }
 
-
 def _load_attr_specs(cur, channel_id: int, ext_cat_id,
                      external_attr_ids: list) -> dict:
     """{external_attribute_id: {name, type}} from the local taxonomy —
@@ -564,7 +550,6 @@ def _load_attr_specs(cur, channel_id: int, ext_cat_id,
                                         "type": r["param_type"]}
     return specs
 
-
 def build_payload_create(transformed: dict, attr_specs: dict,
                          producer_id: int = 0) -> dict:
     """Wrapper around rozetka.payload.build_create_payload."""
@@ -572,7 +557,6 @@ def build_payload_create(transformed: dict, attr_specs: dict,
     payload, _warnings = build_create_payload(transformed, attr_specs,
                                               producer_id=producer_id)
     return payload
-
 
 def build_payload_update(refs: dict, transformed: dict, attr_specs: dict,
                          include_category: bool = False,
@@ -659,7 +643,6 @@ def resolve_producer_for_export(ctx: dict, transformed: dict) -> None:
     transformed["producer_id"] = producer_id
     transformed["producer_title"] = producer_title
 
-
 def _validate_with_ctx(ctx: dict, product_id: int) -> dict:
     """validate_product on the caller's cursor with the shared settings.
 
@@ -667,11 +650,11 @@ def _validate_with_ctx(ctx: dict, product_id: int) -> dict:
     and the cached channel_id so neither is re-queried from the DB.
     """
     from app.channels.validation import _validate
-    return _validate(ctx["cur"], product_id, ctx["code"],
+    result = _validate(ctx["cur"], product_id, ctx["code"],
                      ctx["public_base_url"], export_settings=ctx["settings"],
                      resolver=ctx.get("resolver"),
                      channel_id=ctx.get("channel_id"))
-
+    return result
 
 def _process_product(ctx: dict, product_id: int) -> dict:
     """Full server-side pipeline for ONE product.  Never raises.
@@ -680,8 +663,18 @@ def _process_product(ctx: dict, product_id: int) -> dict:
     Blocking validation failures -> 'skipped' with reasons; idempotent
     re-exports (hashes unchanged + external_id stored) -> 'unchanged'.
     """
+
+    try:
+        return _process_product_inner(ctx, product_id, pf)
+    finally:
+        pass
+
+def _process_product_inner(ctx: dict, product_id: int) -> dict:
+    """Inner body of _process_product; returns result dict."""
+    # ── 1. Upsert listing ───────────────────────────────────────────────
     listing = upsert_listing_pending(ctx["cur"], ctx["channel_id"], product_id)
 
+    # ── 2. Validation (includes _load_product_data) ─────────────────────
     validation = _validate_with_ctx(ctx, product_id)
     issues = validation.get("issues", [])
     error_issues = [i for i in issues if i.get("severity") == "error"]
@@ -722,6 +715,7 @@ def _process_product(ctx: dict, product_id: int) -> dict:
                 "reason": "Товар не знайдено"}
     sku = product.get("sku") or ""
 
+    # ── 3. Transform / category resolution / producer / pricing ────────
     from app.channels.validation import (
         _build_transform_payload,
         _get_external_category_id,
@@ -759,9 +753,21 @@ def _process_product(ctx: dict, product_id: int) -> dict:
     content_hash, commercial_hash = compute_listing_hashes(
         ctx["resolver"], product, transformed, ctx["public_base_url"])
 
-    if (listing["content_hash"] == content_hash
-            and listing["commercial_hash"] == commercial_hash
-            and bool(listing["content_hash"])
+    # ── Separate content vs commercial change detection ─────────────────
+    # Products without rz_item_id cannot receive commercial updates.
+    # Their content_hash alone determines whether a content push is needed.
+    # The old code compared both hashes unconditionally, which meant a NULL
+    # commercial_hash (set when rz_item_id is absent) caused *every* export
+    # to re-push identical content — inflating the "updated" counter and
+    # wasting API calls.
+    content_matches = (bool(listing.get("content_hash"))
+                       and listing["content_hash"] == content_hash)
+    listing_has_rz = bool(listing.get("rz_item_id"))
+    commercial_matches = (bool(listing.get("commercial_hash"))
+                          and listing["commercial_hash"] == commercial_hash)
+
+    if (content_matches
+            and (commercial_matches or not listing_has_rz)
             and bool(listing.get("external_id"))):
         # ── Re-resolve rz_item_id if external_id is still an item_id ──
         # After CREATE, Rozetka may not have assigned an rz_item_id yet.
@@ -770,8 +776,23 @@ def _process_product(ctx: dict, product_id: int) -> dict:
         # subsequent stock/price updates can use the correct reference.
         # This is non-fatal: on failure we keep the existing state.
         try:
-            refs = ctx["adapter"].resolve_external_ref(
-                {"external_id": listing.get("external_id")})
+            # Bulk resolve (local dict lookup) when maps are available
+            bulk_item_map = ctx.get("bulk_item_map")
+            bulk_rz_map = ctx.get("bulk_rz_map")
+            bulk_article_map = ctx.get("bulk_article_map")
+            if bulk_item_map and bulk_rz_map is not None and bulk_article_map:
+                refs = ctx["adapter"].resolve_from_bulk_maps(
+                    str(listing.get("external_id") or ""),
+                    listing.get("sku") or "",
+                    bulk_item_map,
+                    bulk_rz_map,
+                    bulk_article_map,
+                )
+
+            # Fall back to HTTP when bulk maps miss or are absent
+            if not refs:
+                refs = ctx["adapter"].resolve_external_ref(
+                    {"external_id": listing.get("external_id")})
             if refs and refs.get("rz_item_id"):
                 new_rz = str(refs["rz_item_id"])
                 if new_rz != listing.get("external_id"):
@@ -802,9 +823,10 @@ def _process_product(ctx: dict, product_id: int) -> dict:
         return {"product_id": product_id, "sku": sku, "status": "unchanged",
                 "operation": "none"}
 
-    return _resolve_and_push(ctx, listing, product_id, sku, ext_cat_id,
+    # ── 4. Resolve & push (includes API calls) ─────────────────────────
+    result = _resolve_and_push(ctx, listing, product_id, sku, ext_cat_id,
                              transformed, content_hash, commercial_hash)
-
+    return result
 
 def _resolve_and_push(ctx: dict, listing: dict, product_id: int, sku: str,
                       ext_cat_id, transformed: dict, content_hash: str,
@@ -815,8 +837,23 @@ def _resolve_and_push(ctx: dict, listing: dict, product_id: int, sku: str,
     refs: dict = {}
     if listing.get("external_id"):
         try:
-            refs = adapter.resolve_external_ref(
-                {"external_id": listing.get("external_id")}) or {}
+            # Bulk resolve (local dict lookup) when maps are available
+            bulk_item_map = ctx.get("bulk_item_map")
+            bulk_rz_map = ctx.get("bulk_rz_map")
+            bulk_article_map = ctx.get("bulk_article_map")
+            if bulk_item_map and bulk_rz_map is not None and bulk_article_map:
+                refs = adapter.resolve_from_bulk_maps(
+                    str(listing.get("external_id") or ""),
+                    listing.get("sku") or "",
+                    bulk_item_map,
+                    bulk_rz_map,
+                    bulk_article_map,
+                )
+
+            # Fall back to HTTP when bulk maps miss or are absent
+            if not refs:
+                refs = adapter.resolve_external_ref(
+                    {"external_id": listing.get("external_id")}) or {}
         except Exception as exc:
             logger.info("details lookup failed for product %s: %s",
                         product_id, exc)
@@ -861,7 +898,6 @@ def _resolve_and_push(ctx: dict, listing: dict, product_id: int, sku: str,
                              attr_specs, refs, adopted, listing,
                              content_hash, commercial_hash, price,
                              stock_qty, sku, result)
-
 
 def _build_empty_params_reason(result: dict, transformed: dict,
                                 operation: str) -> str:
@@ -999,7 +1035,7 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
             item_id = int(pushed["external_id"])
             rz_item_id = None
             try:
-                details = adapter._client.get_item_details(item_id=item_id)
+                details = adapter._client.get_item_details(item_id=item_id)  # timing via _profiled_get_details
             except Exception as exc:          # non-fatal best effort
                 logger.info("details lookup after create failed: %s", exc)
                 details = None
@@ -1089,7 +1125,6 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
                        "error_type": etype, "error": message})
         return result
 
-
 # ── background entry point ───────────────────────────────────────────────────
 
 def run_export(channel_id: int, channel_code: str, run_id: int,
@@ -1137,6 +1172,7 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
             return
         last_write[0] = now
         try:
+            prog = dict(progress)
             cur.execute(
                 """UPDATE sync_runs
                    SET progress_json=%s, current_stage=%s,
@@ -1145,7 +1181,7 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
                        updated_count=%s, failed_count=%s,
                        skipped_count=%s, updated_at=NOW()
                    WHERE id=%s""",
-                (json.dumps(progress, ensure_ascii=False),
+                (json.dumps(prog, ensure_ascii=False),
                  progress["current_operation"],
                  progress["total"], progress["processed"],
                  progress["created"], progress["updated"],
@@ -1310,6 +1346,35 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
             "pricing_resolver": pricing_resolver,
         }
 
+        # Load ALL Rozetka items via paginated /goods/all for bulk resolution.
+        # This replaces per-product GET /goods/details calls in resolve_external_ref.
+        bulk_item_map: dict[str, dict] = {}
+        bulk_rz_map: dict[str, dict] = {}
+        bulk_article_map: dict[str, dict] = {}
+        try:
+            bulk_item_map, bulk_rz_map, bulk_article_map = adapter.load_all_listed_items()
+        except Exception:
+            logger.warning("Bulk load failed, falling back to per-product HTTP resolution")
+        if bulk_item_map:
+            ctx["bulk_item_map"] = bulk_item_map
+            ctx["bulk_rz_map"] = bulk_rz_map
+            ctx["bulk_article_map"] = bulk_article_map
+            logger.info("Bulk loaded %d Rozetka items (rz_map=%d)",
+                        len(bulk_item_map), len(bulk_rz_map))
+
+        # Support EXPORT_LIMIT env var for diagnostic runs — truncate product list.        # Support EXPORT_LIMIT env var for diagnostic runs — truncate product list.
+        export_limit_str = os.getenv("EXPORT_LIMIT", "").strip()
+        if export_limit_str:
+            try:
+                export_limit = int(export_limit_str)
+                if export_limit > 0 and export_limit < len(product_ids):
+                    logger.info("EXPORT_LIMIT=%d active: truncating %d products to %d",
+                                export_limit, len(product_ids), export_limit)
+                    progress["total"] = export_limit
+                    product_ids = product_ids[:export_limit]
+            except (ValueError, TypeError):
+                logger.warning("Invalid EXPORT_LIMIT value: %r, ignoring", export_limit_str)
+
         for idx, product_id in enumerate(product_ids, start=1):
             if _cancel_requested():
                 _log("WARNING", "Отримано запит на скасування — зупиняємо")
@@ -1363,6 +1428,7 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
              f"не експортовано={progress['not_exported']} "
              f"помилок={progress['failed']}")
 
+        final_progress = dict(progress)
         cur.execute(
             """UPDATE sync_runs
                SET status=%s, finished_at=NOW(), heartbeat_at=NOW(),
@@ -1374,7 +1440,7 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
              progress["created"], progress["updated"], progress["failed"],
              progress["skipped"],
              progress["total"], progress["processed"],
-             json.dumps(progress, ensure_ascii=False),
+             json.dumps(final_progress, ensure_ascii=False),
              progress["current_operation"], run_id),
         )
         return {"success": True, "run_id": run_id, "status": final_status}
