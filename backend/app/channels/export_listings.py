@@ -72,7 +72,7 @@ def store_validation_issues(cur, listing_id: int, issues: list[dict]) -> None:
 
 
 def finish_listing_ok(cur, listing: dict, external_id, content_hash: str,
-                      commercial_hash: str, remote_status=None,
+                      commercial_hash: str = None, remote_status=None,
                       rz_item_id=None) -> None:
     """Success state for one attempt (clears errors + stale issue rows).
 
@@ -80,19 +80,44 @@ def finish_listing_ok(cur, listing: dict, external_id, content_hash: str,
     or commercial push fails) because it is an independent fact about the
     Rozetka listing.  A NULL value never overwrites a previously stored
     ``rz_item_id`` — existing identifiers are preserved.
+
+    When ``commercial_hash`` is None (batch-commercial path where the
+    price/stock update is enqueued for later), the existing stored
+    commercial_hash is preserved so the next export retries the update
+    if the batch later fails.
     """
     new_rz = rz_item_id if rz_item_id is not None else listing.get("rz_item_id")
+    # Normalize rz_item_id: empty string, "None", whitespace-only, and
+    # invalid values are collapsed to NULL so the column never stores
+    # sentinel strings that would crash int() conversions downstream.
+    if new_rz is not None:
+        try:
+            cleaned = str(new_rz).strip()
+            int(cleaned)  # validate it's a valid integer
+            new_rz = cleaned
+        except (ValueError, TypeError):
+            new_rz = None
+    # Preserve existing commercial_hash when the batch-commercial update
+    # has not been sent yet — the value is overwritten separately after
+    # the batch succeeds.
+    if commercial_hash is not None:
+        set_ch = "commercial_hash=%s"
+        params = (external_id, new_rz, content_hash, commercial_hash,
+                  remote_status, listing["id"])
+    else:
+        set_ch = "commercial_hash=commercial_hash"
+        params = (external_id, new_rz, content_hash,
+                  remote_status, listing["id"])
     cur.execute(
         f"""UPDATE channel_listings
             SET sync_status='SUCCESS'::{ENUM_SYNC},
                 publication_status='PUBLISHED'::{ENUM_PUBLICATION},
                 external_id=%s, rz_item_id=%s,
-                content_hash=%s, commercial_hash=%s,
+                content_hash=%s, {set_ch},
                 remote_status=%s, last_error_type=NULL,
                 last_error_message=NULL, last_synced_at=NOW(), updated_at=NOW()
             WHERE id=%s""",
-        (external_id, new_rz, content_hash, commercial_hash, remote_status,
-         listing["id"]),
+        params,
     )
     cur.execute("DELETE FROM channel_validation_issues WHERE listing_id=%s",
                 (listing["id"],))

@@ -55,6 +55,12 @@ WRITE_EVERY = 0.7
 MAX_LOGS = 300
 MAX_RESULTS = 1000
 
+# ── Batch commercial (price/stock) updates ─────────────────────────────
+# Rozetka PUT /items/mass-update accepts multiple items in one request.
+# The API has no documented batch-size limit; 100 is a safe conservative
+# default matching the mass-update-basic-data size used elsewhere.
+MASS_UPDATE_BATCH_SIZE = int(os.getenv("ROZETKA_MASS_UPDATE_BATCH_SIZE", "100"))
+
 
 def rozetka_stock_quantity(transformed: dict) -> int:
     """Rozetka stock_quantity from a transformed product.
@@ -87,6 +93,111 @@ class ExportSelectionEmpty(Exception):
     """The selection resolved to zero products."""
 
 
+# ── commercial-batch helpers ────────────────────────────────────────────────
+
+
+def _flush_commercial_updates(ctx: dict) -> None:
+    """Send accumulated price/stock updates to Rozetka in batches.
+
+    Each item is sent via PUT /items/mass-update (already supports
+    multiple items).  Per-item errors from the API are mapped back to
+    individual listing updates.
+
+    Must be called after the main product loop completes.
+    """
+    pending = ctx.get("_pending_commercial", [])
+    if not pending:
+        return
+    adapter: RozetkaAdapter = ctx["adapter"]
+    cur = ctx["cur"]
+    batch_size = MASS_UPDATE_BATCH_SIZE
+    from app.channels.rozetka.api import RozetkaMassUpdateError
+    for start in range(0, len(pending), batch_size):
+        batch = pending[start:start + batch_size]
+        items = []
+        for entry in batch:
+            items.append({
+                "item_rz_id": int(entry["rz_item_id"]),
+                "price": int(round(float(entry["price"]))),
+                "stock_quantity": int(entry["stock_qty"] or 0),
+            })
+        try:
+            adapter._client.mass_update_price_stock(items)
+            # Entire batch succeeded — write commercial_hash for every item.
+            for entry in batch:
+                cur.execute(
+                    "UPDATE channel_listings SET commercial_hash=%s, updated_at=NOW() WHERE id=%s",
+                    (entry["commercial_hash"], entry["listing_id"]),
+                )
+        except RozetkaMassUpdateError as exc:
+            errors_by_rz = exc.errors_by_item or {}
+            for entry in batch:
+                rz_str = str(entry["rz_item_id"])
+                error_detail = errors_by_rz.get(rz_str)
+                if error_detail is None:
+                    cur.execute(
+                        "UPDATE channel_listings SET commercial_hash=%s, updated_at=NOW() WHERE id=%s",
+                        (entry["commercial_hash"], entry["listing_id"]),
+                    )
+                else:
+                    reasons = []
+                    if isinstance(error_detail, dict):
+                        reasons = error_detail.get("reason") or []
+                    msg = "; ".join(str(r) for r in reasons)[:2000]
+                    cur.execute(
+                        "UPDATE channel_listings SET sync_status='ERROR'::channelsyncstatus,"
+                        " last_error_type='validation', last_error_message=%s, updated_at=NOW() WHERE id=%s",
+                        (msg or "batch update rejected", entry["listing_id"]),
+                    )
+                    logger.warning(
+                        "Batch commercial update failed for rz_item_id=%s sku=%s: %s",
+                        rz_str, entry.get("sku") or "?", msg,
+                    )
+        except Exception as exc:
+            etype, _retryable = ctx["classify"](exc)
+            message = str(exc)[:2000]
+            logger.warning(
+                "Batch commercial update failed for %d items: type=%s error=%s",
+                len(batch), etype, message,
+            )
+            for entry in batch:
+                cur.execute(
+                    "UPDATE channel_listings SET sync_status='ERROR'::channelsyncstatus,"
+                    " last_error_type=%s, last_error_message=%s, updated_at=NOW() WHERE id=%s",
+                    (etype, message, entry["listing_id"]),
+                )
+    ctx["_pending_commercial"] = []
+
+
+def _enqueue_commercial(ctx: dict, listing_id: int, rz_item_id: int,
+                        sku: str, price: float, stock_qty: int,
+                        commercial_hash: str) -> None:
+    """Record one price/stock update for later batch dispatch.
+
+    Only enqueues if ``rz_item_id`` is a valid positive integer.
+    Invalid identifiers (None, "None", empty string, etc.) are silently
+    skipped — the product remains commercially unsynchronized and will
+    be retried on the next export.
+    """
+    try:
+        rz_id = int(rz_item_id)
+    except (ValueError, TypeError):
+        logger.warning("Invalid rz_item_id for sku=%s listing_id=%s value=%r",
+                       sku, listing_id, rz_item_id)
+        return
+    if rz_id <= 0:
+        logger.warning("Non-positive rz_item_id for sku=%s listing_id=%s value=%r",
+                       sku, listing_id, rz_item_id)
+        return
+    pending = ctx.setdefault("_pending_commercial", [])
+    pending.append({
+        "listing_id": listing_id,
+        "rz_item_id": rz_id,
+        "sku": sku,
+        "price": price,
+        "stock_qty": stock_qty,
+        "commercial_hash": commercial_hash,
+    })
 def apply_product_result(progress: dict, status: str) -> str:
     """Accumulate one product outcome into the run progress; returns the
     log word (uk).
@@ -932,18 +1043,33 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
                 logger.info("%s sku=%s product_id=%s", commercial_warning,
                             sku, result["product_id"])
             else:
-                adapter.update_price_stock({
-                    "sku": sku,
-                    "external_ref": {"rz_item_id": int(rz_for_stock)},
-                    "price": float(price or 0),
-                    "stock_quantity": stock_qty,
-                })
+                # Validate rz_for_stock before int() — the string "None"
+                # from a corrupted DB column or any other non-integer
+                # value must never reach the batch enqueue.
+                try:
+                    rz_valid = int(rz_for_stock)
+                except (ValueError, TypeError):
+                    commercial_warning = ("Ціну/залишок не оновлено: "
+                                          f"невалідний rz_item_id ({rz_for_stock!r})")
+                    logger.info("%s sku=%s product_id=%s", commercial_warning,
+                                sku, result["product_id"])
+                else:
+                    _enqueue_commercial(
+                        ctx, listing["id"], rz_valid, sku,
+                        float(price or 0), stock_qty, commercial_hash,
+                    )
 
         final_external = (str(refs.get("rz_item_id"))
                           if refs.get("rz_item_id") is not None
                           else str(refs.get("item_id") or external_id))
+        # When a commercial update is enqueued for the batch flush, defer
+        # writing the new commercial_hash — keep the old value so the next
+        # export retries if the batch later fails.
+        ch_to_write = commercial_hash if (
+            created_now or ctx.get("_pending_commercial") is None
+        ) else None
         finish_listing_ok(cur, listing, final_external, content_hash,
-                          commercial_hash, remote_status,
+                          ch_to_write, remote_status,
                           rz_item_id=listing.get("rz_item_id"))
         result.update({
             "status": "created" if created_now else "updated",
@@ -1216,6 +1342,11 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
                         f"{result_row.get('sku') or product_id}: "
                         f"{op_word}{detail}")
             _flush()
+
+        # Flush accumulated price/stock updates in batches.
+        # This replaces N individual PUT /items/mass-update calls with
+        # ceil(N / MASS_UPDATE_BATCH_SIZE) batch calls.
+        _flush_commercial_updates(ctx)
 
         if final_status != "CANCELLED":
             final_status = final_export_status(
