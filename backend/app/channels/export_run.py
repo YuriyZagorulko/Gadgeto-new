@@ -118,7 +118,6 @@ def _flush_commercial_updates(ctx: dict) -> None:
             })
         try:
             adapter._client.mass_update_price_stock(items)
-            elapsed = time.time() - t0
             # Entire batch succeeded — write commercial_hash for every item.
             for entry in batch:
                 cur.execute(
