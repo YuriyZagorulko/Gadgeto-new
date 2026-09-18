@@ -256,7 +256,8 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
                               supplier_code=supplier_code,
                               progress_cb=progress,
                               mark_removed_products=True,
-                              image_storage_mode=image_storage_mode)
+                              image_storage_mode=image_storage_mode,
+                              job_id=job_id)
         # Use stats.total as the upper bound for progress (generators don't
         # expose len()).  The final processed count will be at most stats.total.
         runner.total = stats.total or stats.processed or 0

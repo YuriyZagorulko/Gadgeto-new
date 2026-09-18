@@ -291,6 +291,70 @@ def compute_listing_hashes(resolver, product: dict, transformed: dict,
     }, sort_keys=True, ensure_ascii=False, default=str)
     return content_hash, hashlib.sha256(commercial_raw.encode()).hexdigest()
 
+def _desired_export_price(product: dict, transformed: dict) -> int:
+    """Desired Rozetka price as integer UAH (rounding, no decimal)."""
+    raw = transformed.get("export_price")
+    if raw is not None:
+        return int(round(float(raw)))
+    p = product.get("price") or 0
+    return int(round(float(p) / 100))
+
+
+def _build_desired_state(product: dict, transformed: dict) -> dict:
+    """Canonical desired local state for field-level reconciliation.
+
+    Fields available from the Rozetka bulk snapshot without per-product API
+    calls.  Description, params (attributes) and SEO fields are NOT included
+    — those remain hash-based only (current exporter).
+    """
+    return {
+        "stock_quantity": rozetka_stock_quantity(transformed),
+        "price": _desired_export_price(product, transformed),
+        "name": (transformed.get("title") or "").strip(),
+        "producer": (transformed.get("producer_title") or "").strip(),
+        "category": str(transformed.get("external_category_id") or ""),
+    }
+
+
+def _reconcile_remote_drift(remote_info: dict, desired: dict) -> set:
+    """Compare desired vs. remote state for comparably available fields.
+
+    Returns a set of field names that differ:
+      {"stock", "price", "name", "producer", "category", ...}
+    Empty set means no drift.
+    """
+    drifts: set = set()
+
+    r_stock = remote_info.get("stock_quantity")
+    if r_stock is not None:
+        if int(r_stock) != desired["stock_quantity"]:
+            drifts.add("stock")
+
+    r_price = remote_info.get("price")
+    if r_price is not None:
+        if int(r_price) != desired["price"]:
+            drifts.add("price")
+
+    r_name = (remote_info.get("name") or "").strip()
+    d_name = desired["name"]
+    if r_name and d_name and r_name != d_name:
+        drifts.add("name")
+
+    r_prod = remote_info.get("rz_producer")
+    d_prod = desired["producer"]
+    if isinstance(r_prod, dict):
+        p_title = (r_prod.get("title") or "").strip()
+        if p_title and d_prod and p_title != d_prod:
+            drifts.add("producer")
+
+    r_cat = remote_info.get("rz_category")
+    d_cat = desired["category"]
+    if isinstance(r_cat, dict):
+        c_id = str(r_cat.get("id") or "")
+        if c_id and d_cat and c_id != d_cat:
+            drifts.add("category")
+
+    return drifts
 def reconcile_stale_runs(cur) -> int:
     """Mark orphaned QUEUED/RUNNING export runs as PARTIAL (restart safety)."""
     cur.execute(
@@ -665,7 +729,7 @@ def _process_product(ctx: dict, product_id: int) -> dict:
     """
 
     try:
-        return _process_product_inner(ctx, product_id, pf)
+        return _process_product_inner(ctx, product_id)
     finally:
         pass
 
@@ -769,6 +833,34 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
     if (content_matches
             and (commercial_matches or not listing_has_rz)
             and bool(listing.get("external_id"))):
+
+        # ── Field-level desired-vs-actual reconciliation ──────────────────
+        # Hashes match, but the remote Rozetka state may have diverged
+        # (auto-stock override, manual price change, etc).  Compare every
+        # field available from the bulk snapshot without per-product GETs.
+        # Non-comparable fields (description, params) remain hash-only.
+        remote_drift_fields: set = set()
+        if listing_has_rz and listing.get("rz_item_id"):
+            remote_rz_map: dict = ctx.get("remote_rz_map", {})
+            remote_info = remote_rz_map.get(listing["rz_item_id"])
+            if remote_info is not None:
+                desired_state = _build_desired_state(product, transformed)
+                remote_drift_fields = _reconcile_remote_drift(
+                    remote_info, desired_state)
+
+        needs_commercial = bool(
+            {"stock", "price"} & remote_drift_fields)
+        needs_content = bool(
+            {"name", "producer", "category"} & remote_drift_fields)
+
+        # Content drift (name/producer/category) requires the existing
+        # content-update path (PUT /items-create/mass-update-basic-data).
+        # Force content_matches to False so the product reaches
+        # _resolve_and_push, which performs the content API call and
+        # possibly enqueues a commercial batch for stock/price too.
+        if needs_content:
+            content_matches = False
+
         # ── Re-resolve rz_item_id if external_id is still an item_id ──
         # After CREATE, Rozetka may not have assigned an rz_item_id yet.
         # Once moderation finishes, rz_item_id becomes available.  If we
@@ -800,6 +892,17 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
                                       content_hash, commercial_hash, None,
                                       rz_item_id=new_rz)
                     store_validation_issues(ctx["cur"], listing["id"], [])
+                    if needs_commercial:
+                        s = _build_desired_state(product, transformed)
+                        _enqueue_commercial(
+                            ctx, listing["id"], int(new_rz), sku,
+                            float(transformed.get("export_price") or 0),
+                            s["stock_quantity"],
+                            commercial_hash,
+                        )
+                        return {"product_id": product_id, "sku": sku,
+                                "status": "updated",
+                                "operation": "reconcile_commercial"}
                     return {"product_id": product_id, "sku": sku,
                             "status": "unchanged",
                             "operation": "none",
@@ -820,6 +923,21 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
                           content_hash, commercial_hash, None,
                           rz_item_id=listing.get("rz_item_id"))
         store_validation_issues(ctx["cur"], listing["id"], [])
+        if needs_commercial:
+            rz_id_str = listing.get("rz_item_id")
+            if rz_id_str:
+                s = _build_desired_state(product, transformed)
+                _enqueue_commercial(
+                    ctx, listing["id"], int(rz_id_str), sku,
+                    float(transformed.get("export_price") or 0),
+                    s["stock_quantity"],
+                    commercial_hash,
+                )
+                return {"product_id": product_id, "sku": sku,
+                        "status": "updated",
+                        "operation": "reconcile_commercial"}
+        return {"product_id": product_id, "sku": sku, "status": "unchanged",
+                "operation": "none"}
         return {"product_id": product_id, "sku": sku, "status": "unchanged",
                 "operation": "none"}
 
@@ -1361,6 +1479,24 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
             ctx["bulk_article_map"] = bulk_article_map
             logger.info("Bulk loaded %d Rozetka items (rz_map=%d)",
                         len(bulk_item_map), len(bulk_rz_map))
+
+            # Build remote state map for field-level reconciliation.
+            # Fields available from GET /goods/all without N+1:
+            #   stock_quantity, price, name, rz_producer, rz_category.
+            # Description, params (attributes) are NOT reliably present
+            # in the bulk response — those remain hash-based only.
+            remote_rz_map: dict[str, dict] = {}
+            for rz_str, entry in bulk_rz_map.items():
+                item = {
+                    "stock_quantity": entry.get("stock_quantity"),
+                    "price": entry.get("price"),
+                    "name": entry.get("name"),
+                    "rz_producer": entry.get("rz_producer"),
+                    "rz_category": entry.get("rz_category"),
+                }
+                remote_rz_map[rz_str] = item
+            ctx["remote_rz_map"] = remote_rz_map
+            logger.info("Remote state map has %d entries", len(remote_rz_map))
 
         # Support EXPORT_LIMIT env var for diagnostic runs — truncate product list.        # Support EXPORT_LIMIT env var for diagnostic runs — truncate product list.
         export_limit_str = os.getenv("EXPORT_LIMIT", "").strip()

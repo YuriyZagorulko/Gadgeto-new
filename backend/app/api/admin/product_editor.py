@@ -44,15 +44,65 @@ PRODUCT_COLS = """id, legacy_id, supplier_id, supplier_sku, sku, name, slug, des
     sale_start_at, sale_end_at, barcode, low_stock_threshold, manage_stock,
     allow_backorders, purchase_cost, warehouse, created_at, updated_at"""
 
+# Protected content fields (migration 050): products.<field> is effective,
+# products.<field>_manual marks a manual override,
+# supplier_products.<field> is the supplier snapshot.
+PROTECTED_FIELDS = (
+    "name",
+    "description",
+    "short_description",
+    "seo_title",
+    "seo_description",
+    "focus_keyphrase",
+)
+OVERRIDABLE_FIELDS = frozenset(PROTECTED_FIELDS)
+
+_MANUAL_FLAG_COLS = ", ".join(f"{f}_manual" for f in PROTECTED_FIELDS)
+
+_SUPPLIER_SNAPSHOT_COLS = (
+    "sp.name AS supplier_name, sp.description AS supplier_description, "
+    "sp.short_description AS supplier_short_description, "
+    "sp.seo_title AS supplier_seo_title, "
+    "sp.seo_description AS supplier_seo_description, "
+    "sp.focus_keyphrase AS supplier_focus_keyphrase, "
+    "sp.last_seen_at AS supplier_last_seen_at, "
+    "sp.last_import_job_id AS supplier_last_import_job_id, "
+    "sp.is_removed_from_feed AS supplier_is_removed_from_feed, "
+    "s.code AS supplier_code, s.name AS supplier_display_name"
+)
+
+_SUPPLIER_SNAPSHOT_JOIN = (
+    "LEFT JOIN supplier_products sp ON sp.product_id = p.id "
+    "LEFT JOIN suppliers s ON s.id = p.supplier_id"
+)
+
 
 @router.get("/products/{product_id}/editor")
 def get_editor(product_id: int, user: dict = Depends(require_admin)):
     conn, cur = admin_cursor()
     try:
         _get_or_404(cur, product_id)
+        # Manual flags (050): selected only when the migration is applied.
         cur.execute(
-            f"SELECT {PRODUCT_COLS} FROM products WHERE id=%s", (product_id,))
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name='products' AND column_name LIKE '%_manual'"
+        )
+        manual_cols = {r["column_name"] for r in cur.fetchall()}
+        flag_select = ""
+        if manual_cols:
+            flag_select = ", " + ", ".join(
+                f"p.{f}_manual" for f in PROTECTED_FIELDS
+                if f"{f}_manual" in manual_cols
+            ) if any(f"{f}_manual" in manual_cols for f in PROTECTED_FIELDS) else ""
+        # Legacy SELECT preserved byte-for-byte (PRODUCT_COLS); the manual
+        # flags are appended, never interleaved, so old clients keep working.
+        cur.execute(
+            f"SELECT {PRODUCT_COLS}{flag_select} FROM products p WHERE p.id=%s",
+            (product_id,),
+        )
         product = cur.fetchone()
+        manual_flags = {f: bool(product.pop(f"{f}_manual", False))
+                        for f in PROTECTED_FIELDS}
         meta = product.pop("meta_json", None) or {}
         if isinstance(meta, str):
             try:
@@ -61,7 +111,8 @@ def get_editor(product_id: int, user: dict = Depends(require_admin)):
                 meta = {}
 
         cur.execute(
-            """SELECT id, url, alt, sort_order, is_primary, is_supplier_image, is_suppressed FROM product_images
+            """SELECT id, url, alt, sort_order, is_primary, is_supplier_image,
+                     is_suppressed, supplier_sort_order FROM product_images
                WHERE product_id=%s ORDER BY sort_order, id""", (product_id,))
         images = cur.fetchall()
 
@@ -157,8 +208,47 @@ def get_editor(product_id: int, user: dict = Depends(require_admin)):
             (product_id,))
         variations = cur.fetchall()
 
+        # Supplier snapshot (050): readonly, joined when the table/columns exist.
+        supplier_snapshot = None
+        try:
+            cur.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name='supplier_products'"
+            )
+            sp_cols = {r["column_name"] for r in cur.fetchall()}
+            if sp_cols:
+                cur.execute(
+                    f"""SELECT {_SUPPLIER_SNAPSHOT_COLS}
+                        FROM products p {_SUPPLIER_SNAPSHOT_JOIN}
+                        WHERE p.id=%s""",
+                    (product_id,),
+                )
+                row = cur.fetchone()
+                if row:
+                    supplier_snapshot = {
+                        "supplier_code": row.get("supplier_code"),
+                        "supplier_name": row.get("supplier_display_name"),
+                        "supplier_sku": product.get("supplier_sku"),
+                        "name": row.get("supplier_name"),
+                        "description": row.get("supplier_description"),
+                        "short_description": row.get("supplier_short_description"),
+                        "seo_title": row.get("supplier_seo_title"),
+                        "seo_description": row.get("supplier_seo_description"),
+                        "focus_keyphrase": row.get("supplier_focus_keyphrase"),
+                        "last_seen_at": (str(row.get("supplier_last_seen_at"))
+                                         if row.get("supplier_last_seen_at") else None),
+                        "last_import_job_id": row.get("supplier_last_import_job_id"),
+                        "is_removed_from_feed": row.get("supplier_is_removed_from_feed"),
+                        "has_snapshot": row.get("supplier_name") is not None,
+                    }
+        except Exception:
+            supplier_snapshot = None
+
         return {
             "product": product,
+            "has_supplier": product.get("supplier_id") is not None,
+            "manual_flags": manual_flags,
+            "supplier_snapshot": supplier_snapshot,
             "images": images,
             "category_ids": category_ids,
             "categories": all_categories,
@@ -210,18 +300,42 @@ def _rows_dict(cur):
     return [dict(zip(names, r)) for r in cur.fetchall()]
 
 
+def _set_manual_flags(cur, product_id: int, fields: set) -> None:
+    """Mark protected fields as manually edited (050, additive-only).
+
+    Only columns that exist (post-050) and fields in PROTECTED_FIELDS
+    are ever set. No arbitrary column names reach the SQL.
+    """
+    todo = [f for f in PROTECTED_FIELDS if f in fields]
+    if not todo:
+        return
+    cols = _tcols(cur, "products")
+    todo = [f for f in todo if f"{f}_manual" in cols]
+    if not todo:
+        return
+    cur.execute(
+        f"UPDATE products SET {', '.join(f'{f}_manual=TRUE' for f in todo)}"
+        " WHERE id=%s",
+        (product_id,),
+    )
+
+
 def _apply_update(product_id: int, mapping: dict, payload: dict):
     con = _ed_conn()
     cur = con.cursor()
     cols = _tcols(cur, "products")
     sets, args = [], []
+    touched: set = set()
     for key, col in mapping.items():
         if col in cols and key in payload and payload[key] is not None:
             sets.append(f"{col} = %s")
             args.append(payload[key])
+            touched.add(col)
     if sets:
         args.append(product_id)
         cur.execute(f"UPDATE products SET {', '.join(sets)} WHERE id = %s", args)
+        # 050: manual edit of a protected field sets only ITS flag.
+        _set_manual_flags(cur, product_id, touched)
     cur.close()
     con.close()
 
@@ -279,6 +393,169 @@ def ed_general(product_id: int, payload: dict = _Body(...), _u=Depends(require_a
         "description": "description",
     }, payload)
     return {"ok": True}
+
+
+@router.get("/products/{product_id}/supplier-snapshot")
+def get_supplier_snapshot(product_id: int, user: dict = Depends(require_admin)):
+    """Readonly supplier snapshot for the Supplier tab (050)."""
+    conn, cur = admin_cursor()
+    try:
+        _get_or_404(cur, product_id)
+        cur.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name='supplier_products'"
+        )
+        sp_cols = {r["column_name"] for r in cur.fetchall()}
+        if not sp_cols:
+            return {"has_snapshot": False, "snapshot": None}
+        cur.execute(
+            f"""SELECT {_SUPPLIER_SNAPSHOT_COLS}, p.supplier_sku
+                FROM products p {_SUPPLIER_SNAPSHOT_JOIN}
+                WHERE p.id=%s""",
+            (product_id,),
+        )
+        row = cur.fetchone()
+        if not row or row.get("supplier_name") is None:
+            return {"has_snapshot": False, "snapshot": None}
+        return {
+            "has_snapshot": True,
+            "snapshot": {
+                "supplier_code": row.get("supplier_code"),
+                "supplier_name": row.get("supplier_display_name"),
+                "supplier_sku": row.get("supplier_sku"),
+                "name": row.get("supplier_name"),
+                "description": row.get("supplier_description"),
+                "short_description": row.get("supplier_short_description"),
+                "seo_title": row.get("supplier_seo_title"),
+                "seo_description": row.get("supplier_seo_description"),
+                "focus_keyphrase": row.get("supplier_focus_keyphrase"),
+                "last_seen_at": (str(row.get("supplier_last_seen_at"))
+                                 if row.get("supplier_last_seen_at") else None),
+                "last_import_job_id": row.get("supplier_last_import_job_id"),
+                "is_removed_from_feed": row.get("supplier_is_removed_from_feed"),
+            },
+        }
+    finally:
+        conn.close()
+
+
+@router.delete("/products/{product_id}/overrides/{field}")
+def reset_override(product_id: int, field: str,
+                   user: dict = Depends(require_admin)):
+    """Reset one manual override to the latest supplier snapshot (050).
+
+    field is validated against an allowlist — no arbitrary column names.
+    Copies supplier_products.<field> -> products.<field> and clears the
+    <field>_manual flag so the next import can update it again.
+    """
+    if field not in OVERRIDABLE_FIELDS:
+        raise HTTPException(status_code=400, detail="Невідоме поле")
+    conn, cur = admin_cursor()
+    try:
+        _get_or_404(cur, product_id)
+        cols = _tcols(cur, "products")
+        if f"{field}_manual" not in cols:
+            raise HTTPException(status_code=409,
+                                detail="Manual flags недоступні (migration 050)")
+        cur.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name='supplier_products'"
+        )
+        sp_cols = {r["column_name"] for r in cur.fetchall()}
+        if field not in sp_cols:
+            raise HTTPException(status_code=409,
+                                detail="Supplier snapshot недоступний")
+        cur.execute(
+            f"SELECT {field} FROM supplier_products WHERE product_id=%s",
+            (product_id,),
+        )
+        snap = cur.fetchone()
+        if not snap or snap[field] is None:
+            raise HTTPException(status_code=404,
+                                detail="Supplier snapshot не містить значення")
+        cur.execute(
+            f"UPDATE products SET {field}=%s, {field}_manual=FALSE WHERE id=%s",
+            (snap[field], product_id),
+        )
+        return {"ok": True, "field": field, "value": snap[field]}
+    finally:
+        conn.close()
+
+
+@router.post("/products/{product_id}/reset-to-supplier")
+def reset_to_supplier(product_id: int,
+                      user: dict = Depends(require_admin)):
+    """Full product reset: restore all protected text fields, images and
+    ordering from the latest supplier snapshot.  Only meaningful when
+    products.supplier_id is not null.  Atomic — either everything resets
+    or nothing changes."""
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT supplier_id FROM products WHERE id=%s", (product_id,))
+        prod = cur.fetchone()
+        if not prod:
+            raise HTTPException(status_code=404, detail="Товар не знайдено")
+        if not prod["supplier_id"]:
+            raise HTTPException(
+                status_code=409,
+                detail="Товар не прив'язано до постачальника. "
+                       "Він не має supplier snapshot для відновлення.",
+            )
+
+        cols = _tcols(cur, "products")
+        sp_cols = _tcols(cur, "supplier_products")
+
+        # 1. Restore protected text fields from supplier snapshot.
+        for field in PROTECTED_FIELDS:
+            manual_col = f"{field}_manual"
+            if manual_col in cols and field in sp_cols:
+                cur.execute(
+                    f"SELECT {field} FROM supplier_products "
+                    f"WHERE product_id=%s", (product_id,))
+                snap = cur.fetchone()
+                if snap is not None and snap[field] is not None:
+                    cur.execute(
+                        f"UPDATE products SET {field}=%s, "
+                        f"{manual_col}=FALSE WHERE id=%s",
+                        (snap[field], product_id,),
+                    )
+
+        # 2. Images: delete manual images, restore supplier images.
+        cur.execute(
+            "DELETE FROM product_images "
+            "WHERE product_id=%s AND is_supplier_image=FALSE",
+            (product_id,),
+        )
+        # Unsuppress all supplier images and restore supplier_sort_order
+        # for the effective display order (safe fallback when NULL).
+        cur.execute(
+            "UPDATE product_images SET is_suppressed=FALSE, "
+            "sort_order = COALESCE(supplier_sort_order, "
+            "                      sort_order, 0) "
+            "WHERE product_id=%s AND is_supplier_image=TRUE",
+            (product_id,),
+        )
+
+        # 3. Rebuild primary image.
+        cur.execute(
+            "UPDATE product_images SET is_primary=FALSE "
+            "WHERE product_id=%s", (product_id,),
+        )
+        cur.execute(
+            "UPDATE product_images SET is_primary=TRUE WHERE id = ("
+            "SELECT id FROM product_images WHERE product_id=%s "
+            "AND is_supplier_image=TRUE AND is_suppressed=FALSE "
+            "ORDER BY sort_order, id LIMIT 1)",
+            (product_id,),
+        )
+
+        return {
+            "ok": True,
+            "message": "Товар відновлено до даних постачальника.",
+        }
+    finally:
+        conn.close()
 
 
 @router.put("/products/{product_id}/categories")
@@ -429,6 +706,70 @@ def ed_images(product_id: int, payload: dict = _Body(...), _u=Depends(require_ad
     cur.close()
     con.close()
     return {"ok": True}
+
+
+# Image drag-and-drop order is expressed by IDs (stable identity), not by URL:
+# a local-storage re-download or a manually edited URL must not break ordering.
+@router.put("/products/{product_id}/images/order")
+def ed_images_order(product_id: int, payload: dict = _Body(...),
+                    _u=Depends(require_admin)):
+    """Persist the display order of a product's images (sort_order).
+
+    ``image_ids`` must be a non-empty list of unique ids that all belong to
+    this product (no arbitrary ids). Images of the product that are not listed
+    keep their relative order and are placed after the listed ones, so the
+    caller can send either the full set or a subset.
+
+    sort_order is written inside ONE transaction: either the whole new order
+    is stored or nothing changes.
+    """
+    raw_ids = payload.get("image_ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        raise HTTPException(400, "image_ids має бути непорожнім масивом")
+    ids = []
+    for value in raw_ids:
+        try:
+            ids.append(int(value))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Некоректний image id")
+    if len(set(ids)) != len(ids):
+        raise HTTPException(400, "image_ids містить дублікати")
+
+    con = _ed_conn()
+    cur = _ed_cursor(con)
+    try:
+        cur.execute(
+            "SELECT id FROM product_images WHERE product_id=%s "
+            "ORDER BY sort_order, id",
+            (product_id,),
+        )
+        owned = [r["id"] for r in cur.fetchall()]
+        if not owned:
+            raise HTTPException(404, "У товару немає зображень")
+        owned_set = set(owned)
+        unknown = [i for i in ids if i not in owned_set]
+        if unknown:
+            raise HTTPException(400, "Зображення не належить цьому товару")
+
+        ordered = list(ids) + [i for i in owned if i not in set(ids)]
+
+        # Single transaction: autocommit off, commit once, rollback on error.
+        con.autocommit = False
+        try:
+            for position, image_id in enumerate(ordered):
+                cur.execute(
+                    "UPDATE product_images SET sort_order=%s, updated_at=NOW() "
+                    "WHERE id=%s AND product_id=%s",
+                    (position, image_id, product_id),
+                )
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        return {"ok": True, "order": ordered}
+    finally:
+        cur.close()
+        con.close()
 
 
 @router.get("/products/{product_id}/custom-fields")

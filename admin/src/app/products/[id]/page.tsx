@@ -37,12 +37,55 @@ function Card({ title, children }: { title?: string; children: React.ReactNode }
   );
 }
 
+// 050: protected content field wrapper — shows the source
+// (Постачальник / Моє значення), the readonly supplier value and the
+// "use supplier value" reset action. products.* itself stays the editable
+// effective value (no separate name_my field).
+function OverrideField({ label, field, value, supplierValue, isManual, onReset, children }: {
+  label: string; field: string; value: string;
+  supplierValue?: string | null; isManual?: boolean;
+  onReset: (field: string) => void; children: React.ReactNode;
+}) {
+  return (
+    <div className="block">
+      <span className="block text-sm font-medium text-gray-700 mb-1">{label}</span>
+      {children}
+      <span className={`mt-1 inline-block rounded px-2 py-0.5 text-xs font-medium ${isManual ? 'bg-violet-100 text-violet-800' : 'bg-gray-100 text-gray-600'}`}>
+        {`Джерело: ${isManual ? 'Моє значення' : 'Постачальник'}`}
+      </span>
+      {supplierValue !== undefined && supplierValue !== null && (
+        <span className="block text-xs text-gray-500 mt-1">
+          {`Значення постачальника: ${supplierValue === '' ? '—' : supplierValue}`}
+        </span>
+      )}
+      {isManual && (
+        <button type="button" onClick={() => onReset(field)}
+          className="mt-1 text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+          Використати значення постачальника
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ReadonlyRow({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div className="block">
+      <span className="block text-sm font-medium text-gray-700 mb-1">{label}</span>
+      <div className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-700 whitespace-pre-wrap break-words">
+        {value ?? '—'}
+      </div>
+    </div>
+  );
+}
+
 const TABS: [string, string][] = [
-  ['general', 'Загальне'],
+  ['general', 'Моя картка'],
   ['attributes', 'Характеристики'],
   ['variations', 'Варіації'],
   ['reviews', 'Відгуки'],
   ['seo', 'SEO'],
+  ['supplier', 'Постачальник'],
 ];
 function getToken(): string {
   if (typeof window === 'undefined') return '';
@@ -145,6 +188,55 @@ export default function ProductEditorPage() {
     }
   }, [id]);
 
+  // 050: reset one manual override to the latest supplier snapshot.
+  const resetOverride = useCallback(async (field: string) => {
+    if (!id) return;
+    try {
+      const res = await fetch(`${apiBase}/overrides/${field}`, {
+        method: 'DELETE',
+        headers: headers(),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.detail || `HTTP ${res.status}`);
+      }
+      await load();
+      setToast({ ok: true, text: 'Повернуто значення постачальника.' });
+    } catch (e: any) {
+      setToast({ ok: false, text: e.message || 'Помилка скидання' });
+    }
+  }, [apiBase, id, load]);
+
+  // Full product reset to supplier snapshot.
+  const resetToSupplier = useCallback(async () => {
+    if (!id || !data?.has_supplier) return;
+    if (!window.confirm(
+      'Це скине всі налаштовані поля картки товару до даних постачальника:\n\n' +
+      '• назву, опис, короткий опис\n' +
+      '• SEO-поля\n' +
+      '• зображення (ручні буде видалено, порядок постачальника відновлено)\n' +
+      '• приховування зображень\n\n' +
+      'Цю дію не можна скасувати.'
+    )) return;
+    try {
+      setSaving(true);
+      const res = await fetch(`${apiBase}/reset-to-supplier`, {
+        method: 'POST',
+        headers: headers(),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.detail || `HTTP ${res.status}`);
+      }
+      await load();
+      setToast({ ok: true, text: 'Товар відновлено до даних постачальника.' });
+    } catch (e: any) {
+      setToast({ ok: false, text: e.message || 'Помилка повного скидання' });
+    } finally {
+      setSaving(false);
+    }
+  }, [apiBase, id, data, load]);
+
   useEffect(() => { if (id) load(); }, [id, load]);
 
   useEffect(() => {
@@ -209,6 +301,17 @@ if (!id) return <div className="p-8 text-center text-red-400">ID товару н
           {hasDirty && <span className="shrink-0 rounded bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800">Незбережені зміни</span>}
         </div>
         <div className="flex items-center gap-3 shrink-0">
+          {data?.has_supplier === false && (
+            <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+              Без постачальника
+            </span>
+          )}
+          {data?.has_supplier === true && (
+            <button type="button" onClick={resetToSupplier} disabled={saving}
+              className="rounded border border-red-300 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">
+              Скинути до постачальника
+            </button>
+          )}
           {toast && <span className={`text-sm ${toast.ok ? 'text-green-600' : 'text-red-600'}`}>{toast.text}</span>}
           <button onClick={handleSave} disabled={saving}
             className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
@@ -232,7 +335,13 @@ if (!id) return <div className="p-8 text-center text-red-400">ID товару н
           <div className="space-y-6">
             <Card title="Основна інформація">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Field label="Назва товару *"><input className={inputCls} value={p.name ?? ''} onChange={e => setP({ name: e.target.value })} /></Field>
+                <OverrideField label="Назва товару *" field="name"
+                  value={p.name ?? ''}
+                  supplierValue={data?.supplier_snapshot?.name}
+                  isManual={!!data?.manual_flags?.name}
+                  onReset={resetOverride}>
+                  <input className={inputCls} value={p.name ?? ''} onChange={e => setP({ name: e.target.value })} />
+                </OverrideField>
                 <Field label="SKU / Артикул"><input className={inputCls} value={p.sku ?? ''} onChange={e => setP({ sku: e.target.value })} /></Field>
                 <Field label="Slug / URL"><input className={inputCls} value={p.slug ?? ''} onChange={e => setP({ slug: e.target.value })} /></Field>
                 <Field label="Бренд">
@@ -301,12 +410,20 @@ if (!id) return <div className="p-8 text-center text-red-400">ID товару н
             </Card>
 
             <Card title="Опис">
-              <Field label="Короткий опис">
+              <OverrideField label="Короткий опис" field="short_description"
+                value={p.short_description ?? ''}
+                supplierValue={data?.supplier_snapshot?.short_description}
+                isManual={!!data?.manual_flags?.short_description}
+                onReset={resetOverride}>
                 <textarea className={inputCls + ' min-h-[60px]'} value={p.short_description ?? ''} onChange={e => setP({ short_description: e.target.value })} placeholder="Короткий опис для карток товару в категоріях" />
-              </Field>
-              <Field label="Повний опис">
+              </OverrideField>
+              <OverrideField label="Повний опис" field="description"
+                value={p.description ?? ''}
+                supplierValue={data?.supplier_snapshot?.description}
+                isManual={!!data?.manual_flags?.description}
+                onReset={resetOverride}>
                 <textarea className={inputCls + ' min-h-[150px]'} value={p.description ?? ''} onChange={e => setP({ description: e.target.value })} placeholder="Детальний опис товару. Підтримується HTML." />
-              </Field>
+              </OverrideField>
             </Card>
 
             <Card title="Категорії">
@@ -364,7 +481,75 @@ if (!id) return <div className="p-8 text-center text-red-400">ID товару н
           <Card title="SEO">
             <SeoFields
               value={(data?.seoEditor ?? { seo_title: p.seo_title ?? '', seo_description: p.seo_description ?? '', focus_keyphrase: p.focus_keyphrase ?? '', seo_canonical_url: p.seo_canonical_url ?? '', og_title: p.og_title ?? '', og_description: p.og_description ?? '', og_image_url: p.og_image_url ?? '' }) as Partial<SeoData>}
-              onChange={(v: SeoData) => { setData((d: any) => ({ ...d, seoEditor: v })); markDirty('seo'); }} />
+              onChange={(v: SeoData) => { setData((d: any) => ({ ...d, seoEditor: v })); markDirty('seo'); }}
+              manualFlags={data?.manual_flags ?? {}}
+              supplierValues={data?.supplier_snapshot ?? {}}
+              onReset={resetOverride} />
+          </Card>
+        )}
+
+        {tab === 'supplier' && (
+          <Card title="Постачальник (readonly)">
+            {data?.has_supplier === false ? (
+              <div className="space-y-3">
+                <p className="text-sm text-gray-500">
+                  Цей товар не прив'язано до постачальника.
+                </p>
+                <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3 text-sm text-amber-800">
+                  Товар управляється повністю вручну. Імпорт постачальника не впливає на його дані.
+                </div>
+              </div>
+            ) : !data?.supplier_snapshot?.has_snapshot ? (
+              <p className="text-sm text-gray-500">
+                Supplier snapshot відсутній. З&apos;явиться після першого імпорту постачальника.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                  <div><span className="text-gray-500">Постачальник: </span><span className="font-medium">{data.supplier_snapshot.supplier_name ?? data.supplier_snapshot.supplier_code ?? '—'}</span></div>
+                  <div><span className="text-gray-500">Supplier SKU: </span><span className="font-mono">{data.supplier_snapshot.supplier_sku ?? '—'}</span></div>
+                  <div><span className="text-gray-500">Останній імпорт: </span><span className="font-medium">{data.supplier_snapshot.last_seen_at ?? '—'}</span></div>
+                  <div><span className="text-gray-500">Import job: </span><span className="font-mono">{data.supplier_snapshot.last_import_job_id ?? '—'}</span></div>
+                  <div><span className="text-gray-500">Статус feed: </span><span className="font-medium">{data.supplier_snapshot.is_removed_from_feed ? 'видалено з фіду' : 'у фіду'}</span></div>
+                </div>
+                <ReadonlyRow label="Назва" value={data.supplier_snapshot.name} />
+                <ReadonlyRow label="Короткий опис" value={data.supplier_snapshot.short_description} />
+                <ReadonlyRow label="Повний опис" value={data.supplier_snapshot.description} />
+                <ReadonlyRow label="SEO title" value={data.supplier_snapshot.seo_title} />
+                <ReadonlyRow label="SEO description" value={data.supplier_snapshot.seo_description} />
+                <ReadonlyRow label="Focus keyphrase" value={data.supplier_snapshot.focus_keyphrase} />
+                <div>
+                  <p className="mb-1 text-sm font-medium text-gray-300">Зображення постачальника</p>
+                  <p className="mb-2 text-xs text-gray-500">
+                    Те, що реально прийшло від постачальника. Тут нічого не можна змінювати —
+                    порядок і приховування налаштовуються у вкладці «Моя картка».
+                  </p>
+                  {(() => {
+                    const supplierImages = ((data?.images ?? []) as EditorImage[])
+                      .filter((im) => im.is_supplier_image)
+                      .slice()
+                      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+                    if (!supplierImages.length) {
+                      return <p className="text-sm text-gray-500">Зображень постачальника немає.</p>;
+                    }
+                    return (
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+                        {supplierImages.map((im, i) => (
+                          <div key={im.id ?? `${im.url}-${i}`}
+                            className={`relative overflow-hidden rounded border-2 bg-gray-800 ${im.is_suppressed ? 'border-yellow-600/40 opacity-60' : 'border-transparent'}`}>
+                            <img src={im.url} alt="" className="aspect-square w-full object-cover" loading="lazy" />
+                            <span className="absolute left-1 bottom-1 rounded bg-black/70 px-1 text-[10px] font-semibold text-white">#{i + 1}</span>
+                            {im.is_suppressed && (
+                              <span className="absolute left-1 top-1 rounded bg-yellow-600/80 px-1 text-[10px] font-semibold text-white">Приховано</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
           </Card>
         )}
       </div>

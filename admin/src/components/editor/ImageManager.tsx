@@ -83,7 +83,28 @@ export default function ImageManager({
     const next = [...activeImages];
     const [item] = next.splice(from, 1);
     next.splice(to, 0, item);
-    onChange([...next, ...suppressedImages]);
+    const merged = [...next, ...suppressedImages];
+    onChange(merged);
+    persistOrder(merged);
+  };
+
+  // Save the new display order immediately by image ID (stable identity).
+  // The existing "Зберегти" flow still writes the same order via PUT /images,
+  // so a failure here cannot lose data.
+  const persistOrder = async (next: EditorImage[]) => {
+    if (!productId) return;
+    const ids = next
+      .filter((im) => typeof im.id === 'number')
+      .map((im) => im.id as number);
+    if (ids.length < 2) return;
+    try {
+      const t = localStorage.getItem('admin_token') || localStorage.getItem('auth_token') || '';
+      await fetch('/api/products/' + productId + '/images/order', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+        body: JSON.stringify({ image_ids: ids }),
+      });
+    } catch { /* порядок залишиться і збережеться кнопкою Зберегти */ }
   };
 
   return (
@@ -131,6 +152,13 @@ export default function ImageManager({
                       </div>
                     </div>
                     {img.is_primary && <span className="absolute left-1 top-1 rounded bg-blue-600 px-1 text-[10px] font-semibold text-white">Головне</span>}
+                    <span className="absolute left-1 bottom-1 rounded bg-black/70 px-1 text-[10px] font-semibold text-white"
+                      title={img.is_supplier_image ? 'Джерело: постачальник' : 'Джерело: моє зображення'}>
+                      #{i + 1}
+                    </span>
+                    <span className={`absolute right-1 top-1 rounded px-1 text-[10px] font-semibold text-white ${img.is_supplier_image ? 'bg-slate-600' : 'bg-emerald-700'}`}>
+                      {img.is_supplier_image ? 'Постачальник' : 'Моє'}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -152,6 +180,9 @@ export default function ImageManager({
                       </button>
                     </div>
                     <span className="absolute left-1 top-1 rounded bg-yellow-600/80 px-1 text-[10px] font-semibold text-white">Приховано</span>
+                    <span className={`absolute right-1 top-1 rounded px-1 text-[10px] font-semibold text-white ${img.is_supplier_image ? 'bg-slate-600' : 'bg-emerald-700'}`}>
+                      {img.is_supplier_image ? 'Постачальник' : 'Моє'}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -160,7 +191,9 @@ export default function ImageManager({
         </>
       )}
       <p className="text-xs text-gray-500">
-        Перетягніть, щоб змінити порядок. ★ — головне зображення. Для зображень постачальника — приховати 🙈, для ручних — ✕ видалити.
+        Перетягніть, щоб змінити порядок (# показує позицію на картці) — новий порядок зберігається одразу.
+        ★ — головне зображення. Зображення постачальника (бейдж «Постачальник») можна приховати 🙈 або теж перемістити,
+        ручні («Моє») — перемістити ✕ видалити. Приховані не показуються покупцям і лишаються прихованими після імпорту.
       </p>
     </div>
   );

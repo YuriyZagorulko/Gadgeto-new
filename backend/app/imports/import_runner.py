@@ -34,6 +34,136 @@ MINIMUM_FEED_RATIO = 0.5
 ProgressFn = Callable[[str, int, int, int, int, int, int, str], None]
 
 
+# ── Supplier snapshot / manual-override layer (migration 050) ─────────────
+# Protected content fields: products.<field> is the effective value,
+# products.<field>_manual marks a manual override, supplier_products.<field>
+# is the last supplier snapshot. Import always refreshes the snapshot and
+# writes products.<field> only when the manual flag is FALSE.
+# Scope: content fields only — categories, attributes, images, price and
+# stock behavior are intentionally untouched.
+PROTECTED_FIELDS = (
+    "name",
+    "description",
+    "short_description",
+    "seo_title",
+    "seo_description",
+    "focus_keyphrase",
+)
+
+# Allowlist for the DELETE /products/{id}/overrides/{field} endpoint.
+# (Duplicated in product_editor.py to avoid an import cycle.)
+OVERRIDABLE_FIELDS = frozenset(PROTECTED_FIELDS)
+
+
+def _snapshot_columns(cur) -> set:
+    """Return available supplier_products snapshot columns (050-safe).
+
+    The 050 migration adds the columns; on DBs where it is not applied
+    yet the import must keep working (snapshot part is skipped).
+    """
+    try:
+        cur.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name='supplier_products'"
+        )
+        return {r["column_name"] for r in cur.fetchall()}
+    except Exception:
+        return set()
+
+
+def _manual_flags(cur) -> set:
+    """Return available products.<field>_manual flag columns (050-safe)."""
+    try:
+        cur.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name='products' AND column_name LIKE '%_manual'"
+        )
+        return {r["column_name"] for r in cur.fetchall()}
+    except Exception:
+        return set()
+
+
+def _row_get(row, key, default=None):
+    """Read a column from a cursor row (dict- or sequence-cursor safe)."""
+    if row is None:
+        return default
+    if isinstance(row, dict):
+        return row.get(key, default)
+    try:
+        return row[key]
+    except (KeyError, IndexError, TypeError):
+        return default
+
+
+def _feed_content(prod) -> dict:
+    """Extract protected content fields present in a NormalizedProduct.
+
+    Legacy importers (itlink) have no short_description attribute — the
+    key is simply absent so neither snapshot nor effective value is
+    touched for that field.
+    """
+    out = {
+        "name": getattr(prod, "name", None),
+        "description": getattr(prod, "description", None),
+        "seo_title": getattr(prod, "seo_title", "") or None,
+        "seo_description": getattr(prod, "seo_description", "") or None,
+        "focus_keyphrase": getattr(prod, "focus_keyphrase", "") or None,
+    }
+    if hasattr(prod, "short_description"):
+        out["short_description"] = prod.short_description
+    return out
+
+
+def _upsert_supplier_snapshot(cur, supplier_id: int, product_id: int,
+                              prod, job_id: Optional[int] = None) -> None:
+    """UPSERT the supplier snapshot row (always refreshed from the feed)."""
+    cols = _snapshot_columns(cur)
+    if not cols:
+        return
+    snap = {k: v for k, v in _feed_content(prod).items() if k in cols}
+    set_clause = ", ".join(f"{k}=EXCLUDED.{k}" for k in snap)
+    if set_clause:
+        set_clause += ", "
+    set_clause += ("product_id=EXCLUDED.product_id, last_seen_at=NOW(), "
+                   "is_removed_from_feed=FALSE, updated_at=NOW()")
+    if "last_import_job_id" in cols:
+        set_clause += ", last_import_job_id=EXCLUDED.last_import_job_id"
+    value_cols = ["supplier_id", "supplier_sku", "product_id",
+                  *snap.keys(), "last_price", "last_stock",
+                  "last_seen_at", "is_removed_from_feed"]
+    value_sql = ", ".join(["%s"] * 3 + ["%s"] * len(snap)
+                           + ["%s", "%s", "NOW()", "FALSE"])
+    params: list = [supplier_id, prod.supplier_sku, product_id,
+                    *snap.values(), prod.price, 1 if prod.in_stock else 0]
+    if "last_import_job_id" in cols:
+        value_cols.append("last_import_job_id")
+        value_sql += ", %s"
+        params.append(job_id)
+    value_cols += ["created_at", "updated_at"]
+    value_sql += ", NOW(), NOW()"
+    cur.execute(
+        f"INSERT INTO supplier_products ({', '.join(value_cols)}) "
+        f"VALUES ({value_sql}) "
+        f"ON CONFLICT (supplier_id, supplier_sku) DO UPDATE SET {set_clause}",
+        params,
+    )
+
+
+def _effective_content_updates(cur, existing: dict, prod) -> dict:
+    """Return products.* content updates honoring manual flags.
+
+    Only fields whose <field>_manual flag is FALSE are included. On a
+    pre-050 DB (no flag columns) behaves like the legacy import (all).
+    """
+    flags = _manual_flags(cur)
+    pre050 = not flags  # no flag columns -> legacy behavior (update all)
+    updates: dict = {}
+    for field, value in _feed_content(prod).items():
+        if pre050 or not existing.get(f"{field}_manual"):
+            updates[field] = value
+    return updates
+
+
 # ── Persist batch size (DB transaction batch, NOT progress cadence) ─────────
 # Semantic: how many products share one DB connection/transaction before
 # COMMIT.  Error isolation is per-product via SAVEPOINT (see persist_batch),
@@ -116,12 +246,14 @@ class ImportRunner:
     def __init__(self, supplier_id: int, supplier_code: str,
                  progress_cb=None, mark_removed_products: bool = True,
                  image_storage_mode: str = "supplier_url",
-                 persist_batch_size: int = None):
+                 persist_batch_size: int = None,
+                 job_id: Optional[int] = None):
         self.supplier_id = supplier_id
         self.supplier_code = supplier_code
         self.progress_cb = progress_cb
         self.mark_removed = mark_removed_products
         self.image_storage_mode = image_storage_mode  # "supplier_url" or "local"
+        self.job_id = job_id
         self.persist_batch_size = (
             persist_batch_size
             if persist_batch_size is not None
@@ -528,18 +660,37 @@ class ImportRunner:
                 if cid:
                     category_ids.append(cid)
 
-        # Check for existing product and its current brand
+        # Check for existing product and its current brand + manual flags.
+        # Pre-050 DBs have no *_manual columns: fall back to the legacy
+        # SELECT so the import keeps working before the migration.
         existing_brand_id = None
         existing_id = None
+        existing_flags: dict = {}
         if prod.supplier_sku:
-            cur.execute(
-                'SELECT id, brand_id FROM products WHERE supplier_id=%s AND supplier_sku=%s',
-                (self.supplier_id, prod.supplier_sku),
-            )
-            row = cur.fetchone()
+            row = None
+            try:
+                cur.execute(
+                    'SELECT id, brand_id, name_manual, description_manual, '
+                    'short_description_manual, seo_title_manual, '
+                    'seo_description_manual, focus_keyphrase_manual '
+                    'FROM products WHERE supplier_id=%s AND supplier_sku=%s',
+                    (self.supplier_id, prod.supplier_sku),
+                )
+                row = cur.fetchone()
+            except Exception:
+                cur.execute(
+                    'SELECT id, brand_id FROM products '
+                    'WHERE supplier_id=%s AND supplier_sku=%s',
+                    (self.supplier_id, prod.supplier_sku),
+                )
+                row = cur.fetchone()
             if row:
-                existing_id = row['id']
-                existing_brand_id = row['brand_id']
+                try:
+                    existing_flags = dict(row)
+                except Exception:
+                    existing_flags = {"id": _row_id(row)}
+                existing_id = existing_flags.get("id")
+                existing_brand_id = existing_flags.get("brand_id")
 
         # Resolve brand using BrandResolver (preserves existing if needed)
         brand_id = self._resolve_brand(cur, prod, existing_brand_id)
@@ -551,7 +702,8 @@ class ImportRunner:
 
         if existing_id:
             self._update_product(cur, prod, existing_id, slug, brand_id,
-                                 stock_status, short_desc, category_ids)
+                                 stock_status, short_desc, category_ids,
+                                 existing_flags)
             self.updated += 1
             self.new_skus.add(prod.supplier_sku)
             return ('updated', existing_id)
@@ -560,19 +712,36 @@ class ImportRunner:
                                     short_desc, category_ids)
 
     def _update_product(self, cur, prod, existing_id, slug, brand_id,
-                        stock_status, short_desc, category_ids):
+                        stock_status, short_desc, category_ids,
+                        existing_flags: Optional[dict] = None):
+        # 050: supplier snapshot is ALWAYS refreshed from the feed;
+        # products.* content fields update only when manual flag is FALSE.
+        # Price/stock/categories/attributes/images behavior is unchanged.
+        _upsert_supplier_snapshot(cur, self.supplier_id, existing_id, prod,
+                                  job_id=self.job_id)
+        content = _effective_content_updates(cur, existing_flags or {}, prod)
+        if ("short_description" in content
+                and content["short_description"] is None and short_desc):
+            # Legacy feed (itlink) without short_description: keep the
+            # derived short_desc so the legacy effective value is preserved.
+            content["short_description"] = short_desc
+        sets = ["slug=%s"]
+        params: list = [slug]
+        # Content fields: only non-manual ones reach the UPDATE.
+        for field in PROTECTED_FIELDS:
+            if field in content:
+                sets.append(f"{field}=%s")
+                params.append(content[field])
+        sets.extend([
+            "price=%s", "old_price=%s", "stock_status=%s",
+            "is_active=TRUE", "is_visible=TRUE", "status='PUBLISHED'",
+            "brand_id=%s", "imported_at=NOW()", "updated_at=NOW()",
+        ])
+        params.extend([prod.price, prod.old_price, stock_status, brand_id,
+                       existing_id])
         cur.execute(
-            """UPDATE products SET name=%s, slug=%s, description=%s,
-                      short_description=%s, price=%s, old_price=%s,
-                      stock_status=%s, is_active=TRUE, is_visible=TRUE,
-                      status='PUBLISHED', brand_id=%s,
-                      seo_title=%s, seo_description=%s, focus_keyphrase=%s,
-                      imported_at=NOW(), updated_at=NOW()
-               WHERE id=%s""",
-            (prod.name, slug, prod.description, short_desc,
-             prod.price, prod.old_price, stock_status,
-             brand_id, prod.seo_title, prod.seo_description,
-             prod.focus_keyphrase, existing_id),
+            f"UPDATE products SET {', '.join(sets)} WHERE id=%s",
+            params,
         )
         if category_ids:
             cur.execute('DELETE FROM product_categories WHERE product_id=%s', (existing_id,))
@@ -604,6 +773,9 @@ class ImportRunner:
         )
         row = cur.fetchone()
         new_id = row['id']
+        # 050: new products get a supplier snapshot immediately.
+        _upsert_supplier_snapshot(cur, self.supplier_id, new_id, prod,
+                                  job_id=self.job_id)
         for cid in category_ids:
             cur.execute(
                 'INSERT INTO product_categories (product_id, category_id) VALUES (%s,%s) ON CONFLICT DO NOTHING',
@@ -630,11 +802,48 @@ class ImportRunner:
                     (product_id, a_id, av_id, attr_value),
                 )
 
+    def _resolve_supplier_image(self, cur, feed_url):
+        """Resolve one feed image URL to (stored_url, media_id).
+
+        In "local" storage mode the image is downloaded and deduplicated by
+        sha256, so re-importing the same picture yields the SAME media_id —
+        that is the stable identity used to keep image rows across imports.
+        In "supplier_url" mode the feed URL is stored as-is (media_id None).
+        """
+        if self.image_storage_mode == "local" and (
+            feed_url.startswith("http://") or feed_url.startswith("https://")
+        ):
+            from app.imports.image_helper import download_supplier_image
+            result = download_supplier_image(feed_url, cur)
+            if result:
+                return result["url"], result["media_id"]
+            self.warnings.append(f"Не вдалося завантажити зображення: {feed_url}")
+            # Fall back to storing the supplier URL so the product
+            # still has an image reference
+        return feed_url, None
+
     def _upsert_images(self, cur, product_id, images):
+        """Upsert supplier images WITHOUT destroying identity or manual order.
+
+        ``is_supplier_image`` answers "where is it from?", ``is_suppressed``
+        answers "show it or not?" and ``sort_order`` answers "in what order?".
+        Those are three independent concerns: a supplier import must refresh the
+        supplier set and must never reset the admin's order, suppression or
+        primary choice.
+
+        Algorithm:
+          1. resolve every feed URL to its stored url/media_id;
+          2. match against existing supplier rows by media_id, then by URL;
+          3. matched rows keep sort_order / is_suppressed / is_primary;
+          4. supplier rows that vanished from the feed are removed;
+          5. new feed images are appended after the current last position.
+        """
         if not images:
+            # No images in the feed -> leave the product's images untouched.
             return
 
-        # Collect URLs to import (strip whitespace, filter empty)
+        # Collect URLs to import (strip whitespace, filter empty) before any
+        # DB operation.
         urls_to_import = []
         for img_url in images:
             if img_url and img_url.strip():
@@ -643,32 +852,125 @@ class ImportRunner:
         if not urls_to_import:
             return
 
-        # Step 1: DELETE all existing supplier images for this product.
-        # This removes old URLs so INSERT can safely add the new set.
-        # Manual images (is_supplier_image=FALSE) are NEVER deleted.
+        # Step 1: resolve feed URLs -> (stored_url, media_id) so identity is
+        # established before anything is inserted or deleted.
+        resolved = []
+        for feed_url in urls_to_import:
+            stored_url, media_id = self._resolve_supplier_image(cur, feed_url)
+            resolved.append((feed_url, stored_url, media_id))
+
+        # Step 2: load current rows once. Manual rows are only used to compute
+        # the next free sort_order; they are never matched or deleted.
         cur.execute(
-            "DELETE FROM product_images WHERE product_id = %s AND is_supplier_image = TRUE",
+            "SELECT id, url, media_id, sort_order, is_supplier_image, "
+            "is_suppressed FROM product_images WHERE product_id=%s "
+            "ORDER BY sort_order, id",
             (product_id,),
         )
+        existing = cur.fetchall()
 
-        # Step 2: For each URL in the feed, INSERT a new image row.
-        for i, url in enumerate(urls_to_import):
-            media_id = None
-            if self.image_storage_mode == "local" and (url.startswith("http://") or url.startswith("https://")):
-                from app.imports.image_helper import download_supplier_image
-                result = download_supplier_image(url, cur)
-                if result:
-                    url = result["url"]
-                    media_id = result["media_id"]
-                else:
-                    self.warnings.append(f"Не вдалося завантажити зображення: {url}")
-                    # Fall back to storing the supplier URL so the product
-                    # still has an image reference
+        by_media = {}
+        by_url = {}
+        max_sort = -1
+        for row in existing:
+            sort_order = _row_get(row, "sort_order")
+            if isinstance(sort_order, int) and sort_order > max_sort:
+                max_sort = sort_order
+            if not _row_get(row, "is_supplier_image"):
+                continue
+            media_id = _row_get(row, "media_id")
+            if media_id is not None:
+                by_media.setdefault(media_id, row)
+            by_url.setdefault(_row_get(row, "url"), row)
 
+        matched_ids = set()
+        to_insert = []
+        # Track feed position for each matched supplier row so we can write
+        # supplier_sort_order without a second O(n²) loop.
+        supplier_positions: dict[int, int] = {}
+        for feed_idx, (feed_url, stored_url, media_id) in enumerate(resolved):
+            row = None
+            if media_id is not None:
+                row = by_media.get(media_id)
+            if row is None:
+                row = by_url.get(stored_url)
+            if row is None:
+                row = by_url.get(feed_url)
+            if row is not None and _row_get(row, "id") in matched_ids:
+                row = None  # duplicate feed entry -> reuse one matched row
+
+            if row is not None:
+                rid = _row_get(row, "id")
+                matched_ids.add(rid)
+                supplier_positions[rid] = feed_idx
+                # sort_order / is_suppressed / is_primary stay untouched:
+                # they belong to the admin's manual edits.
+                if (_row_get(row, "url") != stored_url
+                        or _row_get(row, "media_id") != media_id):
+                    cur.execute(
+                        "UPDATE product_images SET url=%s, media_id=%s, "
+                        "updated_at=NOW() WHERE id=%s",
+                        (stored_url, media_id, rid),
+                    )
+            else:
+                to_insert.append((stored_url, media_id))
+
+        # Step 3: remove ONLY the supplier images that vanished from the feed
+        # (existing removal semantics). Manual rows are never touched and the
+        # surviving rows keep their sort_order, so nothing gets reshuffled.
+        vanished_ids = [
+            _row_get(row, "id") for row in existing
+            if _row_get(row, "is_supplier_image")
+            and _row_get(row, "id") not in matched_ids
+        ]
+        cur.execute(
+            "DELETE FROM product_images WHERE id = ANY(%s)",
+            (vanished_ids,),
+        )
+
+        # Step 4: append the new feed images after the current last position.
+        next_sort = max_sort + 1
+        # supplier_sort_order: position in the current feed (0‑based) for the
+        # "Reset to supplier" action, set only for supplier images.
+        for pos, (stored_url, media_id) in enumerate(to_insert):
             cur.execute(
                 """INSERT INTO product_images (product_id, url, media_id, is_primary,
                                                sort_order, is_supplier_image, is_suppressed,
-                                               created_at, updated_at)
-                   VALUES (%s,%s,%s,%s,%s,TRUE,FALSE,NOW(),NOW())""",
-                (product_id, url, media_id, i == 0, i),
+                                               supplier_sort_order, created_at, updated_at)
+                   VALUES (%s,%s,%s,FALSE,%s,TRUE,FALSE,%s,NOW(),NOW())""",
+                (product_id, stored_url, media_id, next_sort, pos),
+            )
+            next_sort += 1
+
+        # Step 4b: write supplier_sort_order for every matched supplier row
+        # (feed position, used by "Reset to supplier" to restore original order).
+        for row_id, feed_pos in supplier_positions.items():
+            cur.execute(
+                "UPDATE product_images SET supplier_sort_order=%s "
+                "WHERE id=%s",
+                (feed_pos, row_id),
+            )
+
+        # Step 5: guarantee a visible primary image, without overriding an
+        # explicit admin choice.
+        cur.execute(
+            "SELECT COUNT(*) AS cnt FROM product_images "
+            "WHERE product_id=%s AND is_primary=TRUE AND is_suppressed=FALSE",
+            (product_id,),
+        )
+        try:
+            cnt = int(_row_get(cur.fetchone(), "cnt") or 0)
+        except (TypeError, ValueError):
+            cnt = 0
+        if not cnt:
+            cur.execute(
+                "UPDATE product_images SET is_primary=FALSE "
+                "WHERE product_id=%s AND is_primary=TRUE",
+                (product_id,),
+            )
+            cur.execute(
+                "UPDATE product_images SET is_primary=TRUE WHERE id = ("
+                "SELECT id FROM product_images WHERE product_id=%s "
+                "AND is_suppressed=FALSE ORDER BY sort_order, id LIMIT 1)",
+                (product_id,),
             )

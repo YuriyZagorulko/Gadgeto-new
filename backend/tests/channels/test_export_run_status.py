@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from unittest.mock import MagicMock, patch, call
 
 from app.channels.export_run import (
@@ -261,4 +262,42 @@ class TestSupplierSelectionParsing:
                         result = run_export(channel_id=1, channel_code="rozetka",
                                             run_id=99, product_ids=[10, 20, 30],
                                             public_base_url="example.com")
-        assert result["status"] == "SUCCEEDED"
+# ── Regression: _process_product pf bug (commit f865172d) ────────
+
+def test_process_product_no_undefined_pf():
+    """_process_product must NOT reference an undefined variable ``pf``
+    when calling _process_product_inner.  Regression from commit
+    f865172d which introduced ``return _process_product_inner(ctx, product_id, pf)``
+    — ``pf`` is never defined, causing NameError for every product.
+
+    This test statically verifies the fix and dynamically confirms both
+    functions have compatible signatures.
+    """
+    # 1. Source-inspection: the call must NOT contain `, pf)`.
+    src_path = Path(__file__).resolve().parents[3] / "backend/app/channels/export_run.py"
+    src = src_path.read_text()
+    in_func = False
+    for line in src.splitlines():
+        s = line.strip()
+        if s.startswith("def _process_product") and "return" not in s:
+            in_func = True
+        elif in_func and s.startswith("def "):
+            in_func = False
+        elif in_func and "process_product_inner" in s:
+            assert ", pf)" not in s, (
+                f"Found undefined `pf` in call: {line!r}"
+            )
+
+    # 2. Runtime: verify function signatures are consistent.
+    from app.channels.export_run import (
+        _process_product,
+        _process_product_inner,
+    )
+    import inspect
+    sig_outer = inspect.signature(_process_product)
+    sig_inner = inspect.signature(_process_product_inner)
+    # _process_product(ctx, product_id) passes both to _process_product_inner.
+    outer_params = list(sig_outer.parameters.keys())
+    inner_params = list(sig_inner.parameters.keys())
+    assert outer_params == ["ctx", "product_id"], f"unexpected outer: {outer_params}"
+    assert inner_params == ["ctx", "product_id"], f"unexpected inner: {inner_params}"

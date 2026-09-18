@@ -177,9 +177,12 @@ class RozetkaAdapter(ChannelAdapter):
         """Load ALL seller items from Rozetka via paginated GET /goods/all.
 
         Returns three dicts:
-            by_item_id[str(item_id)]     = {"rz_item_id": str|None, "article": str}
-            by_rz_item_id[str(rz_item_id)] = {"item_id": str, "article": str}
-            by_article[article]           = {"item_id": str, "rz_item_id": str|None}
+            by_item_id[str(item_id)]     = {"rz_item_id": str|None, "article": str, "stock_quantity": int|None}
+            by_rz_item_id[str(rz_item_id)] = {"item_id": str, "article": str, "stock_quantity": int|None}
+            by_article[article]           = {"item_id": str, "rz_item_id": str|None, "stock_quantity": int|None}
+
+        ``stock_quantity`` is provided when the API response includes it.
+        Remote stock reconciliation uses ``by_rz_item_id`` entries.
 
         All IDs are normalised to strings (matching channel_listings.external_id).
         Products without ``item_id`` are skipped.
@@ -214,41 +217,51 @@ class RozetkaAdapter(ChannelAdapter):
                 rz = item.get("rz_item_id")
                 rz_str = str(rz) if rz is not None else None
                 article = (item.get("article") or "").strip()
+                # Capture remote stock_quantity for remote-drift reconciliation
+                sq = item.get("stock_quantity")
+                sq_int = int(sq) if sq is not None else None
 
                 if iid_str not in by_item_id:
                     by_item_id[iid_str] = {
                         "rz_item_id": rz_str,
                         "article": article,
+                        "stock_quantity": sq_int,
                     }
                 else:
-                    # Update rz_item_id if current is null but new has it
                     existing = by_item_id[iid_str]
                     if existing.get("rz_item_id") is None and rz_str is not None:
                         existing["rz_item_id"] = rz_str
+                    if existing.get("stock_quantity") is None and sq_int is not None:
+                        existing["stock_quantity"] = sq_int
 
                 if article and article not in by_article:
                     by_article[article] = {
                         "item_id": iid_str,
                         "rz_item_id": rz_str,
+                        "stock_quantity": sq_int,
                     }
                 elif article and article in by_article:
-                    # Prefer the entry that has rz_item_id
                     existing = by_article[article]
                     if existing.get("rz_item_id") is None and rz_str is not None:
                         by_article[article] = {
                             "item_id": iid_str,
                             "rz_item_id": rz_str,
+                            "stock_quantity": sq_int,
                         }
+                    elif existing.get("stock_quantity") is None and sq_int is not None:
+                        existing["stock_quantity"] = sq_int
 
                 # Build by_rz_item_id index if rz_item_id is present
                 if rz_str is not None and rz_str not in by_rz_item_id:
                     by_rz_item_id[rz_str] = {
                         "item_id": iid_str,
                         "article": article,
+                        "stock_quantity": sq_int,
                     }
                 elif rz_str is not None and rz_str in by_rz_item_id:
-                    # Prefer entry with existing item_id (first occurrence wins)
-                    pass
+                    existing = by_rz_item_id[rz_str]
+                    if existing.get("stock_quantity") is None and sq_int is not None:
+                        existing["stock_quantity"] = sq_int
 
             if page >= (total_pages or page):
                 break

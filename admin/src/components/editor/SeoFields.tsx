@@ -32,15 +32,42 @@ const DESC_LIMIT = 160;
 interface SeoFieldsProps {
   value: Partial<SeoData>;
   onChange: (v: SeoData) => void;
+  manualFlags?: Partial<Record<string, boolean>>;
+  supplierValues?: Partial<Record<string, string | null>>;
+  onReset?: (field: string) => void;
 }
 
-export default function SeoFields({ value, onChange }: SeoFieldsProps) {
+export default function SeoFields({ value, onChange, manualFlags, supplierValues, onReset }: SeoFieldsProps) {
   const v: SeoData = { ...EMPTY_SEO, ...value };
 
   const set =
     (key: keyof SeoData) =>
     (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       onChange({ ...v, [key]: e.target.value });
+
+  const renderOverride = (field: 'seo_title' | 'seo_description' | 'focus_keyphrase') => {
+    if (!manualFlags && supplierValues?.[field] === undefined) return null;
+    const isManual = !!manualFlags?.[field];
+    const sup = supplierValues?.[field];
+    return (
+      <div className="mt-1">
+        <span className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${isManual ? 'bg-violet-100 text-violet-800' : 'bg-gray-100 text-gray-600'}`}>
+          {`Джерело: ${isManual ? 'Моє значення' : 'Постачальник'}`}
+        </span>
+        {sup !== undefined && sup !== null && (
+          <span className="block text-xs text-gray-500 mt-1">
+            {`Значення постачальника: ${sup === '' ? '—' : sup}`}
+          </span>
+        )}
+        {isManual && onReset && (
+          <button type="button" onClick={() => onReset(field)}
+            className="mt-1 text-xs font-medium text-blue-600 hover:text-blue-800 underline">
+            Використати значення постачальника
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -58,6 +85,7 @@ export default function SeoFields({ value, onChange }: SeoFieldsProps) {
           onChange={set('seo_title')}
           placeholder="Використовується в <title> та результатах пошуку"
         />
+        {renderOverride('seo_title')}
       </div>
 
       <div>
@@ -73,6 +101,7 @@ export default function SeoFields({ value, onChange }: SeoFieldsProps) {
           onChange={set('seo_description')}
           placeholder="Короткий опис сторінки для пошукових систем"
         />
+        {renderOverride('seo_description')}
       </div>
 
       <div>
@@ -84,6 +113,7 @@ export default function SeoFields({ value, onChange }: SeoFieldsProps) {
           onChange={set('focus_keyphrase')}
           placeholder="напр. ноутбук asus vivobook"
         />
+        {renderOverride('focus_keyphrase')}
       </div>
 
       <div className="border-t pt-4">

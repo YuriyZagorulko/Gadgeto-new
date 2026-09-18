@@ -54,6 +54,16 @@ class SupplierProduct(Base):
     last_stock = Column(Integer, nullable=True)
     last_seen_at = Column(DateTime, nullable=True)
     is_removed_from_feed = Column(Boolean, default=False, nullable=False)
+    # Supplier snapshot for protected content fields (migration 050).
+    # Last values received from the supplier feed; products.* holds the
+    # effective value, products.<field>_manual marks manual overrides.
+    name = Column(String(500), nullable=True)
+    description = Column(Text, nullable=True)
+    short_description = Column(Text, nullable=True)
+    seo_title = Column(Text, nullable=True)
+    seo_description = Column(Text, nullable=True)
+    focus_keyphrase = Column(Text, nullable=True)
+    last_import_job_id = Column(Integer, nullable=True)
     supplier = relationship("Supplier")
     product = relationship("Product")
     __table_args__ = (UniqueConstraint('supplier_id', 'supplier_sku'),)
