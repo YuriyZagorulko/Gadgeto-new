@@ -177,6 +177,10 @@ services:
       args:
         NEXT_PUBLIC_API_URL: "http://backend:8000"
         NEXT_PUBLIC_GTM_ID: "${NEXT_PUBLIC_GTM_ID:-GTM-TFC47QZW}"
+        # Public site origin for metadataBase / canonical / sitemap / JSON-LD.
+        # In production the deployment environment MUST set
+        # NEXT_PUBLIC_SITE_URL=https://gadgeto.com.ua (never hardcoded here).
+        NEXT_PUBLIC_SITE_URL: "${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}"
     container_name: gadgeto-frontend
     volumes:
       # Mount source code, keep node_modules and .next in named volumes
@@ -186,6 +190,7 @@ services:
     environment:
       - NEXT_PUBLIC_API_URL=http://backend:8000
       - NEXT_PUBLIC_GTM_ID=${NEXT_PUBLIC_GTM_ID:-GTM-TFC47QZW}
+      - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
     ports:
       - "3000:3000"
     depends_on:

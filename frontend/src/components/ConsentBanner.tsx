@@ -15,12 +15,22 @@ export function getConsent(): ConsentState {
   } catch { return null; }
 }
 
+/**
+ * Push a `consent_update` using Google Consent Mode v2 keys ONLY. The
+ * previous `analytics_consent` key was non-standard — no GTM/GA4 tag could
+ * consume it. Accepted → grant all four; declined → deny explicitly
+ * (mirrors the `consent_default` state set in the root layout).
+ */
 function pushConsentUpdate(state: 'accepted' | 'declined'): void {
   if (typeof window === 'undefined') return;
+  const granted = state === 'accepted';
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push({
     event: 'consent_update',
-    analytics_consent: state === 'accepted' ? 'granted' : 'denied',
+    analytics_storage: granted ? 'granted' : 'denied',
+    ad_storage: granted ? 'granted' : 'denied',
+    ad_user_data: granted ? 'granted' : 'denied',
+    ad_personalization: granted ? 'granted' : 'denied',
   });
   window.dispatchEvent(new CustomEvent(CONSENT_EVENT, { detail: state }));
 }

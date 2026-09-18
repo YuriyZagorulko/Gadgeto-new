@@ -59,14 +59,14 @@ export async function generateMetadata({
   const t = await getTranslations({ locale, namespace: 'search' });
   const query = parseCatalogParams(await searchParams);
   const q = query.q;
-  const canonical = q ? `/search?q=${encodeURIComponent(q)}` : '/search';
 
+  // Internal search results must not be indexed (thin/duplicate content,
+  // unbounded ?q= space). noindex,follow: crawled for links, kept out of the
+  // index — no robots.txt conflict (robots.txt only Disallows /api and other
+  // service areas; /search itself must stay crawlable to see the directive).
   return {
     title: q ? t('resultsFor', { q }) : t('title'),
-    alternates: {
-      canonical,
-      languages: { uk: canonical, 'x-default': canonical },
-    },
+    robots: { index: false, follow: true },
   };
 }
 

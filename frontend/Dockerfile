@@ -18,6 +18,12 @@ COPY . .
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
+# Public site origin for metadataBase / canonical / sitemap / JSON-LD.
+# MUST be provided in production builds (https://gadgeto.com.ua); NEXT_PUBLIC_*
+# values are baked into the client bundle at build time.
+ARG NEXT_PUBLIC_SITE_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+
 RUN npm run build
 
 # Production stage

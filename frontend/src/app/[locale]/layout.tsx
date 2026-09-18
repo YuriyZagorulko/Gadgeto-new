@@ -11,13 +11,20 @@ import GtmNoscript from '@/components/GtmNoscript';
 import ConsentBanner from '@/components/ConsentBanner';
 import {Suspense} from 'react';
 import Script from 'next/script';
+import {SITE_URL} from '@/lib/site';
 import '../globals.css';
 
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || '';
 
 const GTM_SNIPPET = `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${GTM_ID}');`;
 
-const CONSENT_DEFAULT_SNIPPET = `window.dataLayer=window.dataLayer||[];window.dataLayer.push({'event':'consent_default','analytics_storage':'denied','ad_storage':'denied','ad_user_data':'denied','ad_personalization':'denied'});try{if(localStorage.getItem('gadgeto_consent')==='accepted'){window.dataLayer.push({'event':'consent_update','analytics_consent':'granted'});}}catch(e){}`;
+/**
+ * Google Consent Mode v2 defaults (all denied), pushed BEFORE the GTM script
+ * (strategy="beforeInteractive") so every tag fires under consent. On load,
+ * a previously saved "accepted" choice restores consent using the standard
+ * Consent Mode keys; "declined" keeps the denied defaults (no push needed).
+ */
+const CONSENT_DEFAULT_SNIPPET = `window.dataLayer=window.dataLayer||[];window.dataLayer.push({'event':'consent_default','analytics_storage':'denied','ad_storage':'denied','ad_user_data':'denied','ad_personalization':'denied'});try{if(localStorage.getItem('gadgeto_consent')==='accepted'){window.dataLayer.push({'event':'consent_update','analytics_storage':'granted','ad_storage':'granted','ad_user_data':'granted','ad_personalization':'granted'});}}catch(e){}`;
 
 const inter = Inter({subsets: ['latin', 'cyrillic']});
 
@@ -36,9 +43,7 @@ export async function generateMetadata({
   const t = await getTranslations({locale, namespace: 'metadata'});
 
   return {
-    metadataBase: new URL(
-      process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
-    ),
+    metadataBase: new URL(SITE_URL),
     title: {default: t('title'), template: t('titleTemplate')},
     description: t('description'),
     openGraph: {

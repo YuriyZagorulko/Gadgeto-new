@@ -543,3 +543,43 @@ def search_products(
         "page_size": page_size,
         "total_pages": max(1, (total + page_size - 1) // page_size),
     }
+
+
+@router.get("/sitemap/entries")
+def sitemap_entries(
+    offset: int = Query(0, ge=0),
+    limit: int = Query(5000, ge=1, le=10000),
+    cur=Depends(get_cursor_dep),
+):
+    """Read-only sitemap feed: canonical slugs of every public product.
+
+    Unlike ``/products`` this endpoint applies NO stock filtering on purpose:
+    an out-of-stock product keeps a valid, canonical product URL (its page
+    reflects current availability), so it must remain discoverable to
+    crawlers and must not silently drop out of the sitemap. Used by the
+    frontend sitemap routes (``/sitemap/products-N.xml``); read-only, no
+    business logic involved.
+    """
+    conditions = "is_active = true AND is_visible = true AND slug IS NOT NULL AND slug <> ''"
+    cur.execute(f"SELECT count(*) AS total FROM products WHERE {conditions}")
+    total = cur.fetchone()["total"]
+
+    cur.execute(f"""
+        SELECT slug, COALESCE(imported_at, created_at) AS updated
+        FROM products
+        WHERE {conditions}
+        ORDER BY id
+        LIMIT %s OFFSET %s
+    """, (limit, offset))
+    rows = cur.fetchall()
+    cur.connection.close()
+
+    return {
+        "total": total,
+        "items": [{
+            "slug": r["slug"],
+            # Date precision only (YYYY-MM-DD): valid W3C lastmod, avoids
+            # asserting a timezone the DB value may not carry.
+            "updated": r["updated"].strftime("%Y-%m-%d") if r["updated"] else None,
+        } for r in rows],
+    }

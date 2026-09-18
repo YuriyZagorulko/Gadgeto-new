@@ -670,7 +670,7 @@ class ImportRunner:
             row = None
             try:
                 cur.execute(
-                    'SELECT id, brand_id, name_manual, description_manual, '
+                    'SELECT id, brand_id, slug, name_manual, description_manual, '
                     'short_description_manual, seo_title_manual, '
                     'seo_description_manual, focus_keyphrase_manual '
                     'FROM products WHERE supplier_id=%s AND supplier_sku=%s',
@@ -679,7 +679,7 @@ class ImportRunner:
                 row = cur.fetchone()
             except Exception:
                 cur.execute(
-                    'SELECT id, brand_id FROM products '
+                    'SELECT id, brand_id, slug FROM products '
                     'WHERE supplier_id=%s AND supplier_sku=%s',
                     (self.supplier_id, prod.supplier_sku),
                 )
@@ -719,6 +719,24 @@ class ImportRunner:
         # Price/stock/categories/attributes/images behavior is unchanged.
         _upsert_supplier_snapshot(cur, self.supplier_id, existing_id, prod,
                                   job_id=self.job_id)
+
+        # SEO: when a re-import changes the product slug, remember the old
+        # URL so the storefront can serve a 301 instead of a 404 (url_aliases
+        # is read by GET /api/v1/resolve-alias). Mapping format is the
+        # storefront path without locale prefix. Only recorded when the
+        # mapping is new — first change wins, later renames of the same
+        # product chain through the stored target.
+        old_slug = (existing_flags or {}).get("slug")
+        if old_slug and old_slug != slug:
+            old_url = f"product/{old_slug}"
+            cur.execute('SELECT 1 FROM url_aliases WHERE old_url = %s', (old_url,))
+            if not cur.fetchone():
+                cur.execute(
+                    "INSERT INTO url_aliases (old_url, new_url, http_status, created_at) "
+                    "VALUES (%s, %s, 301, NOW())",
+                    (old_url, f"product/{slug}"),
+                )
+
         content = _effective_content_updates(cur, existing_flags or {}, prod)
         if ("short_description" in content
                 and content["short_description"] is None and short_desc):
