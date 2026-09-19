@@ -728,7 +728,7 @@ function buildCatPath(catId: number | null | undefined, cats: CatOpt[]): string 
   let current = cats.find(c => c.id === catId);
   while (current) {
     parts.unshift(current.name);
-    current = current.parent_id ? cats.find(c => c.id === current!.parent_id) : null;
+    current = current.parent_id ? cats.find(c => c.id === current!.parent_id) : undefined;
   }
   return parts.join(' → ');
 }

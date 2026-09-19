@@ -308,6 +308,25 @@ function AutomationPanel() {
     }
   };
 
+  const handleDelete = async (ids: number[], count: number) => {
+    try {
+      if (count === 1 && ids.length === 1) {
+        const res = await api.delete<{ ok: boolean; detail: string }>(`/automation/history/${ids[0]}`);
+        toast.push('success', res.detail || 'Запис історії видалено');
+      } else {
+        const res = await api.post<{ detail: string; deleted: number; skipped: number }>(
+          '/automation/history/bulk-delete',
+          { ids },
+        );
+        toast.push('success', res.detail || 'Записи історії видалено');
+      }
+      setConfirmDelete(null);
+      loadHistory();
+    } catch (e: unknown) {
+      toast.push('error', (e as Error).message);
+    }
+  };
+
   const statusLabel = statusData?.enabled ? 'Увімкнена' : 'Вимкнена';
   const statusColor = statusData?.enabled ? 'text-green-600' : 'text-gray-400';
   const intervalText = statusData?.interval_hours
@@ -692,6 +711,7 @@ function AutomationPanel() {
 
         <ConfirmDialog
           open={!!confirmDelete}
+          title="Видалити записи історії?"
           message={
             confirmDelete
               ? confirmDelete.count === 1

@@ -258,8 +258,8 @@ export default function RozetkaExportPage() {
                   <tr key={r.id} className="hover:bg-gray-50">
                     <Td><input type="checkbox" checked={selectedIds.has(r.id)}
                       onChange={() => toggleSelect(r.id)} className="rounded border-gray-300" /></Td>
-                    <Td className="text-xs font-mono max-w-28 truncate" title={r.sku}>{r.sku || '—'}</Td>
-                    <Td className="max-w-xs truncate" title={r.name}>{r.name || '—'}</Td>
+                    <Td className="text-xs font-mono max-w-28 truncate"><span title={r.sku}>{r.sku || '—'}</span></Td>
+                    <Td className="max-w-xs truncate"><span title={r.name}>{r.name || '—'}</span></Td>
                     <Td className="text-xs max-w-36 truncate">{r.category_name || '—'}</Td>
                     <Td className="text-right text-xs font-mono">{formatPrice(r.price)}</Td>
                     <Td className="text-right text-xs">{r.stock_qty}</Td>
