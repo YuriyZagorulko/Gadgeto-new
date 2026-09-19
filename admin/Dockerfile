@@ -14,6 +14,12 @@ COPY . .
 
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+
+# Server-only rewrite target for `/api/*` + `/media/*` (see next.config.js).
+# Not NEXT_PUBLIC_, so it never reaches the browser bundle.
+ARG BACKEND_INTERNAL_URL
+ENV BACKEND_INTERNAL_URL=$BACKEND_INTERNAL_URL
+
 ARG NEXT_PUBLIC_STORE_URL
 ENV NEXT_PUBLIC_STORE_URL=$NEXT_PUBLIC_STORE_URL
 

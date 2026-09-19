@@ -1,0 +1,70 @@
+# Build context = repo root. Used by backend/Dockerfile only (frontend/admin
+# use their own sub-paths + their own .dockerignore). Do NOT exclude backend
+# build inputs: backend/app, backend/requirements.txt, backend/pyproject.toml,
+# and migrations/* (incl. *.py + alembic.ini) — no *.py / *.ini / *.txt globs.
+
+# --- frontend / admin source (separate build contexts; not needed by backend) ---
+frontend/
+admin/
+.frontend/
+
+# --- Python caches / venv / runtime artifacts ---
+.venv/
+.venv.bak/
+venv/
+env/
+__pycache__/
+**/*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+
+# --- root-level tooling caches ---
+.cache/
+node_modules/
+.next/
+.next-verify/
+.next-build/
+out/
+build/
+dist/
+
+# --- docs / scripts / tests ---
+docs/
+scripts/
+tests/
+backend/tests/
+
+# --- git / env / secrets ---
+.git/
+.gitignore
+.gitattributes
+.github/
+.env
+.env.*
+.env.local
+
+# --- data / backups / media / logs ---
+*.md
+*.sql
+*.tar
+*.zst
+*.sqlite3
+*.sqlite3-journal
+*.log
+*.pid
+logs/
+backups/
+audit_reports/
+analysis/
+tmp/
+media/
+pgdata/
+postgres_data/
+
+# --- migrations: KEEP (backend/Dockerfile COPY migrations/) ---
+# (no pattern above matches migrations/*.py or alembic.ini/env.py)
+
+# --- legacy / cruft ---
+**/attributesManager

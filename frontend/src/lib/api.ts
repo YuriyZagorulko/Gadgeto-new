@@ -2,7 +2,12 @@
  * API client for Gadgeto storefront.
  * Communicates with the FastAPI backend.
  */
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+// Same-origin relative base: calls go through the Next.js rewrite
+// (`/api/:path*` → `${BACKEND_URL}/api/v1/:path*`, resolved server-side inside
+// the Docker network). This keeps the module safe to import from client
+// components — no Docker-internal hostname is ever inlined into the browser
+// bundle, and no CORS is needed.
+const API_BASE = "/api";
 
 interface FetchOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
@@ -49,12 +54,11 @@ async function fetchAPI(path: string, options: FetchOptions = {}) {
 }
 
 /**
- * Same contract as fetchAPI, but always uses a relative `/api/...` URL that
- * goes through the Next.js rewrite (`/api/:path*` →
- * `${NEXT_PUBLIC_API_URL}/api/v1/:path*`). The rewrite target is resolved
- * server-side, inside the docker network, where the backend hostname is
- * reachable — so this works in the browser even when NEXT_PUBLIC_API_URL
- * points at a docker-internal hostname. cart-store uses the same pattern.
+ * Same contract as fetchAPI. Kept for backwards compatibility: every call now
+ * uses the same relative `/api/...` origin, which the Next.js rewrite
+ * (`/api/:path*` → `${BACKEND_INTERNAL_URL}/api/v1/:path*`, resolved server-side
+ * inside the Docker network) forwards to the backend. Because the URL is
+ * same-origin, it works in the browser without CORS.
  */
 async function fetchAPIViaRewrite(path: string, options: FetchOptions = {}) {
   return request(path, "/api", options);

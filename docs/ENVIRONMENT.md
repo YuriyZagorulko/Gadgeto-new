@@ -11,9 +11,17 @@ below.
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL DSN | `postgresql+asyncpg://gadgeto:pass@db:5432/gadgeto` |
 | `REDIS_URL` | Redis DSN (cache + broker) | `redis://redis:6379/0` |
-| `SECRET_KEY` | session/CSRF signing | (random 32+ bytes) |
+| `SECRET_KEY` | JWT/session signing. **Required in production** — the app refuses to start when `ENVIRONMENT=production` and this is empty or left at the built-in default. | `openssl rand -base64 36` |
 | `ENVIRONMENT` | dev/staging/production | `development` |
-| `CORS_ORIGINS` | comma-separated frontend origins | `http://localhost:3000` |
+| `CORS_ORIGINS` | allowed browser origins. Accepts a comma-separated list (`https://a,https://b`) or a JSON array (`["https://a","https://b"]`). Never `*`. | `https://gadgeto.com.ua` |
+
+## PostgreSQL (production `db` service)
+
+| Variable | Description |
+|---|---|
+| `POSTGRES_USER` | DB user (default `gadgeto`) |
+| `POSTGRES_PASSWORD` | **Required** — no committed default; PostgreSQL refuses to initialise without it |
+| `POSTGRES_DB` | DB name (default `gadgeto`) |
 
 ## LiqPay
 
@@ -44,8 +52,11 @@ below.
 
 | Variable | Description |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | public API base URL (http://localhost:8000 in dev) |
-| `NEXT_PUBLIC_SITE_URL` | canonical site URL (for SEO/canonical) |
+| `NEXT_PUBLIC_API_URL` | **Public** origin the browser uses (inlined into the client bundle at build time). Must be a real, publicly reachable URL — never a docker-internal hostname (`http://backend:8000`). |
+| `BACKEND_INTERNAL_URL` | Server-only rewrite target for `/api/*` + `/media/*` (not `NEXT_PUBLIC_*`, so it never reaches the browser). Compose default: `http://backend:8000`. |
+| `NEXT_PUBLIC_SITE_URL` | canonical site URL (metadataBase / canonical / OG / sitemap / JSON-LD) |
+| `NEXT_PUBLIC_GTM_ID` | Google Tag Manager container (existing property; do not create a new one) |
+| `NEXT_PUBLIC_STORE_URL` | admin → storefront link target (admin only) |
 
 ## Import / supplier credentials (per-supplier, kept out of code)
 

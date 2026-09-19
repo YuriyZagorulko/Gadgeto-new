@@ -8,7 +8,13 @@ import HomepageSlider from '@/components/HomepageSlider';
 import HomepageViewedProducts from '@/components/HomepageViewedProducts';
 import HomepageCategorySidebar from '@/components/HomepageCategorySidebar';
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://backend:8000').replace(/\/+$/, '');
+// Server-only backend origin (Docker DNS in production). Prefer the internal
+// URL; the public NEXT_PUBLIC_API_URL must not be used for server fetches.
+const API_BASE = (
+  process.env.BACKEND_INTERNAL_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'http://backend:8000'
+).replace(/\/+$/, '');
 
 interface Slide { id: number; image: string; title: string | null; subtitle: string | null; button_text: string | null; url: string; }
 interface Product { id: number; sku?: string; name: string; slug: string; price: number; old_price?: number | null; stock_status?: string; image?: string; brand?: string; }

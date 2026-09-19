@@ -14,7 +14,13 @@ import {
   type RawParams,
 } from '@/lib/catalogParams';
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://backend:8000').replace(/\/+$/, '');
+// Server-only backend origin (Docker DNS in production). Prefer the internal
+// URL; the public NEXT_PUBLIC_API_URL must not be used for server fetches.
+const API_BASE = (
+  process.env.BACKEND_INTERNAL_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'http://backend:8000'
+).replace(/\/+$/, '');
 const PAGE_SIZE = 24;
 
 /** Admin-configured category filters for the selected category (may be null). */

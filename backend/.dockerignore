@@ -1,0 +1,67 @@
+# Only effective when the backend image is built with context `./backend`
+# (defense-in-depth; production builds from the repo root via backend/Dockerfile).
+# Keep `app/`, `requirements.txt`, `pyproject.toml` — do NOT exclude *.py / *.ini.
+
+# Python / caches / venv
+.venv/
+.venv.bak/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets / env
+.env
+.env.*
+.env.local
+
+# Docs / scripts / tests (not part of the runtime image)
+docs/
+scripts/
+tests/
+*.md
+*.rst
+*.txt
+
+# Data / backups / media / logs
+*.sql
+*.sqlite3
+*.sqlite3-journal
+*.tar
+*.zst
+*.log
+*.pid
+logs/
+backups/
+audit_reports/
+analysis/
+tmp/
+media/
+celerybeat-schedule*
+
+# Node / frontend / admin (not needed inside backend image)
+node_modules/
+.next/
+.next-verify/
+.frontend/
+frontend/
+admin/
+cache/
+out/
+build/
+dist/
+
+# Docker / git
+.git/
+.gitignore
+.gitattributes
+.github/
+Dockerfile*
+docker-compose*.yml
+.nginx/
+entrypoint.sh

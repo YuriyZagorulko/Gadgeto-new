@@ -21,9 +21,11 @@ COPY backend/app/ ./app/
 COPY migrations/ ./migrations/
 COPY backend/pyproject.toml .
 
-# Create entrypoint script (no alembic - tables already exist in the host database)
-# When the container command passes arguments (celery worker / beat in
-# docker-compose), execute them directly instead of the uvicorn API server.
+# Entrypoint: exec the container command (e.g. `celery -A app.tasks worker -B`
+# in docker-compose) or fall back to the FastAPI (uvicorn) API server.
+# Migrations are NOT run here — in production they run as a dedicated one-shot
+# `migrate` service (see docker-compose.production.yml) that depends on a
+# healthy PostgreSQL.
 RUN printf '#!/bin/bash\ncd /app\nif [ "$#" -gt 0 ]; then\n  echo "Starting: $*"\n  exec "$@"\nfi\necho "Starting Gadgeto backend..."\nuvicorn app.main:app --host 0.0.0.0 --port 8000\n' > /entrypoint.sh && chmod +x /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]

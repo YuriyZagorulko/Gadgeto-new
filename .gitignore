@@ -53,8 +53,8 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Docker
-.dockerignore
+# Docker — NOTE: .dockerignore files ARE tracked (gitignored by mistake otherwise),
+# so build contexts are slim in CI/Coolify, not just locally.
 
 # IDE-specific
 .DS_Store

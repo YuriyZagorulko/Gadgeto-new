@@ -1,0 +1,13 @@
+node_modules
+.next
+.next-verify
+.git
+.gitignore
+*.md
+.env
+.env.*
+.env.local
+out/
+build/
+cache/
+*.log

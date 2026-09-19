@@ -1,0 +1,302 @@
+# ┌────────────────────────────────────────────────────────────────────────────┐
+# │  Gadgeto — Production deployment (Coolify / self-hosted Docker Compose)   │
+# └────────────────────────────────────────────────────────────────────────────┘
+#
+# This compose is the canonical PRODUCTION topology.  Coolify deploys it from
+# the connected Git repository.  Environment variables / secrets are injected by
+# Coolify (or supplied via a local `.env` file — see .env.example) and are NEVER
+# committed.
+#
+# Topology:
+#   db            PostgreSQL 16  (persistent volume, internal only)
+#   redis         Redis 7        (persistent volume, internal only — broker/lock)
+#   migrate       one-shot       (runs `alembic upgrade head` exactly once)
+#   backend       FastAPI/uvicorn (internal — reached by frontend/admin rewrites)
+#   celery-worker Celery worker  (catalog sync / supplier imports)
+#   celery-beat   Celery beat     (scheduler)
+#   frontend      Next.js storefront  → https://gadgeto.com.ua
+#   admin         Next.js admin        → configurable (e.g. admin.gadgeto.com.ua)
+#
+# Startup ordering (race-free, no per-container migration races):
+#   db(healthy) → migrate(completed) → backend/worker/beat(started)
+#
+# Service-to-service traffic uses Docker service names (db, redis, backend) —
+# never localhost / host.docker.internal.
+#
+# No secrets are committed.  Provide them via Coolify environment/secrets or a
+# local `.env` (copy from `.env.example`).
+
+services:
+  # ── PostgreSQL (persistent, internal only) ─────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: gadgeto-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gadgeto}
+      # ⚠️ REQUIRED — supplied by Coolify. No committed default: an unset/
+      # empty value makes PostgreSQL refuse to initialise (fail fast) rather
+      # than silently starting with a well-known password.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-gadgeto}
+      # data_checksums enables pg_amcheck integrity checks (cheap insurance).
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gadgeto} -d ${POSTGRES_DB:-gadgeto}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    # NOTE: no ports — PostgreSQL is internal only, reached by `backend` via db:5432.
+
+  # ── Redis (persistent, internal only) ─────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: gadgeto-redis
+    command: ["redis-server", "--appendonly", "yes", "--save", "60 1", "30 10"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    # NOTE: no ports — Redis is internal only (broker + catalog-sync lock).
+    # Trust boundary: single Coolify host / project network.  Add ACLs if you
+    # expose Redis beyond a single host.
+
+  # ── One-shot database migration (release step) ────────────────────────────
+  # Runs `alembic upgrade head` exactly once per deploy.  Idempotent: applied
+  # revisions are skipped, so retries are safe.  If it exits non-zero the deploy
+  # FAILS FAST and `backend`/`celery-*` never start (no race with replicas).
+  # Coolify has no native "release command", so this dedicated service is the
+  # deterministic, single-run, observable migration mechanism.
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: gadgeto-migrate
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Point alembic at the *internal* postgres service (NOT host.docker.internal).
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-gadgeto}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gadgeto}
+      - ENVIRONMENT=production
+      - SECRET_KEY=${SECRET_KEY}   # REQUIRED — Coolify secret; no committed default
+    command: ["alembic", "-c", "migrations/alembic.ini", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+        restart: "no"
+
+  # ── Bootstrap (one-shot: create the first admin AFTER migrate succeeds) ─────
+  # Mirrors the migrate service image. Depends on `migrate` completing
+  # successfully, so the API/worker are never started before the schema is
+  # current AND an admin exists. Idempotent — re-running is safe. If
+  # ADMIN_PASSWORD is missing/invalid the service exits non-zero and the deploy
+  # fails fast (no half-baked admin account).
+  bootstrap:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: gadgeto-bootstrap
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - ENVIRONMENT=production
+      - SECRET_KEY=${SECRET_KEY}   # REQUIRED — Coolify secret; no committed default
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-gadgeto}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gadgeto}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@gadgeto.com.ua}
+      # ⚠️ REQUIRED — Coolify secret. No committed default: an unset value makes
+      # `create-admin` exit non-zero, so the deploy fails fast instead of
+      # creating a weak, publicly guessable admin account.
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - ADMIN_FULL_NAME=${ADMIN_FULL_NAME:-System Administrator}
+      - ADMIN_ROLE=${ADMIN_ROLE:-ADMIN}
+      - ADMIN_STATUS=${ADMIN_STATUS:-ACTIVE}
+    command: ["python", "-m", "app.cli", "create-admin"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # ── Backend API (FastAPI / uvicorn) ───────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: gadgeto-backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # ── Production overrides (override anything stale from .env) ─────────
+      - ENVIRONMENT=production
+      - SECRET_KEY=${SECRET_KEY}   # REQUIRED — Coolify secret; no committed default
+      # Internal postgres service name (NOT localhost / host.docker.internal).
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-gadgeto}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gadgeto}
+      # Catalog automation broker (internal redis service).
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+      - CATALOG_SYNC_REDIS_URL=redis://redis:6379/0
+      # Public origins that may call the API (storefront + admin). Overridable
+      # so the temporary test domain can be added during first deployment,
+      # e.g. CORS_ORIGINS='["https://gadgeto.com.ua","https://admin.gadgeto.com.ua","https://staging.gadgeto.com.ua"]'.
+      # Never '*' — cookies/auth are origin-scoped.
+      - CORS_ORIGINS=${CORS_ORIGINS:-["https://gadgeto.com.ua","https://admin.gadgeto.com.ua"]}
+      - FRONTEND_URL=https://gadgeto.com.ua
+      - MEDIA_DIR=/app/media
+      - SUPPLIER_FEEDS_DIR=/data/feeds
+    volumes:
+      # Persistent uploaded media (survives container recreation / redeploys).
+      - media_data:/app/media
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--max-time", "3", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+    restart: unless-stopped
+    # Internal service: no ports.  Reached by frontend/admin rewrites at
+    # http://backend:8000 (Docker DNS).  Publish only if running without Coolify.
+
+    # ── Celery worker (catalog sync / supplier imports) ───────────────────────
+  celery-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: gadgeto-celery-worker
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - ENVIRONMENT=production
+      - SECRET_KEY=${SECRET_KEY}   # REQUIRED — Coolify secret; no committed default
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-gadgeto}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gadgeto}
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+      - CATALOG_SYNC_REDIS_URL=redis://redis:6379/0
+      - CATALOG_SYNC_ENABLED=${CATALOG_SYNC_ENABLED:-true}
+      - CATALOG_SYNC_INTERVAL_HOURS=${CATALOG_SYNC_INTERVAL_HOURS:-4}
+      - CATALOG_SYNC_ANCHOR_HOUR=${CATALOG_SYNC_ANCHOR_HOUR:-2}
+    command:
+      - /bin/sh
+      - -c
+      - |
+        cd /app &&
+        celery -A app.tasks worker
+        --loglevel=info
+        --concurrency=1
+        --max-tasks-per-child=1
+        --without-heartbeat
+        --without-gossip
+        --without-mingle
+    volumes:
+      - media_data:/app/media
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  # ── Celery beat (periodic scheduler) ──────────────────────────────────────
+  celery-beat:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: gadgeto-celery-beat
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - ENVIRONMENT=production
+      - SECRET_KEY=${SECRET_KEY}   # REQUIRED — Coolify secret; no committed default
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-gadgeto}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gadgeto}
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+      - CATALOG_SYNC_REDIS_URL=redis://redis:6379/0
+      - CATALOG_SYNC_ENABLED=${CATALOG_SYNC_ENABLED:-true}
+      - CATALOG_SYNC_INTERVAL_HOURS=${CATALOG_SYNC_INTERVAL_HOURS:-4}
+      - CATALOG_SYNC_ANCHOR_HOUR=${CATALOG_SYNC_ANCHOR_HOUR:-2}
+    command:
+      - /bin/sh
+      - -c
+      - |
+        cd /app &&
+        celery -A app.tasks beat
+        --loglevel=info
+        --pidfile=/tmp/celery-beat.pid
+        --scheduler celery.beat.PersistentScheduler
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    volumes:
+      # Persist the beat schedule + celery beat state.
+      - beat_data:/app
+    restart: unless-stopped
+
+  # ── Frontend storefront (Next.js, production build) ───────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # ── Public origin used by the BROWSER ─────────────────────────────
+        # Inlined into the client bundle at BUILD time, so it must be a real,
+        # publicly reachable origin (https://gadgeto.com.ua) — NEVER a
+        # docker-internal hostname like http://backend:8000.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://gadgeto.com.ua}
+        # ─ Server-only rewrite target (Docker DNS) ────────────────────────
+        # Not a NEXT_PUBLIC_* var, so it is never inlined into the browser
+        # bundle. Used by next.config.js rewrites (`/api/*`, `/media/*`).
+        BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:8000}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://gadgeto.com.ua}
+        NEXT_PUBLIC_GTM_ID: ${NEXT_PUBLIC_GTM_ID:-GTM-TFC47QZW}
+    container_name: gadgeto-frontend
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://gadgeto.com.ua}
+      - BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL:-http://backend:8000}
+      - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-https://gadgeto.com.ua}
+      - NEXT_PUBLIC_GTM_ID=${NEXT_PUBLIC_GTM_ID:-GTM-TFC47QZW}
+    depends_on:
+      - backend
+    restart: unless-stopped
+    # Coolify exposes this on https://gadgeto.com.ua via its Caddy proxy.
+
+  # ── Admin panel (Next.js, production build) ───────────────────────────────
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://admin.gadgeto.com.ua}
+        BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:8000}
+        NEXT_PUBLIC_STORE_URL: ${NEXT_PUBLIC_STORE_URL:-https://gadgeto.com.ua}
+    container_name: gadgeto-admin
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://admin.gadgeto.com.ua}
+      - BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL:-http://backend:8000}
+      - NEXT_PUBLIC_STORE_URL=${NEXT_PUBLIC_STORE_URL:-https://gadgeto.com.ua}
+    depends_on:
+      - backend
+    restart: unless-stopped
+    # Coolify exposes this on its configured admin domain/sub-path via Caddy.
+    # NOTE: the admin is a separate origin, so its API_URL must be the *admin*
+    # public origin (its own `/api/*` rewrite) — not the storefront origin.
+
+volumes:
+  postgres_data:
+  redis_data:
+  media_data:
+  beat_data:

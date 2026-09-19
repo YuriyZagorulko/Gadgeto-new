@@ -14,9 +14,18 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 ).replace(/\/+$/, '');
 
-/** Backend API origin for server-side fetches (sitemap, SSR pages). */
+/** Backend API origin for server-side fetches (sitemap, SSR pages).
+ *
+ * This module is imported ONLY by server components / route handlers, so the
+ * Docker-internal origin is preferred. `NEXT_PUBLIC_API_URL` remains a fallback
+ * for dev setups; it is never required here and must not be the public origin
+ * (a public URL would make these module-scope fetches loop back through the
+ * frontend rewrite).
+ */
 export const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || 'http://backend:8000'
+  process.env.BACKEND_INTERNAL_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'http://backend:8000'
 ).replace(/\/+$/, '');
 
 /** Convert a possibly-relative URL to an absolute one (JSON-LD, sitemaps). */

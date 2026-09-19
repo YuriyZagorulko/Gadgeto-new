@@ -4,7 +4,13 @@ import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://backend:8000').replace(/\/+$/, '');
+// Server-only backend origin (Docker DNS in production). Prefer the internal
+// URL; the public NEXT_PUBLIC_API_URL must not be used for server fetches.
+const API_BASE = (
+  process.env.BACKEND_INTERNAL_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'http://backend:8000'
+).replace(/\/+$/, '');
 
 async function getCategories() {
   try {

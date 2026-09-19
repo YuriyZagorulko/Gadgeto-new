@@ -4,10 +4,15 @@ All sensitive values must come from environment variables.
 """
 
 from functools import lru_cache
-from typing import List
+from typing import Annotated, List
 
-from pydantic import Field, PostgresDsn
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, PostgresDsn, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+#: SECRET_KEY values that must never be used in production. The first is the
+#: shipped default; it is public knowledge (it is in this repository), so
+#: anyone could forge session / CSRF tokens signed with it.
+_INSECURE_SECRET_KEYS = {"", "change-me-in-production"}
 
 
 class Settings(BaseSettings):
@@ -34,7 +39,41 @@ class Settings(BaseSettings):
     )
 
     # CORS
-    CORS_ORIGINS: List[str] = Field(default=["http://localhost:3000"])
+    #
+    # Accepts BOTH the JSON-array form used by the compose files / .env
+    # (`["https://gadgeto.com.ua","https://admin.gadgeto.com.ua"]`) AND the
+    # comma-separated form documented in docs/ENVIRONMENT.md
+    # (`https://gadgeto.com.ua,https://admin.gadgeto.com.ua`). Without
+    # `NoDecode`, pydantic-settings tries to `json.loads` the raw value and the
+    # plain form raises SettingsError at startup.
+    CORS_ORIGINS: Annotated[List[str], NoDecode] = Field(
+        default=["http://localhost:3000"]
+    )
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def _parse_cors_origins(cls, value: object) -> object:
+        """Normalise a CORS_ORIGINS env value into a list of origins."""
+        if value is None or isinstance(value, (list, tuple)):
+            return value
+        if not isinstance(value, str):
+            return value
+        raw = value.strip()
+        if not raw:
+            return []
+        if raw.startswith("["):
+            import json
+
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError as exc:  # pragma: no cover - malformed env
+                raise ValueError(
+                    "CORS_ORIGINS looks like a JSON array but could not be parsed"
+                ) from exc
+            if not isinstance(parsed, list):
+                raise ValueError("CORS_ORIGINS JSON value must be an array")
+            return [str(item).strip() for item in parsed if str(item).strip()]
+        return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
     # Frontend
     FRONTEND_URL: str = Field(default="http://localhost:3000")
@@ -137,6 +176,26 @@ class Settings(BaseSettings):
     # Optional public base URL baked into exported image URLs. When empty the
     # existing manual-export behaviour is preserved (URLs passed through).
     CATALOG_SYNC_PUBLIC_BASE_URL: str = Field(default="")
+
+    @model_validator(mode="after")
+    def _require_real_secret_key_in_production(self) -> "Settings":
+        """Fail fast rather than boot production with a public SECRET_KEY.
+
+        ``SECRET_KEY`` signs JWTs (see ``app.core.security``). Letting the
+        committed default through in production would make every session /
+        password-reset token forgeable. Development and test environments are
+        intentionally unaffected.
+        """
+        if (
+            self.ENVIRONMENT.strip().lower() == "production"
+            and self.SECRET_KEY.strip() in _INSECURE_SECRET_KEYS
+        ):
+            raise ValueError(
+                "SECRET_KEY must be set to a strong random value when "
+                "ENVIRONMENT=production (the built-in "
+                "'change-me-in-production' default is not allowed)."
+            )
+        return self
 
 
 @lru_cache
