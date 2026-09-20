@@ -1,0 +1,107 @@
+---
+description: "Two-Tier Catalog Mapping Architecture — Inbound (Supplier → Local SSOT) and Outbound (Local SSOT → Marketplaces). Defines mapping rules, attribute classification, category-scoped param resolution, and export eligibility."
+---
+
+## Two-Tier Catalog Mapping Architecture
+
+The catalog mapping system follows a **Two-Tier Architecture** separating inbound (supplier → local) and outbound (local → marketplace) data flows.
+
+### Tier 1: Inbound (Supplier → Local SSOT)
+
+Each supplier has an isolated taxonomy identified by a unique `supplier_id`:
+
+| Supplier | Code | Type |
+|---------|------|------|
+| IT-Link | itlink | supplier_id=1 |
+| DC-Link | dclink | supplier_id=2 |
+| BRAIN | brain | supplier_id=3 |
+
+#### Supplier → Local Mapping Tables
+
+| Table | Purpose |
+|-------|---------|
+| `supplier_categories` | Raw supplier category tree (scoped by supplier_id) |
+| `supplier_attributes` | Raw supplier attribute definitions |
+| `supplier_attribute_values` | Raw supplier attribute values |
+| `category_mappings` | Supplier category → local category (supplier_id-scoped) |
+| `attribute_mappings` | Supplier attribute → local attribute (supplier_id-scoped) |
+| `attribute_value_mappings` | Supplier value → local value (supplier_id-scoped) |
+
+#### Mapping Rules
+
+1. **Every supplier category MUST resolve to a local category** — unmapped categories block product imports entirely (the product is skipped, logged in `unmapped_categories`).
+2. **Supplier attributes that are irrelevant or garbage MUST be explicitly mapped to NULL** (`attribute_id = NULL`), which strips them during import without dropping the product.
+3. **Attribute/value mappings are strictly supplier-scoped** — there are no global category mappings (`MappingResolver` permits only `WHERE supplier_id = 2` queries).
+4. **Category resolution is ID-based** (supplier `external_id` → local `category_id`). There is NO name fallback for categories.
+5. **Attribute resolution follows priority**: (a) external-ID lookup, (b) name-based lookup for DC-Link (per `NAME_FALLBACK_SUPPLIERS`), (c) skip on no match.
+
+#### Dictionary Synchronization
+
+`sync_dictionaries()` loads ALL supplier categories/attributes/values from the supplier feed into the `supplier_*` tables before the importer builds the `MappingResolver`. This ensures the resolver sees the current dictionary state.
+
+```python
+# Pipeline: sync → resolve → import
+sync_method = getattr(importer, "sync_dictionaries", None)
+if sync_method:
+    sync_method(import_type)
+resolver = MappingResolver(supplier_code)
+importer.resolver = resolver
+stats = importer.run(import_type)
+```
+
+### Tier 2: Outbound (Local SSOT → Marketplaces)
+
+Local catalog data is mapped to destination sales channels:
+
+| Channel | channel_id | Code |
+|---------|-----------|------|
+| Rozetka | 1 | rozetka |
+| Prom.ua | 2 | prom |
+| Google Merchant Center | 3 | gmc |
+
+#### Channel Mapping Tables
+
+| Table | Purpose |
+|-------|---------|
+| `channel_category_mappings` | Local category → external channel category |
+| `channel_attribute_mappings` | Local attribute → external channel attribute (optionally scoped by external_category_id) |
+| `channel_value_mappings` | Local value → external channel value (optionally scoped by external_category_id) |
+
+All tables are scoped by `channel_id` and enforce `(channel_id, internal_entity_id)` uniqueness.
+#### Channel Mapping Resolver
+
+### Category-Scoped Parameter Resolution (CRITICAL)
+
+Marketplace params are **category-dependent**. Same local attribute maps to different Rozetka param_ids per category.
+
+**MANDATORY RULES:**
+1. `resolve_attribute()` MUST always receive `external_category_id` + `internal_attribute_id`.
+2. Export payloads MUST pass the product's `external_category_id` when resolving each attribute.
+3. Resolver must try scoped `(attr_id, ext_cat_id)` first, then unscoped `(attr_id, NULL)`.
+4. NEVER emit duplicate `<param>` tags for same local attribute.
+
+### Export Eligibility Rules
+
+Product exported ONLY if ALL match: `is_active = true`, `stock_status = 'in_stock'`, `price > 0`, category has `external_category_id`, `skip_export = false`.
+
+### Workflow for New Mappings
+
+| Step | Inbound | Outbound |
+|------|---------|----------|
+| 1 | Query unmapped cats/attrs | Query unmapped local cats/attrs |
+| 2 | INSERT category_mappings | INSERT channel_category_mappings |
+| 3 | INSERT attribute_mappings | INSERT channel_attribute_mappings |
+| 4 | INSERT value_mappings | INSERT channel_value_mappings |
+| 5 | Test import 50-200 | Generate XML 50-100, validate |
+
+### Attribute Synonym & Garbage Rules
+
+Synonyms: `{"Потужність": ["Мощность"]}`  
+Garbage values (strip on import): `""`, `-`, `н/д`, `N/A`, `null`  
+Garbage attrs (NULL target): `Екологічний`, `Содержание DEET`
+
+---
+**Version:** 1.0  
+**Last updated:** 2026-09-20  
+**Project:** Gadgeto Catalog Mapping
+The `ChannelMappingResolver` preloads all accepted mappings for a channel and resolves with category-scoped fallback:

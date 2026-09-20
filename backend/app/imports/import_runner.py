@@ -732,8 +732,8 @@ class ImportRunner:
             cur.execute('SELECT 1 FROM url_aliases WHERE old_url = %s', (old_url,))
             if not cur.fetchone():
                 cur.execute(
-                    "INSERT INTO url_aliases (old_url, new_url, http_status, created_at) "
-                    "VALUES (%s, %s, 301, NOW())",
+                    "INSERT INTO url_aliases (old_url, new_url, http_status, created_at, updated_at) "
+                    "VALUES (%s, %s, 301, NOW(), NOW())",
                     (old_url, f"product/{slug}"),
                 )
 
