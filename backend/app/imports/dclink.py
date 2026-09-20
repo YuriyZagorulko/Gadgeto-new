@@ -132,7 +132,7 @@ def _validate_attributes(raw_attributes, stats, sku, logger_prefix=""):
 BASE_URL = "https://cerebro.dclink.ua"
 
 # Category IDs for the full product catalog
-CATEGORY_IDS = [1371, 1379]
+CATEGORY_IDS = [1379, 985, 556, 1003, 565, 1146, 1462, 152, 1455, 42, 1369, 1388, 1371, 75, 1426, 1547, 798]
 PRODUCTS_LIMIT = 1000
 
 
