@@ -16,6 +16,8 @@ from app.channels.prom.errors import (
 from app.channels.prom.feed import generate_feed, FEED_PATH
 from app.channels.prom.sync import sync_changed_stock
 from app.channels.prom.orders import import_orders
+from app.channels.prom.taxonomy import PromTaxonomyService
+from app.channels.prom.category_matcher import run_auto_match
 
 __all__ = [
     "PROM_API_BASE",

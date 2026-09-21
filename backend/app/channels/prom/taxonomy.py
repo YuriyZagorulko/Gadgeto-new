@@ -1,42 +1,143 @@
-"""Prom.ua taxonomy synchronization service (placeholder).
+"""Prom.ua taxonomy synchronization service.
 
-Mirrors the ``TaxonomyService`` contract used by the generic channel taxonomy
-layer (see ``app/channels/taxonomy.py``).  Since there are no Prom.ua
-credentials/API docs yet, a refresh always fails cleanly with
-``PromNotConfiguredError`` — no HTTP request is made and no taxonomy is
-written.
+Fetches the Prom.ua category groups from the Public API (GET /groups/list)
+and persists them into channel_external_categories for channel_id=2.
 
-When Prom.ua credentials/API documentation become available, implement the
-real fetch here (categories, attributes, values) and persist it into the
-existing ``channel_external_*`` tables keyed by the prom channel_id.
+Runs in a background thread (via run_in_executor), so async I/O is wrapped
+with asyncio.run().
 """
 
 from __future__ import annotations
 
-from typing import Optional
+import asyncio
+import logging
+from datetime import datetime
+from typing import Any, Callable, Optional
 
-from app.channels.prom.client import is_prom_configured
+import psycopg2
+import psycopg2.extras
+
+from app.channels.taxonomy import TaxonomyService
+from app.channels.prom.client import PromApiClient, is_prom_configured, _DEFAULT_TIMEOUT
 from app.channels.prom.errors import (
     PROM_NOT_CONFIGURED_MESSAGE,
     PromNotConfiguredError,
 )
-from app.channels.taxonomy import TaxonomyService
+from app.core.db_connect import DB
 
-_NOT_IMPLEMENTED = (
-    "Prom.ua taxonomy sync is a future implementation point — "
-    "real communication is not implemented yet."
-)
+logger = logging.getLogger("prom.taxonomy")
+
+_PAGE_SIZE = 100
+PROM_CHANNEL_ID = 2
+
+
+class PromTaxonomyError(Exception):
+    """Raised when taxonomy fetch/refresh fails."""
 
 
 class PromTaxonomyService(TaxonomyService):
-    """Prom.ua implementation of the channel taxonomy contract."""
+    """Fetches Prom.ua category groups (taxonomy) and persists them locally."""
 
-    def refresh(self, channel_id: int, channel_code: str = "prom",
-                progress_cb=None) -> dict:
+    def refresh(
+        self,
+        channel_id: int = PROM_CHANNEL_ID,
+        channel_code: str = "prom",
+        progress_cb: Optional[Callable] = None,
+    ) -> dict:
+        """Fetch all Prom.ua groups and store them in channel_external_categories."""
         if not is_prom_configured():
             raise PromNotConfiguredError(PROM_NOT_CONFIGURED_MESSAGE)
-        raise NotImplementedError(_NOT_IMPLEMENTED)
+
+        if progress_cb:
+            progress_cb("init", 0, 0, "Prom.ua taxonomy refresh started")
+
+        stats = {"categories_created": 0, "categories_updated": 0, "errors": 0}
+
+        groups = asyncio.run(self._fetch_all_groups())
+        total = len(groups)
+
+        if progress_cb:
+            progress_cb("fetch", total, 0, f"Fetched {total} groups from Prom.ua API")
+
+        conn = psycopg2.connect(DB)
+        conn.autocommit = False
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        now = datetime.utcnow()
+
+        try:
+            for idx, group in enumerate(groups):
+                ext_id = str(group["id"])
+                name = (group.get("name") or "").strip()
+                parent_id = str(group["parent_group_id"]) if group.get("parent_group_id") else None
+
+                cur.execute(
+                    "SELECT id FROM channel_external_categories WHERE channel_id=%s AND external_id=%s",
+                    (channel_id, ext_id),
+                )
+                existing = cur.fetchone()
+
+                if existing:
+                    cur.execute(
+                        "UPDATE channel_external_categories SET name=%s, parent_external_id=%s, updated_at=%s WHERE id=%s",
+                        (name, parent_id, now, existing["id"]),
+                    )
+                    stats["categories_updated"] += 1
+                else:
+                    cur.execute(
+                        "INSERT INTO channel_external_categories (channel_id, external_id, name, parent_external_id, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)",
+                        (channel_id, ext_id, name, parent_id, now, now),
+                    )
+                    stats["categories_created"] += 1
+
+                if progress_cb and (idx % 20 == 0):
+                    progress_cb("categories", total, idx + 1, f"{idx + 1}/{total} categories saved")
+
+            conn.commit()
+
+            if progress_cb:
+                progress_cb("done", total, total,
+                            f"{stats['categories_created']} created, {stats['categories_updated']} updated")
+
+        except Exception as exc:
+            conn.rollback()
+            stats["errors"] += 1
+            logger.exception("Prom.ua taxonomy refresh failed")
+            raise PromTaxonomyError(f"Taxonomy refresh failed: {exc}") from exc
+        finally:
+            cur.close()
+            conn.close()
+
+        return stats
+
+    async def _fetch_all_groups(self) -> list[dict]:
+        """Fetch all Prom.ua groups via paginated API calls."""
+        client = PromApiClient()
+        all_groups: list[dict] = []
+        last_id: Optional[int] = None
+
+        while True:
+            params: dict[str, Any] = {"limit": _PAGE_SIZE}
+            if last_id is not None:
+                params["last_id"] = last_id
+
+            response = await client._request("GET", "/groups/list", params=params)
+
+            if isinstance(response, dict):
+                groups = response.get("groups") or []
+            elif isinstance(response, list):
+                groups = response
+            else:
+                break
+
+            if not groups:
+                break
+
+            all_groups.extend(groups)
+            last_id = groups[-1].get("id")
+            if len(groups) < _PAGE_SIZE:
+                break
+
+        return all_groups
 
 
-def get_prom_taxonomy_service() -> PromTaxonomyService:
-    return PromTaxonomyService()
+__all__ = ["PromTaxonomyService", "PromTaxonomyError"]

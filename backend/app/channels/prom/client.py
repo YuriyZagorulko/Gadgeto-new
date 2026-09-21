@@ -117,8 +117,11 @@ class PromApiClient:
             raise PromApiError(f"Invalid JSON from Prom.ua: {e}") from e
 
     async def test_connection(self) -> dict:
-        """Verify the token by calling GET /shop/info."""
-        return await self._request("GET", "/shop/info")
+        """Verify the token by calling GET /groups/list?limit=1.
+        
+        Returns the shop info or group data indicating a valid connection.
+        """
+        return await self._request("GET", "/groups/list", params={"limit": 1})
 
     async def trigger_import_by_url(self, file_url: str) -> dict:
         """Trigger a full catalog import from a YML/CSV file URL (POST /products/import_url)."""

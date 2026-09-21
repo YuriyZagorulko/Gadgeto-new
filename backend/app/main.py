@@ -43,6 +43,13 @@ media_dir = config.settings.MEDIA_DIR
 os.makedirs(media_dir, exist_ok=True)
 app.mount("/media", StaticFiles(directory=media_dir), name="media")
 
+# Serve generated files (Prom.ua feed, etc.)
+_static_base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "static")
+_static_exports = os.path.join(_static_base, "exports")
+os.makedirs(_static_exports, exist_ok=True)
+if os.path.isdir(_static_base):
+    app.mount("/static", StaticFiles(directory=os.path.normpath(_static_base)), name="static")
+
 
 @app.on_event("startup")
 async def startup_event():

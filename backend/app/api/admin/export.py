@@ -273,7 +273,7 @@ async def refresh_taxonomy(code: str, user=Depends(require_admin)):
     The long-running fetch/upsert never blocks the HTTP request.  Progress and
     logs are available via GET /export/channels/{code}/taxonomy/status.
     """
-    # Channel guard — Rozetka is implemented; other channels (Prom.ua) need
+    # Channel guard — Rozetka is implemented; other channels need
     # configuration to proceed.
     if code != "rozetka":
         from app.channels.prom.client import (
@@ -282,10 +282,6 @@ async def refresh_taxonomy(code: str, user=Depends(require_admin)):
         )
         if not is_prom_configured():
             raise HTTPException(status_code=409, detail=PROM_NOT_CONFIGURED_MESSAGE)
-        raise HTTPException(
-            status_code=501,
-            detail="Оновлення таксономії Prom.ua через API ще не реалізовано.",
-        )
 
     conn, cur = admin_cursor()
     try:
@@ -295,19 +291,23 @@ async def refresh_taxonomy(code: str, user=Depends(require_admin)):
 
     from app.channels.rozetka.taxonomy_run import (
         TaxonomyRunBusy,
-        run_taxonomy_refresh,
         start_taxonomy_refresh,
     )
+
     try:
         run_id = start_taxonomy_refresh(channel["id"], (user or {}).get("id"))
     except TaxonomyRunBusy as e:
         raise HTTPException(status_code=409, detail=str(e))
 
-    # Offload the blocking fetch to a worker thread so the async event loop
-    # stays free to serve the status endpoint and the rest of the admin API.
+    # Offload to a worker thread — use the channel-specific runner.
     import asyncio
     loop = asyncio.get_event_loop()
-    loop.run_in_executor(None, run_taxonomy_refresh, channel["id"], run_id)
+    if code == "prom":
+        from app.channels.prom.taxonomy_run import run_prom_taxonomy_refresh
+        loop.run_in_executor(None, run_prom_taxonomy_refresh, channel["id"], run_id)
+    else:
+        from app.channels.rozetka.taxonomy_run import run_taxonomy_refresh
+        loop.run_in_executor(None, run_taxonomy_refresh, channel["id"], run_id)
     return {"ok": True, "run_id": run_id, "detail": "Оновлення таксономії запущено у фоновому режимі"}
 
 
@@ -1176,16 +1176,26 @@ async def start_export(
         # Prom.ua uses the feed-based export approach; allow the export
         # engine to use the generic channel infrastructure.
         if code == "prom":
-            from app.channels.prom.feed import generate_feed
             from app.channels.prom.client import is_prom_configured as _prom_ok
             if not _prom_ok():
                 raise HTTPException(status_code=409, detail=PROM_NOT_CONFIGURED_MESSAGE)
-            # Feed-based: no API push needed at this stage.
-            raise HTTPException(
-                status_code=501,
-                detail="Prom.ua експорт через API ще не реалізовано. "
-                       "Використовуйте генерацію XML-фіду.",
-            )
+            # Feed-based export: generate YML feed synchronously
+            from app.channels.prom.feed import generate_feed
+            try:
+                result = generate_feed()
+                return {
+                    "ok": True,
+                    "method": "feed",
+                    "feed_path": result.get("path", ""),
+                    "product_count": result.get("product_count", 0),
+                    "categories_count": result.get("categories_count", 0),
+                    "detail": "XML-фід Prom.ua згенеровано. Використовуйте його для імпорту в кабінеті Prom.ua.",
+                }
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Помилка генерації XML-фіду: {exc}",
+                )
         raise HTTPException(
             status_code=501,
             detail=f"Експорт для каналу '{code}' ще не реалізовано.",
