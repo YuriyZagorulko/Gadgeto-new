@@ -1,32 +1,34 @@
-"""Prom.ua marketplace adapter package (placeholder).
-
-Prom.ua is prepared as a SECOND export channel, mirroring the Rozetka
-adapter architecture.  The real Prom.ua API communication/authentication is
-intentionally NOT implemented yet because there are no Prom.ua credentials or
-API documentation in the project.
-
-Everything here is safe when Prom.ua is simply not configured:
-  * no startup failure — the application starts normally;
-  * no automatic requests to Prom.ua;
-  * every operation fails cleanly with ``PromNotConfiguredError``.
-"""
+"""Prom.ua marketplace adapter package."""
 
 from app.channels.prom.client import (
+    PROM_API_BASE,
     PromApiClient,
-    PromNotConfiguredError,
-    PROM_NOT_CONFIGURED_MESSAGE,
+    PromApiError,
+    PromApiAuthError,
+    _CHUNK_SIZE,
     is_prom_configured,
     is_prom_enabled,
 )
-from app.channels.prom.api import PromAdapter
-from app.channels.prom.taxonomy import PromTaxonomyService
+from app.channels.prom.errors import (
+    PROM_NOT_CONFIGURED_MESSAGE,
+    PromNotConfiguredError,
+)
+from app.channels.prom.feed import generate_feed, FEED_PATH
+from app.channels.prom.sync import sync_changed_stock
+from app.channels.prom.orders import import_orders
 
 __all__ = [
+    "PROM_API_BASE",
     "PromApiClient",
-    "PromAdapter",
-    "PromTaxonomyService",
-    "PromNotConfiguredError",
-    "PROM_NOT_CONFIGURED_MESSAGE",
+    "PromApiError",
+    "PromApiAuthError",
+    "_CHUNK_SIZE",
     "is_prom_configured",
     "is_prom_enabled",
+    "PROM_NOT_CONFIGURED_MESSAGE",
+    "PromNotConfiguredError",
+    "generate_feed",
+    "FEED_PATH",
+    "sync_changed_stock",
+    "import_orders",
 ]

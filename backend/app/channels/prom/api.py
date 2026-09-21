@@ -21,11 +21,13 @@ from typing import Any, Optional
 
 from app.channels.base import ChannelAdapter
 from app.channels.prom.client import (
-    PROM_NOT_CONFIGURED_MESSAGE,
     PromApiClient,
     is_prom_configured,
 )
-from app.channels.prom.errors import PromNotConfiguredError
+from app.channels.prom.errors import (
+    PROM_NOT_CONFIGURED_MESSAGE,
+    PromNotConfiguredError,
+)
 
 _NOT_IMPLEMENTED = (
     "Prom.ua API client is a future implementation point — "

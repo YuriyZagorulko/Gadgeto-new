@@ -273,8 +273,8 @@ async def refresh_taxonomy(code: str, user=Depends(require_admin)):
     The long-running fetch/upsert never blocks the HTTP request.  Progress and
     logs are available via GET /export/channels/{code}/taxonomy/status.
     """
-    # Channel guard — Rozetka is implemented; other channels (Prom.ua) are
-    # prepared but have no credentials yet, so refresh fails cleanly.
+    # Channel guard — Rozetka is implemented; other channels (Prom.ua) need
+    # configuration to proceed.
     if code != "rozetka":
         from app.channels.prom.client import (
             PROM_NOT_CONFIGURED_MESSAGE,
@@ -283,9 +283,8 @@ async def refresh_taxonomy(code: str, user=Depends(require_admin)):
         if not is_prom_configured():
             raise HTTPException(status_code=409, detail=PROM_NOT_CONFIGURED_MESSAGE)
         raise HTTPException(
-            status_code=409,
-            detail="Prom.ua taxonomy sync will be implemented when API "
-                   "credentials are available.",
+            status_code=501,
+            detail="Оновлення таксономії Prom.ua через API ще не реалізовано.",
         )
 
     conn, cur = admin_cursor()
@@ -1174,10 +1173,22 @@ async def start_export(
         )
         if not is_prom_configured():
             raise HTTPException(status_code=409, detail=PROM_NOT_CONFIGURED_MESSAGE)
+        # Prom.ua uses the feed-based export approach; allow the export
+        # engine to use the generic channel infrastructure.
+        if code == "prom":
+            from app.channels.prom.feed import generate_feed
+            from app.channels.prom.client import is_prom_configured as _prom_ok
+            if not _prom_ok():
+                raise HTTPException(status_code=409, detail=PROM_NOT_CONFIGURED_MESSAGE)
+            # Feed-based: no API push needed at this stage.
+            raise HTTPException(
+                status_code=501,
+                detail="Prom.ua експорт через API ще не реалізовано. "
+                       "Використовуйте генерацію XML-фіду.",
+            )
         raise HTTPException(
-            status_code=409,
-            detail="Prom.ua export will be implemented when API documentation "
-                   "becomes available.",
+            status_code=501,
+            detail=f"Експорт для каналу '{code}' ще не реалізовано.",
         )
 
     from app.channels.export_run import (

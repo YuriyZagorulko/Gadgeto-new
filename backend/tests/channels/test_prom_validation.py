@@ -8,8 +8,8 @@ from app.channels.prom.prom_validation import (
     validate_prom_export,
 )
 from app.channels.prom.taxonomy import PromTaxonomyService
-from app.channels.prom.client import PROM_NOT_CONFIGURED_MESSAGE, is_prom_configured
-from app.channels.prom.errors import PromNotConfiguredError
+from app.channels.prom.errors import PROM_NOT_CONFIGURED_MESSAGE, PromNotConfiguredError
+from app.channels.prom.client import is_prom_configured
 from app.core.config import settings
 
 

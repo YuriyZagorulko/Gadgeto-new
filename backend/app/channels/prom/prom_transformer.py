@@ -23,11 +23,12 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from app.channels.prom.client import (
+from app.channels.prom.errors import (
     PROM_NOT_CONFIGURED_MESSAGE,
-    is_prom_configured,
+    PromNotConfiguredError,
 )
-from app.channels.prom.errors import PromNotConfiguredError
+from app.channels.prom.client import is_prom_configured
+from app.core.config import settings
 
 _NOT_IMPLEMENTED = (
     "Prom.ua payload contract is a future implementation point — "

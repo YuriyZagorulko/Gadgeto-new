@@ -18,7 +18,7 @@ from typing import Any, Optional
 import psycopg2
 import psycopg2.extras
 
-from app.channels.prom.client import PROM_NOT_CONFIGURED_MESSAGE
+from app.channels.prom.errors import PROM_NOT_CONFIGURED_MESSAGE
 from app.channels.validation import SEVERITY_ERROR
 from app.core.db_connect import DB
 

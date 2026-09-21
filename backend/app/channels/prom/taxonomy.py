@@ -15,11 +15,11 @@ from __future__ import annotations
 
 from typing import Optional
 
-from app.channels.prom.client import (
+from app.channels.prom.client import is_prom_configured
+from app.channels.prom.errors import (
     PROM_NOT_CONFIGURED_MESSAGE,
-    is_prom_configured,
+    PromNotConfiguredError,
 )
-from app.channels.prom.errors import PromNotConfiguredError
 from app.channels.taxonomy import TaxonomyService
 
 _NOT_IMPLEMENTED = (

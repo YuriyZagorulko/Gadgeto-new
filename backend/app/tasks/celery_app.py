@@ -19,6 +19,7 @@ celery_app = Celery(
         "app.tasks.supplier_import",
         "app.tasks.channel_export",
         "app.tasks.catalog_sync",
+        "app.tasks.prom",
     ],
 )
 
