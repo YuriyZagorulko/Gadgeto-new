@@ -4,7 +4,7 @@ Single source of truth for:
   * loading per-channel export settings from `channel_settings`
   * computing the authoritative export price (markup + rounding)
   * deciding whether a product passes the stock rules
-  * Rozetka-specific pricing: category rule → commission, fallback → markup
+  * Rozetka/Prom.ua pricing: category rule → commission, fallback → markup
 
 The SAME functions are used by:
   * POST /export/channels/{code}/export/preview
@@ -18,6 +18,12 @@ Rozetka pricing model:
   - Instead: if a Rozetka category pricing rule exists, apply commission
     compensation only (price / (1 - commission)).
   - If no rule exists, fall back to the configured default markup (e.g. 30%).
+
+Prom.ua pricing model — identical semantics, independent rule storage:
+  - the commission rate comes from the imported Prom.ua commission file for the
+    mode selected on the channel page (default «Єдина комісія»);
+  - a saved rate means commission compensation only (price / (1 - commission));
+  - without a rule the same default markup fallback applies.
 """
 
 from __future__ import annotations
@@ -141,29 +147,29 @@ def calculate_export_price(base_price, settings: dict) -> float:
     return float(price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
-def calculate_rozetka_export_price(
+def calculate_commission_export_price(
     base_price,
     ext_cat_id: Optional[str],
     pricing_resolver,
     settings: dict,
     brand: Optional[str] = None,
 ) -> float:
-    """Compute the Rozetka export price using category-specific commission rules.
+    """Compute an export price from a marketplace commission rule.
 
-    `products.price` already contains the business markup from import, so we
-    must NOT apply an additional global business markup when a category rule
-    exists.
+    Shared implementation for both selling channels (Rozetka and Prom.ua):
+    in both cases the marketplace commission is the channel's share of the
+    final price, so a category rule means commission compensation only.
 
     Logic:
-      1. If a Rozetka category pricing rule exists for ext_cat_id:
+      1. If a category pricing rule exists for ext_cat_id:
          apply commission compensation only: price / (1 - commission).
       2. If no rule exists (or no category is mapped):
          fall back to the configured default markup (e.g. 30%).
 
     Args:
         base_price: products.price in kopecks (minor units).
-        ext_cat_id: Rozetka external category ID (may be None).
-        pricing_resolver: RozetkaPricingResolver instance.
+        ext_cat_id: external (channel) category ID (may be None).
+        pricing_resolver: channel pricing resolver (Rozetka/Prom.ua).
         settings: Export settings dict with fallback markup config.
         brand: Optional brand name for rule matching.
 
@@ -182,6 +188,63 @@ def calculate_rozetka_export_price(
 
     # No rule found: fall back to the configured default markup
     return calculate_export_price(base_price, settings)
+
+
+def calculate_rozetka_export_price(
+    base_price,
+    ext_cat_id: Optional[str],
+    pricing_resolver,
+    settings: dict,
+    brand: Optional[str] = None,
+) -> float:
+    """Compute the Rozetka export price using category-specific commission rules.
+
+    `products.price` already contains the business markup from import, so we
+    must NOT apply an additional global business markup when a category rule
+    exists.  See `calculate_commission_export_price` for the shared logic.
+
+    Args:
+        base_price: products.price in kopecks (minor units).
+        ext_cat_id: Rozetka external category ID (may be None).
+        pricing_resolver: RozetkaPricingResolver instance.
+        settings: Export settings dict with fallback markup config.
+        brand: Optional brand name for rule matching.
+
+    Returns:
+        Final export price in UAH (major units).
+    """
+    return calculate_commission_export_price(
+        base_price, ext_cat_id, pricing_resolver, settings, brand)
+
+
+def calculate_prom_export_price(
+    base_price,
+    ext_cat_id: Optional[str],
+    pricing_resolver,
+    settings: dict,
+    brand: Optional[str] = None,
+) -> float:
+    """Compute the Prom.ua export price using the saved category commission.
+
+    Prom.ua commission is the marketplace's share of the price exactly like
+    Rozetka's, so the same rule applies: a saved commission rate for the
+    product's Prom.ua category is compensated in the price
+    (``price / (1 - commission)``); without a rule the configured default
+    markup is used.
+
+    Args:
+        base_price: products.price in kopecks (minor units).
+        ext_cat_id: Prom.ua external category ID (may be None).
+        pricing_resolver: PromPricingResolver instance.
+        settings: Export settings dict with fallback markup config.
+        brand: Optional brand name for rule matching.
+
+    Returns:
+        Final export price in UAH (major units).
+    """
+    return calculate_commission_export_price(
+        base_price, ext_cat_id, pricing_resolver, settings, brand)
+
 
 
 def apply_export_settings(transformed: dict, settings: dict) -> dict:
@@ -229,6 +292,81 @@ def apply_rozetka_export_settings(
         brand,
     )
     return transformed
+
+
+def apply_prom_export_settings(
+    transformed: dict,
+    settings: dict,
+    pricing_resolver,
+    brand: Optional[str] = None,
+) -> dict:
+    """Apply Prom.ua-specific export settings onto a payload IN PLACE.
+
+    Uses the SAVED Prom.ua category commission rules (the commission mode
+    selected on the channel «Основні» page) with fallback to the configured
+    default markup when no rule exists.  Mirrors `apply_rozetka_export_settings`
+    so preview and the real export cannot diverge.
+
+    Args:
+        transformed: Product payload dict with at least 'price' key.
+        settings: Export settings dict with fallback markup config.
+        pricing_resolver: PromPricingResolver instance.
+        brand: Optional brand name for rule matching.
+
+    Returns:
+        The modified transformed dict.
+    """
+    ext_cat_id = transformed.get("external_category_id")
+    transformed["export_price"] = calculate_prom_export_price(
+        transformed.get("price") or 0,
+        ext_cat_id,
+        pricing_resolver,
+        settings,
+        brand,
+    )
+    return transformed
+
+
+# ── Channel-aware pricing dispatch ───────────────────────────────────────────
+
+ROZETKA_CHANNEL_CODE = "rozetka"
+PROM_CHANNEL_CODE = "prom"
+
+
+def get_pricing_resolver(cur, channel_code: str, channel_id: int):
+    """Build the commission resolver of a selling channel.
+
+    Single decision point shared by the export preview and the export engine,
+    so a channel is never priced with another channel's rules:
+
+      * ``prom``  -> PromPricingResolver  (``prom_category_pricing_rules``)
+      * otherwise -> RozetkaPricingResolver (``rozetka_category_pricing_rules``)
+    """
+    if (channel_code or "").lower() == PROM_CHANNEL_CODE:
+        from app.services.prom_pricing import PromPricingResolver
+        return PromPricingResolver(cur, channel_id)
+    from app.services.rozetka_pricing import RozetkaPricingResolver
+    return RozetkaPricingResolver(cur, channel_id)
+
+
+def apply_channel_export_settings(
+    transformed: dict,
+    settings: dict,
+    pricing_resolver,
+    channel_code: str,
+    brand: Optional[str] = None,
+) -> dict:
+    """Apply channel-specific pricing to a payload IN PLACE (channel dispatch).
+
+    Both channels share the same pricing semantics (category commission rule,
+    otherwise the configured markup) but keep independent rule storages, so the
+    resolver and the applicator are selected by channel code.
+    """
+    if (channel_code or "").lower() == PROM_CHANNEL_CODE:
+        return apply_prom_export_settings(
+            transformed, settings, pricing_resolver, brand)
+    return apply_rozetka_export_settings(
+        transformed, settings, pricing_resolver, brand)
 
 
 # ── Stock rules ──────────────────────────────────────────────────────────────

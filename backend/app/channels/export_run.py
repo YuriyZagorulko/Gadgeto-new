@@ -40,7 +40,7 @@ from app.channels.export_listings import (
     upsert_listing_pending,
 )
 from app.channels.export_settings import (
-    apply_rozetka_export_settings,
+    apply_channel_export_settings,
     load_export_settings,
 )
 from app.channels.mapping_resolver import ChannelMappingResolver
@@ -800,18 +800,19 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
     # resolve_producer_for_export for the full semantics.
     resolve_producer_for_export(ctx, transformed)
 
-    # ── Apply Rozetka-specific pricing ─────────────────────────────────────
+    # ── Apply channel-specific commission pricing ──────────────────────────
     # products.price already contains the business markup from import.
-    # For Rozetka export we must NOT apply an additional global business markup.
-    # Instead: if a Rozetka category pricing rule exists, apply commission
-    # compensation only (price / (1 - commission)).
-    # If no rule exists, fall back to the configured default markup.
+    # For the channel export we must NOT apply an additional global business
+    # markup.  Instead: if a category commission rule exists (Rozetka or
+    # Prom.ua rules, selected by channel code), apply commission compensation
+    # only (price / (1 - commission)); otherwise fall back to the configured
+    # default markup.
     pricing_resolver = ctx.get("pricing_resolver")
     brand = None
     if product.get("brand") and isinstance(product["brand"], dict):
         brand = product["brand"].get("name")
-    apply_rozetka_export_settings(
-        transformed, ctx["settings"], pricing_resolver, brand)
+    apply_channel_export_settings(
+        transformed, ctx["settings"], pricing_resolver, ctx["code"], brand)
 
     content_hash, commercial_hash = compute_listing_hashes(
         ctx["resolver"], product, transformed, ctx["public_base_url"])
@@ -1447,12 +1448,14 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
         from app.channels.validation import (
             _load_product_data as load_product_data,
         )
-        # Rozetka commission pricing resolver — loaded once, shared across
+        # Channel commission pricing resolver — loaded once, shared across
         # all products in this run.  Category inheritance is resolved
         # server-side, so child categories without explicit rules receive
-        # their parent's commission rate.
-        from app.services.rozetka_pricing import RozetkaPricingResolver
-        pricing_resolver = RozetkaPricingResolver(cur, channel_id)
+        # their parent's commission rate.  The resolver is channel-aware:
+        # Rozetka reads its own rules, Prom.ua reads the imported commission
+        # file of the currently selected mode.
+        from app.channels.export_settings import get_pricing_resolver
+        pricing_resolver = get_pricing_resolver(cur, channel_code, channel_id)
 
         ctx = {
             "channel_id": channel_id, "code": channel_code,

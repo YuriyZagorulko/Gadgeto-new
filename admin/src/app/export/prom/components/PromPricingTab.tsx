@@ -2,19 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import { api, qs } from '@/lib/api';
-import { Button, Input, LoadingState, useToast, Badge } from '@/components/ui';
+import { Button, Input, LoadingState, Select, useToast, Badge } from '@/components/ui';
 
 type PricingStatus = {
   active: boolean; import_id?: number; filename?: string; status?: string;
   total_rows?: number; categories_found?: number; rules_imported?: number;
   invalid_rows?: number; duplicate_rows?: number; errors?: string[];
   created_at?: string; updated_at?: string;
+  commission_mode?: string; commission_mode_label?: string;
+  commission_modes?: { key: string; label: string }[];
   previous?: { filename?: string; created_at?: string; rules_imported?: number } | null;
 };
 
 type PricingRule = {
   id: number; external_category_id: string; category_name: string;
-  brand: string | null; price_min: number | null; price_max: number | null;
   commission_percent: number; created_at: string;
 };
 
@@ -26,7 +27,8 @@ type RulesResp = {
 type UploadResult = {
   ok: boolean; import_id?: number; total_rows?: number; categories_found?: number;
   rules_imported?: number; invalid_rows?: number; duplicates?: number;
-  sample_errors?: string[][]; detail?: string;
+  commission_mode?: string; commission_mode_label?: string;
+  sample_errors?: string[][]; detail?: string; errors?: string[];
 };
 
 function CheckRow({ label, ok, detail }: { label: string; ok: boolean; detail?: string }) {
@@ -52,7 +54,16 @@ export default function PromPricingTab() {
   const [rulesPage, setRulesPage] = useState(1);
   const [rulesQuery, setRulesQuery] = useState('');
   const [rulesLoading, setRulesLoading] = useState(false);
+  const [commissionMode, setCommissionMode] = useState('unified');
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const perPage = 25;
+
+  // Keep the select in sync with the mode persisted on the backend
+  // (default «Єдина комісія», updated on every successful upload).
+  useEffect(() => {
+    if (status?.commission_mode) setCommissionMode(status.commission_mode);
+  }, [status?.commission_mode]);
 
   const loadStatus = () => {
     setLoading(true);
@@ -75,14 +86,15 @@ export default function PromPricingTab() {
   useEffect(() => { loadStatus(); }, []);
   useEffect(() => { if (status?.active) loadRules(); }, [status, rulesPage, rulesQuery]);
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleUpload = async () => {
+    if (!pendingFile) return;
     setUploading(true);
     setUploadResult(null);
     try {
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', pendingFile);
+      // The column extracted from the workbook (default «Єдина комісія»).
+      formData.append('selected_commission_type', commissionMode);
       const token = localStorage.getItem('admin_token') || '';
       const res = await fetch('/api/pricing/prom/import', {
         method: 'POST',
@@ -101,8 +113,17 @@ export default function PromPricingTab() {
       toast.push('error', err.message || 'Помилка завантаження');
     } finally {
       setUploading(false);
-      e.target.value = '';
+      setPendingFile(null);
     }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setPendingFile(file);
+      setUploadResult(null);
+    }
+    e.target.value = '';
   };
 
   if (loading) return <LoadingState label="Завантаження..." />;
@@ -160,6 +181,7 @@ export default function PromPricingTab() {
             </div>
             <div className="text-xs text-gray-500 space-y-0.5">
               <div>Файл: <strong>{status.filename}</strong></div>
+              <div>Режим комісії: <strong>{status.commission_mode_label || 'Єдина комісія'}</strong></div>
               <div>Завантажено: {status.created_at ? new Date(status.created_at).toLocaleString('uk-UA') : '—'}</div>
               {status.previous && (
                 <div className="mt-1 pt-1 border-t border-gray-100">
@@ -177,11 +199,49 @@ export default function PromPricingTab() {
 
       <div className="bg-white rounded-lg border border-gray-200 p-6">
         <h3 className="text-base font-semibold mb-2">Оновити прайс Prom.ua</h3>
-        <p className="text-xs text-gray-500 mb-4">Завантажте файл .xlsx із комісіями Prom.ua.</p>
-        <label className="inline-flex items-center justify-center gap-2 font-medium rounded-md transition cursor-pointer bg-blue-600 text-white hover:bg-blue-700 px-4 py-2 text-sm disabled:opacity-50">
-          {uploading ? 'Завантаження...' : 'Обрати файл .xlsx'}
-          <input type="file" accept=".xlsx" onChange={handleUpload} className="hidden" disabled={uploading} />
-        </label>
+        <p className="text-xs text-gray-500 mb-4">
+          Документ Prom.ua містить 4 режими комісії. Оберіть режим і завантажте файл .xlsx —
+          комісії імпортуються з відповідного стовпця. Активна версія зберігається,
+          попередня залишається для історії.
+        </p>
+        <div className="flex flex-wrap items-end gap-3 mb-1">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-gray-500">Режим комісії</label>
+            <Select value={commissionMode} onChange={(e) => setCommissionMode(e.target.value)}
+              className="w-64" disabled={uploading}>
+              {(status?.commission_modes?.length ? status.commission_modes : [
+                { key: 'econom', label: 'Комісія для режиму «Економ»' },
+                { key: 'unified', label: 'Єдина комісія' },
+                { key: 'more_sales', label: 'Комісія для «Більше продажів»' },
+                { key: 'turbo', label: 'Комісія для «Турбо»' },
+              ]).map((m) => (
+                <option key={m.key} value={m.key}>{m.label}</option>
+              ))}
+            </Select>
+          </div>
+          <label
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              const file = e.dataTransfer.files?.[0];
+              if (file) { setPendingFile(file); setUploadResult(null); }
+            }}
+            className={`inline-flex items-center justify-center gap-2 font-medium rounded-md transition border-2 border-dashed px-4 py-2 text-sm cursor-pointer ${dragOver ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-gray-50 text-gray-600 hover:border-gray-400'}`}>
+            {pendingFile ? pendingFile.name : 'Оберіть XLSX-файл комісій або перетягніть сюди'}
+            <input type="file" accept=".xlsx" onChange={handleFileSelect} className="hidden" disabled={uploading} />
+          </label>
+          <Button onClick={handleUpload} disabled={!pendingFile || uploading} size="sm">
+            {uploading ? 'Завантаження комісій...' : 'Зберегти / Завантажити комісії'}
+          </Button>
+        </div>
+        <div className="text-xs text-gray-400">
+          Імпортується стовпець: <strong>
+            {(status?.commission_modes?.find((m) => m.key === commissionMode)?.label)
+              || 'Єдина комісія'}
+          </strong>
+        </div>
 
         {uploadResult && (
           <>
@@ -206,7 +266,9 @@ export default function PromPricingTab() {
       {status?.active && (
         <div className="bg-white rounded-lg border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-semibold">Правила комісії</h3>
+            <h3 className="text-base font-semibold">
+              Правила комісії{status.commission_mode_label ? ` — ${status.commission_mode_label}` : ''}
+            </h3>
             <Input value={rulesQuery} onChange={(e) => { setRulesQuery(e.target.value); setRulesPage(1); }}
               placeholder="Пошук категорії..." className="w-48" />
           </div>
@@ -217,23 +279,19 @@ export default function PromPricingTab() {
                   <tr>
                     <th className="p-2 text-left">Категорія Prom.ua</th>
                     <th className="p-2 text-left">ID</th>
-                    <th className="p-2 text-left">Бренд</th>
-                    <th className="p-2 text-right">Ціна від</th>
-                    <th className="p-2 text-right">Ціна до</th>
-                    <th className="p-2 text-right">Комісія</th>
+                    <th className="p-2 text-right">Комісія %</th>
+                    <th className="p-2 text-right">Оновлено</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {rules.length === 0 ? (
-                    <tr><td colSpan={6} className="p-4 text-center text-gray-400">Немає правил</td></tr>
+                    <tr><td colSpan={4} className="p-4 text-center text-gray-400">Немає правил</td></tr>
                   ) : rules.map((r) => (
                     <tr key={r.id}>
                       <td className="p-2 max-w-xs truncate">{r.category_name}</td>
                       <td className="p-2 text-xs font-mono">{r.external_category_id}</td>
-                      <td className="p-2 text-xs">{r.brand || '—'}</td>
-                      <td className="p-2 text-right text-xs">{r.price_min?.toLocaleString('uk-UA') || '—'}</td>
-                      <td className="p-2 text-right text-xs">{r.price_max?.toLocaleString('uk-UA') || '—'}</td>
                       <td className="p-2 text-right font-semibold">{r.commission_percent}%</td>
+                      <td className="p-2 text-right text-xs text-gray-500">{r.created_at ? new Date(r.created_at).toLocaleString('uk-UA') : '—'}</td>
                     </tr>
                   ))}
                 </tbody>

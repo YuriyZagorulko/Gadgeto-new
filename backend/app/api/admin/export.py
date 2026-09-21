@@ -910,10 +910,10 @@ def export_preview(
     from app.channels.mapping_resolver import ChannelMappingResolver
     from app.channels.export_settings import (
         load_export_settings,
-        apply_rozetka_export_settings,
+        apply_channel_export_settings,
+        get_pricing_resolver,
         stock_exclusion_reason,
     )
-    from app.services.rozetka_pricing import RozetkaPricingResolver
 
     conn, cur = admin_cursor()
     try:
@@ -925,8 +925,10 @@ def export_preview(
         # Single resolver shared across all preview products
         resolver = ChannelMappingResolver(channel_id=cid, channel_code=code)
 
-        # Rozetka commission pricing resolver (same instance as the real export)
-        pricing_resolver = RozetkaPricingResolver(cur, cid)
+        # Channel commission pricing resolver (same instance as the real
+        # export): Rozetka reads rozetka_category_pricing_rules, Prom.ua reads
+        # the imported prom_category_pricing_rules of the selected mode.
+        pricing_resolver = get_pricing_resolver(cur, code, cid)
 
         # Export settings so the preview can show the ACTUAL price that the
         # real export would submit (single source of truth).
@@ -960,17 +962,17 @@ def export_preview(
             except Exception:
                 payload = None
 
-            # Apply the SAME Rozetka-specific pricing as the real export.
+            # Apply the SAME channel-specific pricing as the real export.
             # products.price already contains the business markup from import.
-            # For Rozetka: use category rule (commission) or fallback markup.
+            # Rozetka / Prom.ua: category commission rule or fallback markup.
             if payload is not None and export_settings is not None:
                 if ext_cat_id:
                     payload["external_category_id"] = str(ext_cat_id)
                 brand = None
                 if product.get("brand") and isinstance(product["brand"], dict):
                     brand = product["brand"].get("name")
-                apply_rozetka_export_settings(
-                    payload, export_settings, pricing_resolver, brand)
+                apply_channel_export_settings(
+                    payload, export_settings, pricing_resolver, code, brand)
                 product["export_price"] = payload.get("export_price")
 
             # The preview shows the FINAL stock value the real export would
