@@ -15,6 +15,7 @@ Each supplier has an isolated taxonomy identified by a unique `supplier_id`:
 | IT-Link | itlink | supplier_id=1 |
 | DC-Link | dclink | supplier_id=2 |
 | BRAIN | brain | supplier_id=3 |
+| ERC | erc | supplier_id=4 |
 
 #### Supplier → Local Mapping Tables
 
