@@ -1,8 +1,14 @@
 """Channel export Celery task.
 
-Wraps the EXISTING export engine (app.channels.export_run.start_export_run +
-run_export) for ONE marketplace/channel.  Only enabled channels are scheduled
-by the orchestrator; a disabled channel is simply never enqueued.
+Wraps the EXISTING export engine for ONE marketplace/channel.  Only enabled
+channels are scheduled by the orchestrator; a disabled channel is simply
+never enqueued.
+
+Rozetka runs the full per-product export engine (app.channels.export_run).
+Prom.ua is feed-based: its "export" is a YML feed regeneration
+(app.channels.prom.feed.generate_feed → static/exports/prom.xml) executed
+through the SAME channel-export entry point, so the common catalog-sync
+pipeline drives both channels identically.
 """
 from __future__ import annotations
 
@@ -17,12 +23,49 @@ logger = logging.getLogger("tasks.channel_export")
 
 EXPORT_RUN_TYPE = "EXPORT"
 
+# Channels whose export is a feed regeneration (no per-product API calls).
+FEED_CHANNEL_CODES = frozenset({"prom"})
+
 
 @celery_app.task(bind=True, name="app.tasks.channel_export.export_channel")
 def export_channel(self, channel_code: str, run_id: int = 0,
                    triggered_by_user_id: int = 0) -> dict:
     """Export the catalog to one channel (a separate run per channel)."""
     return _execute_channel_export(channel_code, run_id, triggered_by_user_id)
+
+
+def _execute_feed_export(channel_code: str, run_id: int) -> dict:
+    """Feed-based channel export (Prom.ua): regenerate the YML feed.
+
+    Runs the blocking XML generation in the current worker thread (a Celery
+    task — never the event loop).  The feed itself re-resolves all export
+    gates/stock/prices from the DB, so product pre-selection is unnecessary.
+    """
+    from app.channels.prom.feed import generate_feed
+
+    channel = state.get_channel_by_code(channel_code) or {}
+    name = channel.get("name") or channel_code
+    if run_id:
+        state.append_run_log(run_id, "INFO", f"{name} export started (feed regeneration)")
+    try:
+        base_url = state.export_public_base_url() or ""
+        result = generate_feed(public_base_url=base_url)
+        if run_id:
+            state.append_run_log(
+                run_id, "INFO",
+                f"{name} export completed (feed: {result['product_count']} products, "
+                f"{result['categories_count']} categories → {result['path']})",
+            )
+            state.touch_catalog_run(run_id)
+        return {"channel": channel_code, "status": "SUCCEEDED",
+                "products": result["product_count"],
+                "feed_path": result["path"]}
+    except Exception as exc:
+        if run_id:
+            state.append_run_log(
+                run_id, "ERROR",
+                f"{name} export failed: {type(exc).__name__}: {exc}")
+        return {"channel": channel_code, "status": "FAILED", "error": str(exc)}
 
 
 def _execute_channel_export(channel_code: str, run_id: int,
@@ -39,6 +82,10 @@ def _execute_channel_export(channel_code: str, run_id: int,
     if not channel:
         state.append_run_log(run_id, "ERROR", f"Канал '{channel_code}' не знайдено")
         return base_result
+
+    # Feed-based channels (Prom.ua) never enter the Rozetka per-product engine.
+    if channel_code in FEED_CHANNEL_CODES:
+        return _execute_feed_export(channel_code, run_id)
 
     name = channel["name"]
     state.append_run_log(run_id, "INFO", f"{name} export started")

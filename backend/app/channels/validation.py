@@ -391,8 +391,14 @@ def _validate(cur, product_id: int, channel_code: str = "rozetka",
         )
         has_children = cur.fetchone()["children"] > 0
         
-        # STRICT: Non-leaf / parent categories can NEVER be exported
-        if has_children:
+        # STRICT: Non-leaf / parent categories can NEVER be exported.
+        # Rozetka-only rule: the Prom.ua taxonomy stores promo groups (a
+        # parent group like 1002 or the root group is a valid YML
+        # categoryId), and Prom has no per-category attribute taxonomy at
+        # all, so applying the leaf/attributes checks there would block
+        # every product with NO_TAXONOMY / NOT_LEAF false positives.
+        is_rozetka = channel_code == "rozetka"
+        if is_rozetka and has_children:
             issues.append({
                 "code": ROZETKA_CATEGORY_NOT_LEAF,
                 "severity": SEVERITY_ERROR,
@@ -401,7 +407,7 @@ def _validate(cur, product_id: int, channel_code: str = "rozetka",
             })
             ready = False
             taxonomy_ok = False
-        else:
+        elif is_rozetka:
             # Leaf category: check if it has attributes for taxonomy completeness
             cur.execute(
                 "SELECT count(*) AS attrs FROM channel_external_attributes "
@@ -485,7 +491,11 @@ def _validate(cur, product_id: int, channel_code: str = "rozetka",
     # outside the category taxonomy.
     # Blocking here prevents the pointless API round-trip that ends in
     # "empty params" rejection.
-    if ext_cat_id and taxonomy_ok:
+    # Rozetka-only: _analyze_product_params mirrors the Rozetka payload
+    # builder (category taxonomy + external value IDs).  Prom.ua has no
+    # per-category attribute taxonomy, so this check would always report
+    # EMPTY_PARAMS there.
+    if channel_code == "rozetka" and ext_cat_id and taxonomy_ok:
         # One taxonomy query serves both the EMPTY_PARAMS check and the
         # duplicate-external-parameter guard below.
         param_report = _analyze_product_params(cur, channel_id, ext_cat_id,

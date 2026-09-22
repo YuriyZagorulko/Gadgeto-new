@@ -1,6 +1,6 @@
 """Prom.ua bulk sync engine for price/stock updates.
 
-Extracts changed products from the DB and pushes them to Prom.ua
+Pushes every exportable product (same gates as the YML feed) to Prom.ua
 via the bulk ``/products/edit_by_external_id`` endpoint in chunks.
 """
 
@@ -18,36 +18,31 @@ CHANNEL_ID = 2
 
 
 def _get_changed_listings(cur, channel_id: int) -> list[dict]:
-    """Fetch products that have changed since their last sync.
+    """Build bulk-update items for every exportable Prom.ua product.
 
-    Returns list of dicts with ``external_id``, ``price``, ``stock_qty``.
-    Only exported products (have ``channel_listings.external_id``) that
-    are active and available are included.
+    Reuses the feed's single source of truth
+    (``app.channels.prom.feed.fetch_exportable_products``) so the API push
+    and the YML feed can never disagree about export gates, stock
+    availability or commission-aware pricing.  The item ``id`` is the same
+    internal product id that the feed publishes as the offer id; Prom.ua
+    stores it as the product's external_id on feed import.
+
+    Returns list of dicts with ``id``, ``price``, ``presence``,
+    ``quantity_in_stock`` — the exact body shape expected by
+    ``POST /products/edit_by_external_id`` (price in UAH major units).
     """
-    cur.execute(
-        """SELECT cl.external_id, p.price, p.stock_qty, p.is_active, p.is_visible
-           FROM channel_listings cl
-           JOIN products p ON p.id = cl.product_id
-           WHERE cl.channel_id = %s
-             AND cl.external_id IS NOT NULL
-             AND cl.external_id != ''
-             AND p.price > 0""",
-        (channel_id,),
-    )
-    results = []
-    for r in cur.fetchall():
-        presence = "available"
-        qty = r.get("stock_qty") or 0
-        if not r["is_active"] or not r["is_visible"] or qty <= 0:
-            presence = "not_available"
-            qty = 0
-        results.append({
-            "id": r["external_id"],
-            "price": float(r["price"]) / 100.0,  # store in UAH, Prom expects in UAH
-            "presence": presence,
-            "quantity_in_stock": qty,
-        })
-    return results
+    from app.channels.prom.feed import fetch_exportable_products
+
+    products = fetch_exportable_products(cur, channel_id)
+    return [
+        {
+            "id": str(p["id"]),
+            "price": round(float(p["export_price"]), 2),
+            "presence": "available" if p["available"] else "not_available",
+            "quantity_in_stock": p["export_qty"] or 0,
+        }
+        for p in products
+    ]
 
 
 async def sync_changed_stock(to_token: str = "", channel_id: int = CHANNEL_ID) -> dict:
@@ -66,11 +61,24 @@ async def sync_changed_stock(to_token: str = "", channel_id: int = CHANNEL_ID) -
         client = PromApiClient(token=to_token)
         chunks = list(client.chunk_items(listings))
         errors = []
+        processed_total = 0
+        item_errors_total = 0
         for idx, chunk in enumerate(chunks):
             try:
                 result = await client.update_products_prices_and_quantities_bulk(chunk)
-                logger.info("Prom.ua bulk sync chunk %d/%d: %s",
-                            idx + 1, len(chunks), result)
+                # Business-level acceptance: the API answers HTTP 200 with
+                # per-item ``processed_ids`` / ``errors``.  Chunks whose items
+                # are not yet imported by Prom (feed not pulled yet) return
+                # {"id": "Продукт не найден"} per item — counted, not raised.
+                processed = len(result.get("processed_ids") or []) if isinstance(result, dict) else 0
+                item_errs = result.get("errors") if isinstance(result, dict) else None
+                processed_total += processed
+                if isinstance(item_errs, dict) and item_errs:
+                    item_errors_total += len(item_errs)
+                    logger.warning(
+                        "Prom.ua bulk sync chunk %d/%d: %d processed, %d item errors (e.g. %s)",
+                        idx + 1, len(chunks), processed, len(item_errs),
+                        list(item_errs.items())[:1])
             except Exception as exc:
                 logger.error("Prom.ua bulk sync chunk %d/%d failed: %s",
                              idx + 1, len(chunks), exc)
@@ -78,6 +86,8 @@ async def sync_changed_stock(to_token: str = "", channel_id: int = CHANNEL_ID) -
         return {
             "total_products": len(listings),
             "chunks_sent": len(chunks),
+            "processed": processed_total,
+            "item_errors": item_errors_total,
             "errors": errors,
         }
     finally:
