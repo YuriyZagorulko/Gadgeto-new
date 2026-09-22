@@ -25,7 +25,7 @@ def _get_changed_listings(cur, channel_id: int) -> list[dict]:
     are active and available are included.
     """
     cur.execute(
-        """SELECT cl.external_id, p.price, p.stock_qty, p.is_active, p.is_available
+        """SELECT cl.external_id, p.price, p.stock_qty, p.is_active, p.is_visible
            FROM channel_listings cl
            JOIN products p ON p.id = cl.product_id
            WHERE cl.channel_id = %s
@@ -38,7 +38,7 @@ def _get_changed_listings(cur, channel_id: int) -> list[dict]:
     for r in cur.fetchall():
         presence = "available"
         qty = r.get("stock_qty") or 0
-        if not r["is_active"] or not r["is_available"] or qty <= 0:
+        if not r["is_active"] or not r["is_visible"] or qty <= 0:
             presence = "not_available"
             qty = 0
         results.append({

@@ -1167,29 +1167,58 @@ async def start_export(
     # as a second channel but has no credentials yet, so attempting to export
     # fails cleanly with an application-level error and NO real HTTP request.
     if code != "rozetka":
-        from app.channels.prom.client import (
-            PROM_NOT_CONFIGURED_MESSAGE,
-            is_prom_configured,
-        )
+        from app.channels.prom.client import is_prom_configured
         if not is_prom_configured():
-            raise HTTPException(status_code=409, detail=PROM_NOT_CONFIGURED_MESSAGE)
+            raise HTTPException(
+                status_code=409,
+                detail="Prom.ua is not configured: PROM_TOKEN is not set.",
+            )
         # Prom.ua uses the feed-based export approach; allow the export
         # engine to use the generic channel infrastructure.
         if code == "prom":
             from app.channels.prom.client import is_prom_configured as _prom_ok
             if not _prom_ok():
-                raise HTTPException(status_code=409, detail=PROM_NOT_CONFIGURED_MESSAGE)
-            # Feed-based export: generate YML feed synchronously
+                raise HTTPException(
+                    status_code=409,
+                    detail="Prom.ua is not configured: PROM_TOKEN is not set.",
+                )
+            # Feed-based export: generate YML feed synchronously.
+            # Create a completed sync_run entry so the frontend can poll status.
             from app.channels.prom.feed import generate_feed
+            from app.core.db_connect import DB
+            from app.channels.export_run import RUN_TYPE
+            import psycopg2
+            import psycopg2.extras
             try:
                 result = generate_feed()
+                product_count = result.get("product_count", 0)
+
+                # Create a completed sync_run for the feed export
+                conn = psycopg2.connect(DB)
+                cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+                try:
+                    ch = _resolve_channel(cur, "prom")
+                    cid = ch["id"]
+                    cur.execute(
+                        f"""INSERT INTO sync_runs
+                            (channel_id, run_type, status, total_count,
+                             created_count, processed_count, updated_count,
+                             created_at, started_at, finished_at, updated_at)
+                            VALUES (%s, '{RUN_TYPE}', 'SUCCEEDED', %s, %s, %s, 0,
+                                    NOW(), NOW(), NOW(), NOW())
+                            RETURNING id""",
+                        (cid, product_count, product_count, product_count),
+                    )
+                    run_id = cur.fetchone()["id"]
+                    conn.commit()
+                finally:
+                    cur.close()
+                    conn.close()
+
                 return {
-                    "ok": True,
-                    "method": "feed",
-                    "feed_path": result.get("path", ""),
-                    "product_count": result.get("product_count", 0),
-                    "categories_count": result.get("categories_count", 0),
-                    "detail": "XML-фід Prom.ua згенеровано. Використовуйте його для імпорту в кабінеті Prom.ua.",
+                    "run_id": run_id,
+                    "status": "completed",
+                    "total": product_count,
                 }
             except Exception as exc:
                 raise HTTPException(

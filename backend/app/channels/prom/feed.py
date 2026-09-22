@@ -70,7 +70,7 @@ def _fetch_feed_data(cur, channel_id: int, resolver: ChannelMappingResolver):
     """Fetch categories + products eligible for Prom.ua export."""
     # Fetch mapped external categories (channel_category_mappings)
     cur.execute(
-        """SELECT DISTINCT cec.external_id, cec.external_name
+        """SELECT DISTINCT cec.external_id, cec.name
            FROM channel_category_mappings ccm
            JOIN channel_external_categories cec
              ON cec.channel_id = ccm.channel_id
@@ -78,18 +78,23 @@ def _fetch_feed_data(cur, channel_id: int, resolver: ChannelMappingResolver):
            WHERE ccm.channel_id = %s AND ccm.status = 'accepted'""",
         (channel_id,),
     )
-    categories = {row["external_id"]: row["external_name"] for row in cur.fetchall()}
+    categories = {row["external_id"]: row["name"] for row in cur.fetchall()}
 
-    # Fetch exportable products
-    # is_active = True, is_available = True (stock > 0), price > 0,
-    # and they MUST have an accepted channel category mapping (skip_export = False)
+    # Fetch exportable products.  A product can belong to several internal
+    # categories (many-to-many via product_categories); if more than one of
+    # them has an accepted external mapping, DISTINCT ON (p.id) picks the
+    # first one deterministically.
+    # is_active = True, is_visible = True (stock > 0), price > 0,
+    # and they MUST have an accepted channel category mapping.
     cur.execute(
-        """SELECT p.id, p.sku, p.name, p.price, p.stock_qty,
+        """SELECT DISTINCT ON (p.id)
+                  p.id, p.sku, p.name, p.price, p.stock_qty,
                   p.brand_id, b.name AS brand_name,
-                  ccm.external_category_id, cec.external_name AS category_name
+                  ccm.external_category_id, cec.name AS category_name
            FROM products p
+           JOIN product_categories pc ON pc.product_id = p.id
            JOIN channel_category_mappings ccm
-             ON ccm.internal_category_id = p.category_id
+             ON ccm.internal_category_id = pc.category_id
             AND ccm.channel_id = %s
             AND ccm.status = 'accepted'
            JOIN channel_external_categories cec
@@ -97,7 +102,7 @@ def _fetch_feed_data(cur, channel_id: int, resolver: ChannelMappingResolver):
             AND cec.external_id = ccm.external_category_id
            LEFT JOIN brands b ON b.id = p.brand_id
            WHERE p.is_active = TRUE
-             AND p.is_available = TRUE
+             AND p.is_visible = TRUE
              AND p.stock_qty > 0
              AND p.price > 0
            ORDER BY p.id""",
