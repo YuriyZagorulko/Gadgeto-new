@@ -126,6 +126,14 @@ class Settings(BaseSettings):
     BRAIN_LOGIN: str = Field(default="")
     BRAIN_PASSWORD: str = Field(default="")
     BRAIN_API_URL: str = Field(default="https://api.brain.com.ua")
+
+    # YUGCONTRACT (yugcontract.ua) supplier API credentials.
+    YUG_CONTRACT_KEY: str = Field(default="")
+    YUG_CONTRACT_SECRET: str = Field(default="")
+    YUG_CONTRACT_API_URL: str = Field(default="https://b2b.yugcontract.ua")
+    YUG_CONTRACT_AUTH_URL: str = Field(default="https://auth.yugcontract.ua")
+    # Optional: comma-separated product status filter (new/du/priceoff).
+    YUG_CONTRACT_TYPE_PROD: str = Field(default="")
     # Products per /products page: 100 for regular accounts, up to 1000
     # for OWN_MODE accounts (the client lowers it automatically on error 20).
     BRAIN_PAGE_LIMIT: int = Field(default=100, ge=1, le=1000)

@@ -11,6 +11,7 @@ from app.imports.itlink import ITLinkImporter
 from app.imports.dclink import DCLinkImporter
 from app.imports.brain import BrainImporter
 from app.imports.erc import ERCImporter
+from app.imports.yugcontract import YUGContractImporter
 
 SUPPLIERS: dict[str, dict] = {
     "itlink": {"name": "IT-Link", "importer": ITLinkImporter},
@@ -19,6 +20,8 @@ SUPPLIERS: dict[str, dict] = {
     # ERC (supplier_id=4): platform scaffolding only — the API integration is
     # not implemented yet (see app.imports.erc).
     "erc": {"name": "ERC", "importer": ERCImporter},
+    # YUGCONTRACT (supplier_id=5): Юг-Контракт supply integration
+    "yugcontract": {"name": "YUGCONTRACT", "importer": YUGContractImporter},
 }
 
 

@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.api.admin.deps import require_admin
 from app.core.db_connect import admin_cursor
 from app.imports.registry import SUPPLIERS as SYSTEM_SUPPLIERS
+from app.imports.compat import supplier_name_candidates
 
 router = APIRouter()
 
@@ -1618,7 +1619,7 @@ def create_mapping(kind: str, body: MappingCreate, user: dict = Depends(require_
                     detail="Оберіть постачальника — усі маппінги прив'язані до постачальника")
             if code not in SYSTEM_SUPPLIERS:
                 raise HTTPException(status_code=400,
-                                    detail="Невірний постачальник. Доступні: IT-Link, DC-Link, BRAIN")
+                                    detail="Невірний постачальник. Доступні: IT-Link, DC-Link, BRAIN, YUGCONTRACT")
             cur.execute("SELECT id FROM suppliers WHERE code = %s", (code,))
             srow = cur.fetchone()
             if not srow:

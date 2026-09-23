@@ -32,6 +32,7 @@ const FIXED_SUPPLIERS = [
   { code: 'itlink', name: 'IT-Link' },
   { code: 'dclink', name: 'DC-Link' },
   { code: 'brain', name: 'BRAIN' },
+  { code: 'yugcontract', name: 'YUGCONTRACT' },
 ] as const;
 
 const TYPE_LABELS: Record<string, string> = { full: 'Повний', prices: 'Ціни', stock: 'Залишки' };
