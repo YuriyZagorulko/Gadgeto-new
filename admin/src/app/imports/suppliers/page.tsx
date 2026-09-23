@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api, qs } from '@/lib/api';
 import { formatDateTime, IMPORT_STATUS_LABELS, importStatusTone } from '@/lib/format';
-import { PageHeader, Button, Table, Th, Td, Badge, LoadingState, ErrorState, useToast } from '@/components/ui';
+import { PageHeader, Button, Table, Th, Td, Badge, LoadingState, ErrorState, useToast, ConfirmDialog } from '@/components/ui';
 
 type Supplier = {
   id: number; code: string; name: string; enabled: boolean;
@@ -70,6 +70,7 @@ export default function SuppliersPage() {
   const [jobsTick, setJobsTick] = useState(0);
 
   const [runningAction, setRunningAction] = useState<string | null>(null);
+  const [showToggleConfirm, setShowToggleConfirm] = useState(false);
 
   // Live import monitor
   const [activeJobId, setActiveJobId] = useState<number | null>(null);
@@ -163,6 +164,29 @@ export default function SuppliersPage() {
     }
   };
 
+  const toggleSupplierEnabled = async () => {
+    if (!active) return;
+    // Open confirmation dialog instead of toggling immediately
+    setShowToggleConfirm(true);
+  };
+
+  const confirmToggleSupplierEnabled = async () => {
+    if (!active) return;
+    setShowToggleConfirm(false);
+    const newEnabled = !active.enabled;
+    try {
+      await api.put(`/suppliers/${active.id}/enabled`, { enabled: newEnabled });
+      // Reload the supplier to refresh the state
+      setSuppliers((prev) => ({
+        ...prev,
+        [active.code]: { ...prev[active.code], enabled: newEnabled },
+      }));
+      toast.push('success', newEnabled ? 'Постачальника увімкнено' : 'Постачальника вимкнено');
+    } catch (e: unknown) {
+      toast.push('error', (e as Error).message);
+    }
+  };
+
   const progress = importProgress?.progress;
   const isRunning = importProgress?.status === 'RUNNING' || importProgress?.status === 'QUEUED';
   const isDone = importProgress?.status === 'SUCCEEDED';
@@ -194,13 +218,24 @@ export default function SuppliersPage() {
       {error && <ErrorState message={error} onRetry={() => { setLoading(true); loadSupplier(activeCode); }} />}
       {!error && loading && !active && <LoadingState label="Завантаження постачальника..." />}
       {!error && !loading && active && (
+        <>
         <div className="space-y-6">
           {/* Info card */}
           <div className="bg-white border border-gray-200 rounded-lg p-5">
             <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
               <h3 className="font-semibold text-gray-900">{active.name}</h3>
               <div className="flex items-center gap-2">
-                <Badge tone={active.enabled ? 'green' : 'gray'}>{active.enabled ? 'Активний' : 'Вимкнений'}</Badge>
+                <button type="button" onClick={toggleSupplierEnabled}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 text-sm font-medium rounded-full border transition ${
+                    active.enabled
+                      ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100'
+                      : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'
+                  }`}
+                  title={active.enabled ? 'Натисніть щоб вимкнути' : 'Натисніть щоб увімкнути'}
+                >
+                  <span className={`w-2 h-2 rounded-full ${active.enabled ? 'bg-green-500' : 'bg-gray-300'}`} />
+                  {active.enabled ? 'Увімкнено' : 'Вимкнений'}
+                </button>
                 <Badge tone="blue">Системна інтеграція</Badge>
               </div>
             </div>
@@ -219,7 +254,7 @@ export default function SuppliersPage() {
             <div className="bg-white border border-gray-200 rounded-lg p-4 flex flex-wrap gap-2 items-center">
               <Button
                 loading={runningAction === 'full'}
-                disabled={runningAction !== null || !active.enabled || isRunning}
+                disabled={runningAction !== null || isRunning}
                 onClick={startImport}
               >
                 Імпортувати товари
@@ -231,7 +266,7 @@ export default function SuppliersPage() {
               )}
               {!active.enabled && (
                 <span className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-100 rounded px-2 py-1">
-                  Постачальника вимкнено — імпорт недоступний.
+                  Постачальника вимкнено — усі товари будуть позначені як немає в наявності.
                 </span>
               )}
             </div>
@@ -397,6 +432,20 @@ export default function SuppliersPage() {
             )}
           </section>
         </div>
+<ConfirmDialog
+        open={showToggleConfirm}
+        title={active?.enabled ? 'Вимкнути постачальника' : 'Увімкнути постачальника'}
+        message={
+          active?.enabled
+            ? `При вимкненні постачальника "${active?.name}" усі його товари при наступному імпорті будуть позначені як "немає в наявності". Продовжити?`
+            : `Увімкнути постачальника "${active?.name}"? Товари імпортуватимуться зі звичайним статусом наявності.`
+        }
+        confirmLabel={active?.enabled ? 'Вимкнути' : 'Увімкнути'}
+        danger={active?.enabled}
+        onConfirm={confirmToggleSupplierEnabled}
+        onCancel={() => setShowToggleConfirm(false)}
+      />
+      </>
       )}
     </div>
   );

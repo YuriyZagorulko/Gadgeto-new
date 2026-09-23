@@ -105,3 +105,44 @@ def update_supplier_config(sid: int, body: SupplierConfigUpdate, user: dict = De
         conn.close()
 
 
+class SupplierEnabledUpdate(BaseModel):
+    enabled: bool
+
+
+@router.put("/suppliers/{sid}/enabled")
+def update_supplier_enabled(sid: int, body: SupplierEnabledUpdate, user: dict = Depends(require_admin)):
+    """Toggle supplier enabled/disabled status.
+
+    When a supplier is disabled, all its products are immediately marked
+    as out of stock (both existing and future imports).
+    """
+    conn, cur = admin_cursor()
+    try:
+        cur.execute("SELECT id, code FROM suppliers WHERE id = %s", (sid,))
+        supplier = cur.fetchone()
+        if not supplier:
+            raise HTTPException(status_code=404, detail="Постачальника не знайдено")
+        cur.execute(
+            "UPDATE suppliers SET enabled = %s, updated_at = NOW() WHERE id = %s",
+            (body.enabled, sid),
+        )
+        if not body.enabled:
+            # Immediately mark ALL existing products as out of stock
+            cur.execute(
+                "UPDATE products SET stock_status = 'out_of_stock', updated_at = NOW()"
+                " WHERE supplier_id = %s AND stock_status = 'in_stock'",
+                (sid,),
+            )
+            affected = cur.rowcount
+        else:
+            affected = 0
+        status_label = "Увімкнено" if body.enabled else "Вимкнено"
+        detail = f"Постачальника {status_label}"
+        if not body.enabled and affected:
+            detail += f". Оновлено товарів: {affected}"
+        return {"ok": True, "enabled": body.enabled, "detail": detail,
+                "products_updated": affected}
+    finally:
+        conn.close()
+
+

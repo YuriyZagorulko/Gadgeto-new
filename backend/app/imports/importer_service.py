@@ -241,16 +241,76 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
             normalized_products = stats.products
 
         image_storage_mode = "supplier_url"
+        supplier_enabled = True
         try:
             sup_cur = conn.cursor()
-            sup_cur.execute("SELECT config_json FROM suppliers WHERE id = %s", (supplier_id,))
+            sup_cur.execute(
+                "SELECT config_json, enabled FROM suppliers WHERE id = %s",
+                (supplier_id,),
+            )
             sup_row = sup_cur.fetchone()
             sup_cur.close()
-            if sup_row and sup_row[0]:
-                sup_config = json.loads(sup_row[0])
-                image_storage_mode = sup_config.get("image_storage_mode", "supplier_url")
+            if sup_row:
+                if sup_row[0]:
+                    sup_config = json.loads(sup_row[0])
+                    image_storage_mode = sup_config.get("image_storage_mode", "supplier_url")
+                supplier_enabled = bool(sup_row[1])
         except Exception:
             pass
+
+        # When the supplier is disabled, force all products to out-of-stock
+        # so the storefront never shows them as available.
+        if not supplier_enabled and normalized_products is not None:
+            from app.imports.job_health import refresh_heartbeat
+            try:
+                refresh_heartbeat(job_id)
+                cur = conn.cursor()
+                cur.execute(
+                    "INSERT INTO import_logs (job_id, level, message, created_at, updated_at)"
+                    " VALUES (%s, 'INFO', 'Постачальника вимкнено — усі товари позначаються як немає в наявності', NOW(), NOW())",
+                    (job_id,),
+                )
+                conn.commit()
+                cur.close()
+            except Exception:
+                pass
+            # Also update ALL existing products of this supplier that were NOT in
+            # the current feed (they will be marked is_active=False by
+            # mark_removed_products later, but their stock_status stays stale).
+            # This ensures every product from a disabled supplier is out-of-stock.
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    "UPDATE products SET stock_status = 'out_of_stock', updated_at = NOW()"
+                    " WHERE supplier_id = %s AND is_active = true AND stock_status = 'in_stock'",
+                    (supplier_id,),
+                )
+                affected = cur.rowcount
+                conn.commit()
+                cur.close()
+                if affected:
+                    try:
+                        cur = conn.cursor()
+                        cur.execute(
+                            "INSERT INTO import_logs (job_id, level, message, created_at, updated_at)"
+                            " VALUES (%s, 'INFO', %s, NOW(), NOW())",
+                            (job_id, f"Оновлено товарів, позначених як немає в наявності: {affected}"),
+                        )
+                        conn.commit()
+                        cur.close()
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+            _orig = normalized_products
+
+            def _force_out_of_stock(gen):
+                for p in gen:
+                    if p is not None:
+                        p.in_stock = False
+                    yield p
+
+            normalized_products = _force_out_of_stock(_orig)
 
         runner = ImportRunner(supplier_id=supplier_id,
                               supplier_code=supplier_code,

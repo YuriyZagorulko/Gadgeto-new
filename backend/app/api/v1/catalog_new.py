@@ -252,7 +252,7 @@ def list_products(
     storefront never needs backend changes when admins configure new
     category filters.
     """
-    conditions = ["p.is_active = true", "p.is_visible = true", "p.stock_status = 'in_stock'"]
+    conditions = ["p.is_active = true", "p.is_visible = true"]
     params = []
 
     # Keyword search: name / SKU / brand name (parameterized ILIKE).
@@ -318,21 +318,21 @@ def list_products(
         params.append(price_max)
     if in_stock:
         conditions.append("p.stock_status = 'in_stock'")
-    
-    order = "p.created_at DESC"
+
+    STOCK_ORDER = "CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END"
+    order = f"{STOCK_ORDER}, p.created_at DESC"
     if sort == "price_asc":
-        order = "p.price ASC"
+        order = f"{STOCK_ORDER}, p.price ASC"
     elif sort == "price_desc":
-        order = "p.price DESC"
+        order = f"{STOCK_ORDER}, p.price DESC"
     elif sort == "name":
-        order = "p.name ASC"
+        order = f"{STOCK_ORDER}, p.name ASC"
     elif sort == "newest":
-        order = "p.created_at DESC"
+        order = f"{STOCK_ORDER}, p.created_at DESC"
     
-    # Default: prefer products with images first, then newest
-    # This ensures homepage and first listing pages show products that have images
+    # Default: in-stock first, then images, then newest
     if not sort:
-        order = "(SELECT count(*) FROM product_images WHERE product_id = p.id AND is_suppressed = FALSE) DESC, p.created_at DESC"
+        order = f"{STOCK_ORDER}, (SELECT count(*) FROM product_images WHERE product_id = p.id AND is_suppressed = FALSE) DESC, p.created_at DESC"
     
     where = " AND ".join(conditions)
     offset = (page - 1) * page_size
@@ -396,9 +396,6 @@ def get_product(slug: str, cur=Depends(get_cursor_dep)):
     """, (slug,))
     p = cur.fetchone()
     if not p:
-        cur.connection.close()
-        raise HTTPException(status_code=404, detail="Product not found")
-    if not p["is_active"] or not p["is_visible"]:
         cur.connection.close()
         raise HTTPException(status_code=404, detail="Product not found")
     
@@ -489,7 +486,7 @@ def search_products(
     cur.execute("""
         SELECT count(*) FROM products
         WHERE search_vector_tsv @@ plainto_tsquery('simple', %s)
-          AND is_active = true AND is_visible = true AND stock_status = 'in_stock'
+          AND is_active = true AND is_visible = true
     """, (q,))
     total = cur.fetchone()["count"]
     
@@ -498,7 +495,7 @@ def search_products(
         cur.execute("""
             SELECT count(*) FROM products
             WHERE lower(name) LIKE lower('%%' || %s || '%%')
-              AND is_active = true AND is_visible = true AND stock_status = 'in_stock'
+              AND is_active = true AND is_visible = true
         """, (q,))
         total = cur.fetchone()["count"]
         
@@ -507,8 +504,8 @@ def search_products(
                    (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) as image
             FROM products p
             WHERE lower(p.name) LIKE lower('%%' || %s || '%%')
-              AND p.is_active = true AND p.is_visible = true AND p.stock_status = 'in_stock'
-            ORDER BY p.price ASC
+              AND p.is_active = true AND p.is_visible = true
+            ORDER BY CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END, p.price ASC
             LIMIT %s OFFSET %s
         """, (q, page_size, offset))
     else:
@@ -518,8 +515,8 @@ def search_products(
                    (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) as image
             FROM products p
             WHERE p.search_vector_tsv @@ plainto_tsquery('simple', %s)
-              AND p.is_active = true AND p.is_visible = true AND p.stock_status = 'in_stock'
-            ORDER BY rank DESC
+              AND p.is_active = true AND p.is_visible = true
+            ORDER BY CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END, rank DESC
             LIMIT %s OFFSET %s
         """, (q, q, page_size, offset))
     

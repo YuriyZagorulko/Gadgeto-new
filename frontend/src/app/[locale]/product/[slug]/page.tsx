@@ -6,6 +6,7 @@ import AddToCartButton from '@/components/AddToCartButton';
 import TrackViewedProduct from '@/components/TrackViewedProduct';
 import ProductGallery from '@/components/ProductGallery';
 import ProductReviews from '@/components/ProductReviews';
+import NotifyWhenAvailable from '@/components/NotifyWhenAvailable';
 import { routing, type Locale } from '@/i18n/routing';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -232,7 +233,7 @@ function ProductView({
             {product.stock_status === 'in_stock' ? (
               <span className="text-green-600 font-medium">{tProducts('inStock')}</span>
             ) : (
-              <span className="text-red-600">{tProducts('outOfStock')}</span>
+              <span className="text-red-600 font-medium">{tProducts('outOfStock')}</span>
             )}
           </div>
 
@@ -246,6 +247,11 @@ function ProductView({
             image: product.images?.[0]?.url || '',
             stock_status: product.stock_status,
           }} />
+
+          {/* Notify when available — only for out-of-stock products */}
+          {product.stock_status === 'out_of_stock' && (
+            <NotifyWhenAvailable productId={product.id} productName={product.name} />
+          )}
 
           {product.attributes?.length > 0 && (
             <div className="mt-6 border-t pt-4">
@@ -271,6 +277,57 @@ function ProductView({
           )}
         </div>
       </div>
+
+      {/* Similar in-stock products from the same category */}
+      {product.breadcrumbs?.length > 0 && (
+        <SimilarInStockProducts
+          categorySlug={product.breadcrumbs[0].slug}
+          excludeProductId={product.id}
+        />
+      )}
     </div>
   );
+}
+
+/* ───────────────────────────────────────────────────────────────────
+ * SimilarInStockProducts — server component fetches in-stock products
+ * from the same category
+ * ─────────────────────────────────────────────────────────────────── */
+
+async function SimilarInStockProducts({ categorySlug, excludeProductId }: { categorySlug: string; excludeProductId: number }) {
+  const t = useTranslations('product');
+  const tProducts = useTranslations('products');
+
+  try {
+    const url = new URL(`/api/v1/products?category=${encodeURIComponent(categorySlug)}&in_stock=true&page_size=6&sort=price_asc`, API_BASE).toString();
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const items = (data.items || []).filter((p: any) => p.id !== excludeProductId);
+    if (items.length === 0) return null;
+
+    return (
+      <section className="mt-10">
+        <h2 className="text-lg font-semibold mb-4">{t('similarInStock')}</h2>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {items.map((p: any) => (
+            <ProductCard key={p.id} product={{
+              id: p.id,
+              sku: p.sku,
+              name: p.name,
+              slug: p.slug,
+              price: p.price,
+              old_price: p.old_price,
+              stock_status: p.stock_status,
+              image: p.image,
+              brand: p.brand_name,
+              category: p.category,
+            }} />
+          ))}
+        </div>
+      </section>
+    );
+  } catch {
+    return null;
+  }
 }

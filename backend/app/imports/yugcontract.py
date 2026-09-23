@@ -307,10 +307,18 @@ class YUGContractClient:
                  type_prod: Optional[List[str]] = None,
                  request_interval: Optional[float] = None,
                  timeout: Optional[Tuple[float, float]] = None):
-        self.api_url = (api_url or getattr(settings, "YUG_CONTRACT_API_URL", "")
-                        or DEFAULT_API_URL).rstrip("/")
-        self.auth_url = (auth_url or getattr(settings, "YUG_CONTRACT_AUTH_URL", "")
-                         or DEFAULT_AUTH_URL).rstrip("/")
+        _api_url = (api_url or getattr(settings, "YUG_CONTRACT_API_URL", "")
+                    or DEFAULT_API_URL).rstrip("/")
+        # Ensure the URL has a scheme — an IP-address-only value from env
+        # (e.g. "146.158.30.138") would fail without "https://".
+        if not _api_url.startswith(("http://", "https://")):
+            _api_url = "https://" + _api_url
+        self.api_url = _api_url
+        _auth_url = (auth_url or getattr(settings, "YUG_CONTRACT_AUTH_URL", "")
+                     or DEFAULT_AUTH_URL).rstrip("/")
+        if not _auth_url.startswith(("http://", "https://")):
+            _auth_url = "https://" + _auth_url
+        self.auth_url = _auth_url
         self._user_key = user_key
         self._secret = secret
         self._auth_token: Optional[str] = None
@@ -791,7 +799,11 @@ class YUGContractImporter:
         except Exception:
             pass
 
-        price = calculate_price(source_price_uah=price_uah, markup=markup)
+        price = calculate_price(
+            price_uah=price_uah if price_uah > 0 else None,
+            supplier_code=SUPPLIER_CODE,
+            category_path=category_path,
+        )
         old_price = calculate_old_price(source_old_price_uah=rrp_uah,
                                         markup=markup)
 

@@ -45,7 +45,14 @@ const navItems: NavItem[] = [
   },
     { href: '/orders', label: 'Замовлення', icon: '🧾' },
   { href: '/reviews', label: 'Відгуки', icon: '⭐' },
-  { href: '/users', label: 'Користувачі', icon: '👤' },
+  {
+    label: 'Користувачі',
+    icon: '👤',
+    children: [
+      { href: '/users', label: 'Користувачі' },
+      { href: '/users/subscriptions', label: 'Підписка на товари' },
+    ],
+  },
   {
     label: 'Налаштування',
     icon: '⚙️',
