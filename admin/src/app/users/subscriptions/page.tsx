@@ -129,7 +129,7 @@ export default function SubscriptionsPage() {
       <div className="mb-4 text-sm text-gray-600">
         Активних підписок (очікують): <span className="font-semibold text-blue-700">{activeTotal}</span>
         {total > 0 && (
-          <span className="text-gray-400"> \u00b7 Усього: {total}</span>
+          <span className="text-gray-400"> · Усього: {total}</span>
         )}
       </div>
 
@@ -137,7 +137,7 @@ export default function SubscriptionsPage() {
         <div className="flex-1 min-w-[200px]">
           <label className="block text-xs text-gray-500 mb-1">Пошук</label>
           <Input
-            placeholder="Email, \u043d\u0430\u0437\u0432\u0430 \u0430\u0431\u043e \u0430\u0440\u0442\u0438\u043a\u0443\u043b \u0442\u043e\u0432\u0430\u0440\u0443"
+            placeholder="Email, назва або артикул товару"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           />
@@ -209,10 +209,10 @@ export default function SubscriptionsPage() {
                           href={`/products/${sub.product_id}`}
                           className="text-blue-600 hover:underline text-sm block truncate max-w-[300px]"
                         >
-                          {sub.product_name || '\u2014'}
+                          {sub.product_name || '—'}
                         </Link>
                       ) : (
-                        <span className="text-sm">{sub.product_name || '\u2014'}</span>
+                        <span className="text-sm">{sub.product_name || '—'}</span>
                       )}
                       {sub.product_sku && (
                         <div className="text-xs text-gray-400">{sub.product_sku}</div>

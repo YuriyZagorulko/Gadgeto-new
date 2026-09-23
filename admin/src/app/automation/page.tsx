@@ -692,7 +692,7 @@ function AutomationPanel() {
                             {e.run_id && e.channel !== 'rozetka' && <span className="text-gray-400">(run #{e.run_id})</span>}
                             {e.error && <span className="text-red-500 ml-2">{String(e.error)}</span>}
                           </div>
-                        )) : <div className="pl-4 text-gray-400">\u2014</div>}
+                        )) : <div className="pl-4 text-gray-400">—</div>}
                         {/* Error details */}
                         {(r.status === 'FAILED' || r.status === 'PARTIAL') && r.error_details_json && (
                           <ErrorDetailBlock errorDetailsJson={r.error_details_json} progressJson={r.progress_json} />

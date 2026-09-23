@@ -28,6 +28,8 @@ type MediaRow = {
 type MediaDetail = {
   media: MediaRow;
   usage: Array<{ product_id: number; is_primary: boolean; product_name: string }>;
+  /** Homepage slider references (same file may be used as a slide image). */
+  slides?: Array<{ id: number; title: string | null; is_active: boolean }>;
 };
 
 type ListResp = { items: MediaRow[]; total: number; page: number; pages: number };
@@ -287,7 +289,7 @@ export default function MediaPage() {
                 {detail.media.sha256 && <div><span className="text-gray-500">SHA-256:</span> <code className="text-xs bg-gray-100 px-1 rounded">{detail.media.sha256.substring(0, 16)}...</code></div>}
               </div>
             </div>
-            <div><h3 className="font-medium text-sm text-gray-700 mb-2">Використання</h3>
+            <div><h3 className="font-medium text-sm text-gray-700 mb-2">Використання у товарах</h3>
               {detail.usage.length === 0 ? (
                 <p className="text-sm text-gray-400 italic">Не використовується</p>
               ) : (
@@ -303,11 +305,27 @@ export default function MediaPage() {
                 </div>
               )}
             </div>
+            {(detail.slides?.length ?? 0) > 0 && (
+              <div><h3 className="font-medium text-sm text-gray-700 mb-2">Використання у слайдері</h3>
+                <div className="space-y-1">
+                  {detail.slides!.map((s) => (
+                    <div key={s.id} className="text-sm bg-gray-50 rounded px-3 py-1.5 flex items-center gap-2">
+                      <Badge tone="blue">Слайд</Badge>
+                      <span>{s.title || '(без назви)'}</span>
+                      <span className="text-xs text-gray-400">(ID: {s.id})</span>
+                      {!s.is_active && <Badge tone="gray">Неактивний</Badge>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-2 border-t">
-              {detail.usage.length === 0 && (
+              {detail.usage.length === 0 && (detail.slides?.length ?? 0) === 0 && (
                 <Button variant="danger" onClick={async () => {
-                  await api.delete('/media/' + detail.media.id);
-                  toast.push('success', 'Файл видалено'); setDetail(null); setTick((t) => t + 1);
+                  try {
+                    await api.delete('/media/' + detail.media.id);
+                    toast.push('success', 'Файл видалено'); setDetail(null); setTick((t) => t + 1);
+                  } catch (e: unknown) { toast.push('error', (e as Error).message); }
                 }}>Видалити файл</Button>
               )}
               <Button variant="secondary" onClick={() => setDetail(null)}>Закрити</Button>

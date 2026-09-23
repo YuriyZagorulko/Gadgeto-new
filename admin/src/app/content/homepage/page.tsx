@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
-import { api, qs } from '@/lib/api';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { api, qs, getToken } from '@/lib/api';
 import { formatPrice } from '@/lib/format';
 import {
   PageHeader, Button, Input, LoadingState, ErrorState, useToast, Badge,
@@ -16,15 +16,64 @@ type ProductRow = { id: number; sku: string; name: string; price: number };
 function SlideFormModal({ slide, saving, onSave, onClose }: {
   slide: Slide; saving: boolean; onSave: (s: Slide) => void; onClose: () => void;
 }) {
+  const toast = useToast();
   const [draft, setDraft] = useState<Slide>(slide);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  /**
+   * Upload a slide image from the computer. Uses the shared Media Library
+   * endpoint, so the file is stored once and is cleaned up from storage when
+   * the slide is deleted or its image is replaced.
+   */
+  const uploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const token = getToken() || '';
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/media/upload', {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: fd,
+      });
+      const data = await res.json().catch(() => null);
+      if (res.status === 401) throw new Error('Сесію завершено. Увійдіть знову.');
+      if (!res.ok) throw new Error(data?.detail || 'Не вдалося завантажити зображення');
+      setDraft((d) => ({ ...d, image: data.url }));
+      toast.push('success', 'Зображення завантажено');
+    } catch (err: any) {
+      toast.push('error', err?.message || 'Не вдалося завантажити зображення');
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative z-10 w-full max-w-lg bg-white rounded-xl shadow-2xl p-6">
         <h3 className="text-lg font-semibold mb-4">{slide.id === 0 ? 'Новий слайд' : 'Редагувати слайд'}</h3>
         <div className="space-y-3">
-          <div><label className="block text-xs text-gray-500 mb-1">URL зображення *</label>
-            <Input value={draft.image} onChange={(e) => setDraft({ ...draft, image: e.target.value })} placeholder="https://..." /></div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Зображення *</label>
+            <div className="flex gap-2">
+              <Input value={draft.image} onChange={(e) => setDraft({ ...draft, image: e.target.value })}
+                placeholder="https://... або /media/..." />
+              <Button variant="secondary" className="shrink-0" disabled={uploading}
+                onClick={() => fileRef.current?.click()}>
+                {uploading ? 'Завантаження...' : 'Завантажити'}
+              </Button>
+            </div>
+            <input ref={fileRef} type="file" className="hidden"
+              accept="image/jpeg,image/png,image/webp,image/gif" onChange={uploadImage} />
+            <p className="text-xs text-gray-400 mt-1">
+              Завантажте файл з комп&apos;ютера (JPG, PNG, WEBP, GIF — до 10 МБ) або вставте URL.
+            </p>
+          </div>
           {draft.image && (
             <div className="w-full h-32 bg-gray-100 rounded overflow-hidden">
               <img src={draft.image} alt="" className="w-full h-full object-cover"

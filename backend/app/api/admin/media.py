@@ -3,9 +3,17 @@
 Storage layout: MEDIA_DIR/products/<uuid>.<ext>
 Public URL:     /media/products/<uuid>.<ext>  (served by FastAPI StaticFiles)
 
-Deletion safety: a media file is only deleted when NO product_images row
-references its URL. Removing an image from a product never deletes media.
+Shared registry: every uploaded file is stored once in media_files and is
+referenced *by URL* from all consumers (product galleries via product_images,
+homepage slider via homepage_slides). Usage checks therefore cover ALL
+registries (see USAGE_EXPR) so a file that is still in use is never reported
+as unused and never deleted.
+
+Deletion safety: a media file is only deleted when NO product_images row and NO
+homepage_slides row references its URL. Removing an image from a product or
+from a slide never deletes a file that is still used elsewhere.
 """
+import asyncio
 import os
 import uuid
 
@@ -33,6 +41,14 @@ MAGIC = {
     b"GIF89a": "image/gif",
 }
 MAX_SIZE = 10 * 1024 * 1024  # 10 MB
+
+# SQL expression counting every reference to a media URL (`m` = media_files).
+# Extend this whenever a new table starts referencing media URLs, otherwise the
+# "unused" filter and the cleanup routines would treat in-use files as garbage.
+USAGE_EXPR = (
+    "(SELECT COUNT(*) FROM product_images pi WHERE pi.url = m.url) "
+    "+ (SELECT COUNT(*) FROM homepage_slides hs WHERE hs.image = m.url)"
+)
 
 
 def db():
@@ -88,6 +104,67 @@ def save_upload(body: bytes, mime: str) -> dict:
         conn.close()
 
 
+# ── Reference tracking (shared registries) ──────────────────────────────────
+
+def media_ref_counts(cur, url: str) -> dict:
+    """Count every reference to a media URL: {'products': n, 'slides': n}.
+
+    Mirrors USAGE_EXPR as a Python-side check so non-SELECT endpoints can decide
+    whether a file may be removed.
+    """
+    cur.execute("SELECT COUNT(*) AS c FROM product_images WHERE url=%s", (url,))
+    products = cur.fetchone()["c"]
+    cur.execute("SELECT COUNT(*) AS c FROM homepage_slides WHERE image=%s", (url,))
+    slides = cur.fetchone()["c"]
+    return {"products": products, "slides": slides}
+
+
+def _refs_in_use(counts: dict) -> bool:
+    return counts["products"] > 0 or counts["slides"] > 0
+
+
+def _in_use_where(counts: dict) -> str:
+    """Ukrainian phrase describing where a file is still referenced."""
+    where = []
+    if counts["products"]:
+        where.append(f"{counts['products']} товарах")
+    if counts["slides"]:
+        where.append(f"{counts['slides']} слайдах слайдера")
+    return " та ".join(where)
+
+
+def _in_use_message(counts: dict) -> str:
+    return "Файл використовується у " + _in_use_where(counts) + ". Спочатку від'єднайте його."
+
+
+def delete_media_if_unreferenced(cur, url: str) -> bool:
+    """Delete a local media file (physical file + media_files row) when nothing
+    references it any more.
+
+    Same contract as the product-image cleanup in products.py: the file is only
+    removed once neither a product gallery nor a homepage slide points at its
+    URL. External URLs (not registered in media_files) are ignored — nothing is
+    deleted. Returns True when a file was removed.
+    """
+    if not url:
+        return False
+    cur.execute("SELECT id, storage_path FROM media_files WHERE url=%s", (url,))
+    row = cur.fetchone()
+    if not row:
+        return False  # external URL / not a library file → nothing to delete
+    if _refs_in_use(media_ref_counts(cur, url)):
+        return False  # still used elsewhere → keep the file
+
+    abs_path = os.path.join(settings.MEDIA_DIR, row["storage_path"])
+    if os.path.exists(abs_path):
+        try:
+            os.remove(abs_path)
+        except OSError:
+            pass  # file may already be gone; still drop the DB record
+    cur.execute("DELETE FROM media_files WHERE id=%s", (row["id"],))
+    return True
+
+
 @router.post("/media/upload")
 async def upload_media(file: UploadFile = File(...), user: dict = Depends(require_admin)):
     body = await file.read()
@@ -96,7 +173,10 @@ async def upload_media(file: UploadFile = File(...), user: dict = Depends(requir
     mime = detect_mime(body)
     if not mime or mime not in ALLOWED_MIME:
         raise HTTPException(400, "Дозволено лише JPG, PNG, WEBP або GIF зображення")
-    return save_upload(body, mime)
+    # save_upload() is fully synchronous (disk write + Pillow + psycopg2), so it
+    # is offloaded to a worker thread to keep the event loop free.
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(None, save_upload, body, mime)
 
 @router.get("/media")
 def list_media(
@@ -110,36 +190,31 @@ def list_media(
 ):
     conn, cur = admin_cursor()
     try:
+        # Usage spans every registry storing a media URL (product galleries +
+        # homepage slider), so a slide image is never listed as "unused".
         conds, params = ["1=1"], []
         if search:
             conds.append("m.filename ILIKE %s")
             params.append(f"%{search}%")
-        having = ""
         if usage == "used":
-            having = "HAVING COUNT(pi.id) > 0"
+            conds.append(f"{USAGE_EXPR} > 0")
         elif usage == "unused":
-            having = "HAVING COUNT(pi.id) = 0"
+            conds.append(f"{USAGE_EXPR} = 0")
 
         where = " AND ".join(conds)
         direction = "ASC" if order == "asc" else "DESC"
         offset = (page - 1) * per_page
 
-        base_sql = f"""
-            FROM media_files m
-            LEFT JOIN product_images pi ON pi.url = m.url
-            WHERE {where}
-            GROUP BY m.id
-            {having}
-        """
-        cur.execute(f"SELECT COUNT(*) AS c FROM ({'SELECT m.id' + base_sql}) t", params)
+        base_sql = f"FROM media_files m WHERE {where}"
+        cur.execute(f"SELECT COUNT(*) AS c {base_sql}", params)
         total = cur.fetchone()["c"]
 
         sort_col = {"created_at": "m.created_at", "filename": "m.filename",
                     "size_bytes": "m.size_bytes", "mime_type": "m.mime_type",
                     "width": "m.width", "height": "m.height",
-                    "usage_count": "COUNT(pi.id)"}[sort]
+                    "usage_count": USAGE_EXPR}[sort]
         cur.execute(
-            f"""SELECT m.*, COUNT(pi.id) AS usage_count
+            f"""SELECT m.*, {USAGE_EXPR} AS usage_count
                 {base_sql}
                 ORDER BY {sort_col} {direction}, m.id DESC
                 LIMIT %s OFFSET %s""",
@@ -175,7 +250,8 @@ def media_stats(user: dict = Depends(require_admin)):
                        COALESCE(SUM(size_bytes),0) AS total_size FROM media_files""")
         row = cur.fetchone()
         cur.execute("""SELECT COUNT(*) AS used FROM media_files m
-                       WHERE EXISTS (SELECT 1 FROM product_images pi WHERE pi.url=m.url)""")
+                       WHERE EXISTS (SELECT 1 FROM product_images pi WHERE pi.url=m.url)
+                          OR EXISTS (SELECT 1 FROM homepage_slides hs WHERE hs.image=m.url)""")
         used = cur.fetchone()["used"]
 
         orphaned_count, orphaned_size = 0, 0
@@ -237,7 +313,13 @@ def get_media(media_id: int, user: dict = Depends(require_admin)):
             """SELECT pi.product_id, pi.is_primary, p.name AS product_name
                FROM product_images pi JOIN products p ON p.id = pi.product_id
                WHERE pi.url=%s ORDER BY pi.product_id""", (m["url"],))
-        return {"media": dict(m), "usage": [dict(r) for r in cur.fetchall()]}
+        usage = [dict(r) for r in cur.fetchall()]
+        # Homepage slider references (same file may also be used as a slide image)
+        cur.execute(
+            """SELECT id, title, is_active FROM homepage_slides
+               WHERE image=%s ORDER BY sort_order, id""", (m["url"],))
+        slides = [dict(r) for r in cur.fetchall()]
+        return {"media": dict(m), "usage": usage, "slides": slides}
     finally:
         conn.close()
 
@@ -251,14 +333,9 @@ def delete_media(media_id: int, user: dict = Depends(require_admin)):
         if not m:
             raise HTTPException(404, "Медіа не знайдено")
 
-        cur.execute("SELECT COUNT(*) AS c FROM product_images WHERE url=%s",
-                    (m["url"],))
-        used_by = cur.fetchone()["c"]
-        if used_by > 0:
-            raise HTTPException(
-                409,
-                f"Файл використовується у {used_by} товарах. Спочатку від'єднайте його.",
-            )
+        counts = media_ref_counts(cur, m["url"])
+        if _refs_in_use(counts):
+            raise HTTPException(409, _in_use_message(counts))
 
         abs_path = os.path.join(settings.MEDIA_DIR, m["storage_path"])
         if os.path.exists(abs_path):
@@ -290,6 +367,9 @@ def cleanup_unused_media(user: dict = Depends(require_admin)):
                FROM media_files mf
                WHERE NOT EXISTS (
                    SELECT 1 FROM product_images pi WHERE pi.url = mf.url
+               )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM homepage_slides hs WHERE hs.image = mf.url
                )"""
         )
         rows = cur.fetchall()
@@ -341,11 +421,10 @@ def bulk_delete_media(body: MediaBulkDelete, user: dict = Depends(require_admin)
             if not m:
                 skipped += 1
                 continue
-            cur.execute("SELECT COUNT(*) AS c FROM product_images WHERE url=%s", (m["url"],))
-            used_by = cur.fetchone()["c"]
-            if used_by > 0:
+            counts = media_ref_counts(cur, m["url"])
+            if _refs_in_use(counts):
                 skipped += 1
-                errors.append(f"ID {mid}: використовується у {used_by} товарах")
+                errors.append(f"ID {mid}: використовується у {_in_use_where(counts)}")
                 continue
             abs_path = os.path.join(settings.MEDIA_DIR, m["storage_path"])
             if os.path.exists(abs_path):

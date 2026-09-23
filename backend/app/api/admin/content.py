@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from app.api.admin.deps import require_admin
+from app.api.admin.media import delete_media_if_unreferenced
 from app.core.db_connect import admin_cursor
 
 router = APIRouter()
@@ -68,8 +69,9 @@ def create_slide(body: SlideCreate, user=Depends(require_admin)):
 def update_slide(slide_id: int, body: SlideUpdate, user=Depends(require_admin)):
     conn, cur = admin_cursor()
     try:
-        cur.execute("SELECT id FROM homepage_slides WHERE id=%s", (slide_id,))
-        if not cur.fetchone():
+        cur.execute("SELECT id, image FROM homepage_slides WHERE id=%s", (slide_id,))
+        existing = cur.fetchone()
+        if not existing:
             raise HTTPException(404, detail="Слайд не знайдено")
 
         sets, args = [], []
@@ -83,6 +85,11 @@ def update_slide(slide_id: int, body: SlideUpdate, user=Depends(require_admin)):
             return {"ok": True}
         args.append(slide_id)
         cur.execute(f"UPDATE homepage_slides SET {', '.join(sets)}, updated_at=NOW() WHERE id=%s", args)
+
+        # Replacing the image leaves the previous upload unreferenced — remove it
+        # from storage so it does not waste space (shared files are kept).
+        if body.image is not None and body.image != existing["image"]:
+            delete_media_if_unreferenced(cur, existing["image"])
         return {"ok": True}
     finally:
         conn.close()
@@ -92,9 +99,17 @@ def update_slide(slide_id: int, body: SlideUpdate, user=Depends(require_admin)):
 def delete_slide(slide_id: int, user=Depends(require_admin)):
     conn, cur = admin_cursor()
     try:
-        cur.execute("DELETE FROM homepage_slides WHERE id=%s", (slide_id,))
-        if cur.rowcount == 0:
+        cur.execute("SELECT image FROM homepage_slides WHERE id=%s", (slide_id,))
+        slide = cur.fetchone()
+        if not slide:
             raise HTTPException(404, detail="Слайд не знайдено")
+
+        cur.execute("DELETE FROM homepage_slides WHERE id=%s", (slide_id,))
+
+        # The slide was a reference holder for its image; once it is gone the
+        # file is deleted too (unless a product or another slide still uses it),
+        # so removing a slide never leaves dead files behind.
+        delete_media_if_unreferenced(cur, slide["image"])
         return {"ok": True}
     finally:
         conn.close()
