@@ -89,6 +89,18 @@ _LIST_SQL = {
 }
 
 
+def _mapping_conflict_target(kind: str, supplier_fk: str) -> str:
+    """Return the real uniqueness key for an import mapping upsert.
+
+    Attribute mappings are scoped by ``(supplier_attribute_id, category_id)``
+    since migration 034.  A conflict target on supplier_attribute_id alone
+    does not match that constraint and PostgreSQL rejects the statement.
+    """
+    if kind == "attributes":
+        return f"{supplier_fk}, category_id"
+    return supplier_fk
+
+
 def _list_sql_or_404(kind: str):
     if kind not in _LIST_SQL:
         raise HTTPException(status_code=404, detail="Невідомий тип відповідностей")
@@ -1660,7 +1672,7 @@ def create_mapping(kind: str, body: MappingCreate, user: dict = Depends(require_
         cur.execute(
             f"""INSERT INTO {table} ({iv_cols})
                 VALUES ({iv_vals})
-                ON CONFLICT ({s_fk}) DO UPDATE
+                ON CONFLICT ({_mapping_conflict_target(kind, s_fk)}) DO UPDATE
                     SET {up_sets}
                 RETURNING id, (xmax = 0) AS inserted""",
             iv_params,
