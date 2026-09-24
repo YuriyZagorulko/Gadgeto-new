@@ -5,7 +5,13 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, qs } from '@/lib/api';
 import { buildProductListApiParams, buildProductListPath } from '@/lib/productFilters';
-import { formatPrice, formatDateTime, PRODUCT_STATUSES, PRODUCT_STATUS_LABELS, STOCK_STATUS_LABELS } from '@/lib/format';
+import {
+  formatDateTime,
+  formatPrice,
+  PRODUCT_STATUSES,
+  PRODUCT_STATUS_LABELS,
+  STOCK_STATUS_LABELS,
+} from '@/lib/format';
 import {
   PageHeader, Table, Th, Td, Badge, Button, Input, Select, Pagination,
   LoadingState, ErrorState, EmptyState, ConfirmDialog, useToast,
@@ -30,6 +36,19 @@ const DEFAULT_PER_PAGE = 25;
 function parsePositiveInt(v: string | null, fallback: number): number {
   const n = v ? parseInt(v, 10) : NaN;
   return Number.isFinite(n) && n >= 1 ? n : fallback;
+}
+
+function StockQuantityLabel({
+  status,
+  quantity,
+}: {
+  status: string;
+  quantity: number | null;
+}) {
+  if (quantity === null) return null;
+  if (status === 'in_stock' && quantity === 0) return null;
+  const label = `${quantity} шт.`;
+  return <div className="text-xs text-gray-400 mt-0.5 tabular-nums">{label}</div>;
 }
 
 export default function ProductsPage() {
@@ -398,7 +417,7 @@ function ProductsInner() {
                   <Badge tone={r.stock_status === 'in_stock' ? 'green' : r.stock_status === 'pre_order' ? 'blue' : 'red'}>
                     {STOCK_STATUS_LABELS[r.stock_status] || r.stock_status}
                   </Badge>
-                  {r.stock_qty !== null && <div className="text-xs text-gray-400 mt-0.5 tabular-nums">{r.stock_qty} шт.</div>}
+                  <StockQuantityLabel status={r.stock_status} quantity={r.stock_qty} />
                 </Td>
                 <Td><Badge tone={r.status === 'PUBLISHED' ? 'green' : r.status === 'ARCHIVED' ? 'gray' : 'yellow'}>{PRODUCT_STATUS_LABELS[r.status] || r.status}</Badge></Td>
                 <Td className="whitespace-nowrap text-xs text-gray-500 tabular-nums">{formatDateTime(r.updated_at)}</Td>

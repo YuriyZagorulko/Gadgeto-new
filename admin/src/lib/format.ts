@@ -27,6 +27,19 @@ export function formatDate(value?: string | null): string {
   return d.toLocaleDateString('uk-UA');
 }
 
+/**
+ * Some suppliers expose availability as a boolean but no exact quantity.
+ * In that case `in_stock + 0` means "quantity unknown", not "zero units".
+ */
+export function formatStockQuantity(
+  stockStatus: string,
+  stockQty: number | null | undefined,
+): string | null {
+  if (stockQty === null || stockQty === undefined) return null;
+  if (stockStatus === 'in_stock' && stockQty === 0) return null;
+  return `${stockQty} шт.`;
+}
+
 export const PRODUCT_STATUS_LABELS: Record<string, string> = {
   DRAFT: 'Чернетка',
   PUBLISHED: 'Опубліковано',

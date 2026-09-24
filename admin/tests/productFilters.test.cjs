@@ -21,6 +21,10 @@ const {
   buildProductListApiParams,
   buildProductListPath,
 } = require('../src/lib/productFilters.ts');
+const {
+  formatStockQuantity,
+  STOCK_STATUS_LABELS,
+} = require('../src/lib/format.ts');
 
 function searchParams(path) {
   return new URL(path, 'http://admin.local').searchParams;
@@ -112,4 +116,21 @@ test('pagination and reset preserve or remove supplier exactly as requested', ()
   assert.equal(reset.get('page'), null);
   assert.equal(reset.get('sort'), 'name');
   assert.equal(reset.get('order'), 'asc');
+});
+
+// ── Product stock presentation ───────────────────────────────────────────────
+
+test('in_stock with unknown zero quantity hides the misleading 0 units label', () => {
+  assert.equal(STOCK_STATUS_LABELS.in_stock, 'В наявності');
+  assert.equal(formatStockQuantity('in_stock', 0), null);
+});
+
+test('in_stock with a known positive quantity displays that quantity', () => {
+  assert.equal(STOCK_STATUS_LABELS.in_stock, 'В наявності');
+  assert.equal(formatStockQuantity('in_stock', 5), '5 шт.');
+});
+
+test('out_of_stock keeps its existing status and positive quantity presentation', () => {
+  assert.equal(STOCK_STATUS_LABELS.out_of_stock, 'Немає в наявності');
+  assert.equal(formatStockQuantity('out_of_stock', 5), '5 шт.');
 });
