@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, qs } from '@/lib/api';
+import { buildProductListApiParams, buildProductListPath } from '@/lib/productFilters';
 import { formatPrice, formatDateTime, PRODUCT_STATUSES, PRODUCT_STATUS_LABELS, STOCK_STATUS_LABELS } from '@/lib/format';
 import {
   PageHeader, Table, Th, Td, Badge, Button, Input, Select, Pagination,
@@ -87,6 +88,7 @@ function ProductsInner() {
       search: sp.get('search') || '',
       categoryId: sp.get('category_id') || '',
       brandId: sp.get('brand_id') || '',
+      supplierId: sp.get('supplier_id') || '',
       status: sp.get('status') || '',
       stock: sp.get('stock') || '',
       noImage: sp.get('no_image') === '1',
@@ -98,14 +100,7 @@ function ProductsInner() {
   /** Commit a partial state change to the URL. All other params stay intact. */
   const commit = useCallback(
     (updates: Record<string, string | number | boolean | undefined>, resetPage = false) => {
-      const next = new URLSearchParams(spString);
-      for (const [k, v] of Object.entries(updates)) {
-        if (v === undefined || v === null || v === '' || v === false) next.delete(k);
-        else next.set(k, String(v));
-      }
-      if (resetPage) next.delete('page');
-      const query = next.toString();
-      router.push(query ? `/products?${query}` : '/products', { scroll: false });
+      router.push(buildProductListPath(spString, updates, resetPage), { scroll: false });
     },
     [spString, router],
   );
@@ -114,17 +109,21 @@ function ProductsInner() {
   const [searchDraft, setSearchDraft] = useState(q.search);
   const [categoryDraft, setCategoryDraft] = useState(q.categoryId);
   const [brandDraft, setBrandDraft] = useState(q.brandId);
+  const [supplierDraft, setSupplierDraft] = useState(q.supplierId);
   const [statusDraft, setStatusDraft] = useState(q.status);
   const [stockDraft, setStockDraft] = useState(q.stock);
   const [noImageDraft, setNoImageDraft] = useState(q.noImage);
   const [noPriceDraft, setNoPriceDraft] = useState(q.noPrice);
 
   /* Re-sync drafts when committed filters change (e.g. browser back/forward). */
-  const committedFiltersKey = JSON.stringify([q.search, q.categoryId, q.brandId, q.status, q.stock, q.noImage, q.noPrice]);
+  const committedFiltersKey = JSON.stringify([
+    q.search, q.categoryId, q.brandId, q.supplierId, q.status, q.stock, q.noImage, q.noPrice,
+  ]);
   useEffect(() => {
     setSearchDraft(q.search);
     setCategoryDraft(q.categoryId);
     setBrandDraft(q.brandId);
+    setSupplierDraft(q.supplierId);
     setStatusDraft(q.status);
     setStockDraft(q.stock);
     setNoImageDraft(q.noImage);
@@ -137,6 +136,7 @@ function ProductsInner() {
   const [error, setError] = useState('');
   const [cats, setCats] = useState<Opt[]>([]);
   const [brands, setBrands] = useState<Opt[]>([]);
+  const [suppliers, setSuppliers] = useState<Opt[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [confirm, setConfirm] = useState<{ kind: 'bulk-archive' | 'delete' | 'bulk-delete'; ids: number[] } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -146,18 +146,14 @@ function ProductsInner() {
     api.get<{ items: Opt[] }>('/categories').then((d) => setCats(d.items || [])).catch(() => {});
     api.get<ListResp & { items: Opt[] }>('/brands' + qs({ per_page: 100 }))
       .then((d) => setBrands((d.items as unknown as Opt[]) || [])).catch(() => {});
+    api.get<{ items: Opt[] }>('/suppliers' + qs({ per_page: 100 }))
+      .then((d) => setSuppliers(d.items || [])).catch(() => {});
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    api.get<ListResp>('/products' + qs({
-      page: q.page, per_page: q.perPage, search: q.search || undefined,
-      category_id: q.categoryId || undefined, brand_id: q.brandId || undefined,
-      status: q.status || undefined, stock: q.stock || undefined,
-      no_image: q.noImage || undefined, no_price: q.noPrice || undefined,
-      sort: q.sort || undefined, order: q.sort ? q.order : undefined,
-    }))
+    api.get<ListResp>('/products' + qs(buildProductListApiParams(q)))
       .then((d) => { if (!cancelled) { setData(d); setSelected(new Set()); } })
       .catch((e) => { if (!cancelled) setError(e.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -182,6 +178,7 @@ function ProductsInner() {
       search: searchDraft.trim() || undefined,
       category_id: categoryDraft || undefined,
       brand_id: brandDraft || undefined,
+      supplier_id: supplierDraft || undefined,
       status: statusDraft || undefined,
       stock: stockDraft || undefined,
       no_image: noImageDraft || undefined,
@@ -189,11 +186,12 @@ function ProductsInner() {
     }, true);
   };
   const resetFilters = () => {
-    setSearchDraft(''); setCategoryDraft(''); setBrandDraft(''); setStatusDraft('');
-    setStockDraft(''); setNoImageDraft(false); setNoPriceDraft(false);
+    setSearchDraft(''); setCategoryDraft(''); setBrandDraft(''); setSupplierDraft('');
+    setStatusDraft(''); setStockDraft(''); setNoImageDraft(false); setNoPriceDraft(false);
     commit({
       search: undefined, category_id: undefined, brand_id: undefined,
-      status: undefined, stock: undefined, no_image: undefined, no_price: undefined,
+      supplier_id: undefined, status: undefined, stock: undefined,
+      no_image: undefined, no_price: undefined,
     }, true);
   };
 
@@ -262,7 +260,7 @@ function ProductsInner() {
       />
 
       {/* Filters */}
-      <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
+      <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-3 items-end">
         <div className="lg:col-span-2">
           <label className="block text-xs text-gray-500 mb-1">Пошук (назва / артикул)</label>
           <Input value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)}
@@ -280,6 +278,15 @@ function ProductsInner() {
           <Select value={brandDraft} onChange={(e) => setBrandDraft(e.target.value)}>
             <option value="">Усі бренди</option>
             {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </Select>
+        </div>
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Постачальник</label>
+          <Select value={supplierDraft} onChange={(e) => setSupplierDraft(e.target.value)}>
+            <option value="">Усі постачальники</option>
+            {suppliers.map((supplier) => (
+              <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
+            ))}
           </Select>
         </div>
         <div>

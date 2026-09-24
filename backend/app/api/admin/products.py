@@ -53,8 +53,8 @@ SORT_COLUMNS = {
 @router.get("/products")
 def list_products(page: int = Query(1,ge=1), per_page: int = Query(20,ge=1,le=100),
     search: Optional[str] = None, category_id: Optional[int] = None,
-    brand_id: Optional[int] = None, status: Optional[str] = None,
-    stock: Optional[str] = None,
+    brand_id: Optional[int] = None, supplier_id: Optional[int] = Query(None, ge=1),
+    status: Optional[str] = None, stock: Optional[str] = None,
     no_image: bool = False, no_price: bool = False,
     sort: Optional[str] = Query(None, pattern="^(" + "|".join(SORT_COLUMNS) + ")$"),
     order: str = Query("desc", pattern="^(asc|desc)$"),
@@ -70,6 +70,8 @@ def list_products(page: int = Query(1,ge=1), per_page: int = Query(20,ge=1,le=10
             params.append(category_id)
         if brand_id:
             conds.append("p.brand_id=%s"); params.append(brand_id)
+        if supplier_id is not None:
+            conds.append("p.supplier_id=%s"); params.append(supplier_id)
         if status:
             conds.append("p.status=%s"); params.append(status)
         if stock == "in_stock": conds.append("p.stock_status='in_stock'")
