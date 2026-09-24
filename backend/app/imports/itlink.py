@@ -152,7 +152,11 @@ class ITLinkImporter:
             name = offer.findtext("name", "") or ""
             vendor = offer.findtext("vendor", "") or ""
             picture = offer.findtext("picture", "") or ""
-            available = (offer.findtext("available", "") or "").strip()
+            available = (
+                offer.get("available")
+                or offer.findtext("available", "")
+                or ""
+            ).strip().lower()
 
             # Resolve category BEFORE price calculation.
             # Strictly ID-based, supplier-scoped: supplier + categoryId ->

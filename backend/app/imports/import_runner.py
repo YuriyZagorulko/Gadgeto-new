@@ -124,7 +124,8 @@ def _upsert_supplier_snapshot(cur, supplier_id: int, product_id: int,
     set_clause = ", ".join(f"{k}=EXCLUDED.{k}" for k in snap)
     if set_clause:
         set_clause += ", "
-    set_clause += ("product_id=EXCLUDED.product_id, last_seen_at=NOW(), "
+    set_clause += ("last_stock=EXCLUDED.last_stock, "
+                   "product_id=EXCLUDED.product_id, last_seen_at=NOW(), "
                    "is_removed_from_feed=FALSE, updated_at=NOW()")
     if "last_import_job_id" in cols:
         set_clause += ", last_import_job_id=EXCLUDED.last_import_job_id"

@@ -168,6 +168,32 @@ def test_create_inserts_snapshot():
                for s, _ in cur.statements)
 
 
+def test_snapshot_upsert_refreshes_last_stock():
+    cur = RecordingCursor()
+
+    runner_mod._upsert_supplier_snapshot(
+        cur, supplier_id=1, product_id=5,
+        prod=_product(in_stock=True), job_id=100,
+    )
+    runner_mod._upsert_supplier_snapshot(
+        cur, supplier_id=1, product_id=5,
+        prod=_product(in_stock=False), job_id=101,
+    )
+
+    snapshot_inserts = [
+        (sql, params) for sql, params in cur.statements
+        if sql.startswith("INSERT INTO supplier_products")
+    ]
+    assert len(snapshot_inserts) == 2
+    for (sql, params), expected_stock in zip(snapshot_inserts, (1, 0)):
+        assert "last_stock=EXCLUDED.last_stock" in sql
+        assert "last_import_job_id=EXCLUDED.last_import_job_id" in sql
+        assert "SKU-1" in params
+        assert params[-2] == expected_stock
+    assert snapshot_inserts[0][1][-1] == 100
+    assert snapshot_inserts[1][1][-1] == 101
+
+
 def test_update_still_rewrites_categories_attributes_images():
     prod = _product(attributes=[("Color", "Red")],
                     images=["http://x.test/a.jpg"])

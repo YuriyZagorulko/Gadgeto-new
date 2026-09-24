@@ -2,9 +2,12 @@
 import ast
 import importlib.util
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
-_ITLINK_PATH = str(Path(__file__).resolve().parents[2] / "backend/app/imports/itlink.py")
+import psycopg2
+
+_ITLINK_PATH = str(Path(__file__).resolve().parents[1] / "app/imports/itlink.py")
 
 
 def test_category_path_assigned_before_use():
@@ -95,3 +98,165 @@ def test_itlink_import_stats_alias():
     s = ImportStats()
     s.record_unmapped_category("Test")
     assert s.has_unmapped is True
+
+
+# ── Availability regression tests (real IT-Link XML contract) ────────────────
+
+
+class _MappedCategoryResolver:
+    def resolve_category(self, external_id=None):
+        return "Тестова категорія"
+
+
+def _offer_xml(
+    offer_id,
+    vendor_code,
+    *,
+    available_attr=None,
+    available_child=None,
+    params=(),
+):
+    available_attribute = (
+        "" if available_attr is None else f' available="{available_attr}"'
+    )
+    available_element = (
+        "" if available_child is None else f"<available>{available_child}</available>"
+    )
+    param_xml = "".join(
+        f'<param name="{name}">{value}</param>' for name, value in params
+    )
+    return f"""
+      <offer id="{offer_id}"{available_attribute}>
+        <vendorCode>{vendor_code}</vendorCode>
+        <name>Test product {offer_id}</name>
+        <vendor>Test Brand</vendor>
+        <price>100</price>
+        <rrp>0</rrp>
+        <currencyId>UAH</currencyId>
+        <categoryId>category-1</categoryId>
+        {available_element}
+        {param_xml}
+      </offer>
+    """
+
+
+def _parse_itlink_products(monkeypatch, offers_xml):
+    spec = importlib.util.spec_from_file_location(
+        "_test_itlink_availability", _ITLINK_PATH
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def no_database_access(*args, **kwargs):
+        raise AssertionError("IT-Link availability tests must not access the database")
+
+    monkeypatch.setattr(psycopg2, "connect", no_database_access)
+    monkeypatch.setattr(
+        module,
+        "process_attribute",
+        lambda name, value, category_id=None: (name, value),
+    )
+    monkeypatch.setattr(module, "calculate_price", lambda *args, **kwargs: 100)
+    monkeypatch.setattr(module, "calculate_old_price", lambda *args, **kwargs: None)
+    monkeypatch.setattr(module, "find_markup_multiplier", lambda *args, **kwargs: 1.0)
+    monkeypatch.setattr(
+        module,
+        "generate_product_seo",
+        lambda *args, **kwargs: {
+            "seo_title": "",
+            "meta_description": "",
+            "focus_keyphrase": "",
+        },
+    )
+
+    feed = f"""<?xml version="1.0" encoding="utf-8"?>
+    <yml_catalog>
+      <shop>
+        <categories>
+          <category id="category-1">Test category</category>
+        </categories>
+        <offers>{offers_xml}</offers>
+      </shop>
+    </yml_catalog>
+    """
+    tree = ET.ElementTree(ET.fromstring(feed))
+    importer = module.ITLinkImporter(
+        feed_path="unused",
+        resolver=_MappedCategoryResolver(),
+    )
+    return list(importer.parse_offers(tree))
+
+
+def test_available_attribute_true_without_child_is_in_stock(monkeypatch):
+    products = _parse_itlink_products(
+        monkeypatch,
+        _offer_xml("1", "SKU-1", available_attr="true"),
+    )
+
+    assert len(products) == 1
+    assert products[0].in_stock is True
+
+
+def test_available_attribute_false_without_child_is_out_of_stock(monkeypatch):
+    products = _parse_itlink_products(
+        monkeypatch,
+        _offer_xml("2", "SKU-2", available_attr="false"),
+    )
+
+    assert len(products) == 1
+    assert products[0].in_stock is False
+
+
+def test_mixed_available_attributes_are_normalized_correctly(monkeypatch):
+    products = _parse_itlink_products(
+        monkeypatch,
+        _offer_xml("1", "SKU-1", available_attr="true")
+        + _offer_xml("2", "SKU-2", available_attr="true")
+        + _offer_xml("3", "SKU-3", available_attr="false"),
+    )
+
+    assert len(products) == 3
+    assert sum(product.in_stock is True for product in products) == 2
+    assert sum(product.in_stock is False for product in products) == 1
+
+
+def test_child_available_element_remains_supported_as_fallback(monkeypatch):
+    products = _parse_itlink_products(
+        monkeypatch,
+        _offer_xml("fallback", "SKU-FALLBACK", available_child="true"),
+    )
+
+    assert len(products) == 1
+    assert products[0].in_stock is True
+
+
+def test_packaging_quantity_params_do_not_become_stock(monkeypatch):
+    products = _parse_itlink_products(
+        monkeypatch,
+        _offer_xml(
+            "packaging",
+            "SKU-PACKAGING",
+            available_attr="true",
+            params=(
+                ("Кількість у ящику, шт", "0"),
+                ("Кількість у коробці, шт", "0"),
+            ),
+        ),
+    )
+
+    assert len(products) == 1
+    product = products[0]
+    assert product.in_stock is True
+    assert "stock_qty" not in product.to_dict()
+    assert dict(product.attributes)["Кількість у ящику, шт"] == "0"
+    assert dict(product.attributes)["Кількість у коробці, шт"] == "0"
+
+
+def test_missing_available_is_not_treated_as_in_stock(monkeypatch):
+    products = _parse_itlink_products(
+        monkeypatch,
+        _offer_xml("missing", "SKU-MISSING"),
+    )
+
+    assert len(products) == 1
+    assert products[0].in_stock is False
