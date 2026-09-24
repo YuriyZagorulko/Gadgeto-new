@@ -94,11 +94,17 @@ class ExportSelectionEmpty(Exception):
 def _flush_commercial_updates(ctx: dict) -> None:
     """Send accumulated price/stock updates to Rozetka in batches.
 
-    Each item is sent via PUT /items/mass-update (already supports
-    multiple items).  Per-item errors from the API are mapped back to
-    individual listing updates.
+    Rozetka does not apply an item of PUT /items/mass-update at all (price
+    AND stock) when its price change is considered atypical, even though the
+    batch may look successful.  To keep availability independent of price
+    validation, commercial changes are sent as TWO independent queues:
 
-    Must be called after the main product loop completes.
+      * stock updates -> ``{item_rz_id, stock_quantity}`` (no ``price``);
+      * price updates -> ``{item_rz_id, price}`` (no ``stock_quantity``).
+
+    ``commercial_hash`` is persisted only when every required part was
+    accepted; otherwise the listing is marked ERROR and retried on the next
+    export.  ``isIgnoreCheck`` stays 0 (validation enabled).
     """
     pending = ctx.get("_pending_commercial", [])
     if not pending:
@@ -107,66 +113,107 @@ def _flush_commercial_updates(ctx: dict) -> None:
     cur = ctx["cur"]
     batch_size = MASS_UPDATE_BATCH_SIZE
     from app.channels.rozetka.api import RozetkaMassUpdateError
-    for start in range(0, len(pending), batch_size):
-        batch = pending[start:start + batch_size]
-        items = []
-        for entry in batch:
-            items.append({
-                "item_rz_id": int(entry["rz_item_id"]),
-                "price": int(round(float(entry["price"]))),
-                "stock_quantity": int(entry["stock_qty"] or 0),
-            })
+
+    stock_entries = [e for e in pending if e.get("need_stock")]
+    price_entries = [e for e in pending if e.get("need_price")]
+
+    # Per-listing acceptance tracker: one entry may require a stock-only,
+    # a price-only, or both updates (two independent requests).
+    track: dict = {}
+    for e in pending:
+        track[e["listing_id"]] = {
+            "need_stock": e.get("need_stock"),
+            "need_price": e.get("need_price"),
+            "stock_ok": not e.get("need_stock"),
+            "price_ok": not e.get("need_price"),
+            "error": None,
+        }
+
+    def _send(entries, build_item):
+        """Dispatch one queue (possibly chunked); return (errors_by_rz,
+        fatal_error_str_or_None)."""
+        if not entries:
+            return {}, None
+        items = [it for it in (build_item(e) for e in entries) if it is not None]
+        if not items:
+            return {}, None
         try:
             adapter._client.mass_update_price_stock(items)
-            # Entire batch succeeded — write commercial_hash for every item.
-            for entry in batch:
-                cur.execute(
-                    "UPDATE channel_listings SET commercial_hash=%s, updated_at=NOW() WHERE id=%s",
-                    (entry["commercial_hash"], entry["listing_id"]),
-                )
+            return {}, None
         except RozetkaMassUpdateError as exc:
-            errors_by_rz = exc.errors_by_item or {}
-            for entry in batch:
-                rz_str = str(entry["rz_item_id"])
-                error_detail = errors_by_rz.get(rz_str)
-                if error_detail is None:
-                    cur.execute(
-                        "UPDATE channel_listings SET commercial_hash=%s, updated_at=NOW() WHERE id=%s",
-                        (entry["commercial_hash"], entry["listing_id"]),
-                    )
-                else:
-                    reasons = []
-                    if isinstance(error_detail, dict):
-                        reasons = error_detail.get("reason") or []
-                    msg = "; ".join(str(r) for r in reasons)[:2000]
-                    cur.execute(
-                        "UPDATE channel_listings SET sync_status='ERROR'::channelsyncstatus,"
-                        " last_error_type='validation', last_error_message=%s, updated_at=NOW() WHERE id=%s",
-                        (msg or "batch update rejected", entry["listing_id"]),
-                    )
-                    logger.warning(
-                        "Batch commercial update failed for rz_item_id=%s sku=%s: %s",
-                        rz_str, entry.get("sku") or "?", msg,
-                    )
+            return exc.errors_by_item or {}, None
         except Exception as exc:
             etype, _retryable = ctx["classify"](exc)
-            message = str(exc)[:2000]
-            logger.warning(
-                "Batch commercial update failed for %d items: type=%s error=%s",
-                len(batch), etype, message,
+            return {}, f"{etype}: {str(exc)[:2000]}"
+
+    def _apply(entries, errors, fatal, ok_key):
+        for e in entries:
+            st = track[e["listing_id"]]
+            rz_str = str(e["rz_item_id"])
+            if fatal:
+                st[ok_key] = False
+                st["error"] = st["error"] or fatal
+            elif rz_str in errors:
+                st[ok_key] = False
+                detail = errors[rz_str]
+                reasons = (detail.get("reason") or []
+                           if isinstance(detail, dict) else [])
+                msg = "; ".join(str(r) for r in reasons)[:2000]
+                st["error"] = st["error"] or (msg or "batch update rejected")
+            else:
+                st[ok_key] = True
+
+    # Queue 1 — stock only (NO price).  Availability must never be blocked
+    # by price validation.
+    for start in range(0, len(stock_entries), batch_size):
+        batch = stock_entries[start:start + batch_size]
+        errors, fatal = _send(batch, lambda e: {
+            "item_rz_id": int(e["rz_item_id"]),
+            "stock_quantity": int(e["stock_qty"] or 0),
+        })
+        _apply(batch, errors, fatal, "stock_ok")
+
+    # Queue 2 — price only (NO stock).
+    for start in range(0, len(price_entries), batch_size):
+        batch = price_entries[start:start + batch_size]
+        errors, fatal = _send(batch, lambda e: {
+            "item_rz_id": int(e["rz_item_id"]),
+            "price": int(round(float(e["price"]))),
+        })
+        _apply(batch, errors, fatal, "price_ok")
+
+    for e in pending:
+        st = track[e["listing_id"]]
+        fully_done = st["stock_ok"] and st["price_ok"] and not st["error"]
+        if fully_done:
+            cur.execute(
+                "UPDATE channel_listings SET commercial_hash=%s, updated_at=NOW() WHERE id=%s",
+                (e["commercial_hash"], e["listing_id"]),
             )
-            for entry in batch:
-                cur.execute(
-                    "UPDATE channel_listings SET sync_status='ERROR'::channelsyncstatus,"
-                    " last_error_type=%s, last_error_message=%s, updated_at=NOW() WHERE id=%s",
-                    (etype, message, entry["listing_id"]),
-                )
+        else:
+            msg = st["error"] or "commercial update not applied"
+            cur.execute(
+                "UPDATE channel_listings SET sync_status='ERROR'::channelsyncstatus,"
+                " last_error_type='validation', last_error_message=%s, updated_at=NOW() WHERE id=%s",
+                (msg, e["listing_id"]),
+            )
+            logger.warning(
+                "Batch commercial update failed for rz_item_id=%s sku=%s: %s",
+                e["rz_item_id"], e.get("sku") or "?", msg,
+            )
     ctx["_pending_commercial"] = []
 
 def _enqueue_commercial(ctx: dict, listing_id: int, rz_item_id: int,
                         sku: str, price: float, stock_qty: int,
-                        commercial_hash: str) -> None:
+                        commercial_hash: str, *,
+                        need_stock: bool = True,
+                        need_price: bool = True) -> None:
     """Record one price/stock update for later batch dispatch.
+
+    ``need_stock`` / ``need_price`` decide whether the flush sends this
+    entry as a stock-only item (``{item_rz_id, stock_quantity}``), a
+    price-only item, or both.  Stock-only items never carry ``price`` so
+    Rozetka's (atypical-)price validation cannot block the stock update.
 
     Only enqueues if ``rz_item_id`` is a valid positive integer.
     Invalid identifiers (None, "None", empty string, etc.) are silently
@@ -191,7 +238,113 @@ def _enqueue_commercial(ctx: dict, listing_id: int, rz_item_id: int,
         "price": price,
         "stock_qty": stock_qty,
         "commercial_hash": commercial_hash,
+        "need_stock": need_stock,
+        "need_price": need_price,
     })
+def _desired_stock_from_product(product: dict) -> int:
+    """Desired Rozetka stock_quantity for stock-only reconciliation.
+
+    Uses the canonical ``rozetka_stock_quantity`` rule on a minimal
+    stock-only transform derived straight from the product row, so a
+    reconciliation does NOT depend on building the full content/pricing
+    transform (which may be blocked by content validation).
+    """
+    return rozetka_stock_quantity({
+        "product_status": product.get("status"),
+        "stock_status": product.get("stock_status"),
+        "stock_qty": product.get("stock_qty"),
+    })
+
+
+def _reconcile_stock_only(ctx: dict, listing: dict, product: dict) -> bool:
+    """Enqueue a stock-only update when the bulk remote snapshot shows a
+    different Rozetka stock for this listing.
+
+    Content validation is deliberately NOT a prerequisite: a product whose
+    content cannot be synced (HIDDEN, out_of_stock, DUPLICATE_EXTERNAL_PARAM,
+    invalid params, …) must still be deactivated on Rozetka via
+    ``stock_quantity=0``.  No request is sent:
+
+      * when ``rz_item_id`` is unknown;
+      * when the remote snapshot lacks the item (nothing to compare);
+      * when the remote stock already equals the desired value.
+
+    ``commercial_hash`` is intentionally the listing's STORED value: for a
+    content-blocked product we must not claim a fresh full commercial sync —
+    the stock correction is recorded, while content stays unsynchronized.
+
+    Returns True when a stock-only operation was enqueued.
+    """
+    rz_str = str(listing.get("rz_item_id") or "").strip()
+    if not rz_str:
+        return False
+    desired = _desired_stock_from_product(product)
+    remote_info = (ctx.get("remote_rz_map") or {}).get(rz_str)
+    if remote_info is None:
+        return False
+    remote_stock = remote_info.get("stock_quantity")
+    if remote_stock is None:
+        return False
+    if int(remote_stock) == int(desired):
+        return False  # already reconciled — no unnecessary request
+    _enqueue_commercial(
+        ctx, listing["id"], int(rz_str),
+        product.get("sku") or "",
+        0.0,  # price is NOT part of a stock-only reconciliation
+        desired, listing.get("commercial_hash"),
+        need_stock=True,
+        need_price=False,
+    )
+    return True
+
+
+def _persist_resolved_rz_item_id(ctx: dict, listing: dict) -> None:
+    """Best-effort, idempotent backfill of a legacy listing's rz_item_id.
+
+    Legacy listings may only store the Rozetka internal ``item_id`` in
+    ``external_id`` (``rz_item_id`` was added later).  Resolve
+    ``external_id -> rz_item_id`` purely from the already-loaded bulk
+    /goods/all maps — NO extra HTTP.  This must happen BEFORE content
+    validation can skip the product, so that stock reconciliation does not
+    depend on content validation.
+
+    Never overwrites an existing ``rz_item_id``; never creates a listing;
+    failures are logged so a missing identifier stays observable.
+    """
+    if listing.get("rz_item_id"):
+        return  # existing identifier — keep it untouched
+    ext = str(listing.get("external_id") or "").strip()
+    if not ext:
+        return
+    bulk_item_map = ctx.get("bulk_item_map")
+    bulk_rz_map = ctx.get("bulk_rz_map")
+    bulk_article_map = ctx.get("bulk_article_map")
+    # Bulk maps exist only when the paginated GET /goods/all succeeded;
+    # empty maps are valid (they simply contain no matches).
+    if bulk_item_map is None or bulk_rz_map is None or bulk_article_map is None:
+        return
+    try:
+        refs = ctx["adapter"].resolve_from_bulk_maps(
+            ext, "", bulk_item_map, bulk_rz_map, bulk_article_map)
+    except Exception as exc:
+        logger.warning(
+            "rz_item_id backfill failed for listing_id=%s external_id=%s: %s",
+            listing["id"], ext, exc)
+        return
+    new_rz = refs.get("rz_item_id")
+    if new_rz is None:
+        logger.info(
+            "rz_item_id not found in bulk maps: listing_id=%s external_id=%s",
+            listing["id"], ext)
+        return
+    ctx["cur"].execute(
+        "UPDATE channel_listings SET rz_item_id=%s, updated_at=NOW() "
+        "WHERE id=%s AND rz_item_id IS NULL",
+        (str(new_rz), listing["id"]),
+    )
+    listing["rz_item_id"] = str(new_rz)
+
+
 def apply_product_result(progress: dict, status: str) -> str:
     """Accumulate one product outcome into the run progress; returns the
     log word (uk).
@@ -737,6 +890,13 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
     # ── 1. Upsert listing ───────────────────────────────────────────────
     listing = upsert_listing_pending(ctx["cur"], ctx["channel_id"], product_id)
 
+    # Stock reconciliation must work even for content-validation-blocked
+    # products.  Legacy item_id-only listings first need their rz_item_id
+    # backfilled from the already-loaded bulk /goods/all maps — do this
+    # BEFORE any 'skipped' return so resolution is never skipped.
+    if listing.get("external_id") and not listing.get("rz_item_id"):
+        _persist_resolved_rz_item_id(ctx, listing)
+
     # ── 2. Validation (includes _load_product_data) ─────────────────────
     validation = _validate_with_ctx(ctx, product_id)
     issues = validation.get("issues", [])
@@ -757,6 +917,14 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
         )
         if not (listing.get("external_id") and has_hidden_issue
                 and len(error_issues) == 1):
+            # Content validation blocks the CONTENT sync, but stock
+            # reconciliation must still run (HIDDEN / out_of_stock / actual
+            # stock drift) — a locally-unavailable product must stop being
+            # purchasable on Rozetka.  Content blockers (PRODUCT_NOT_PUBLISHED,
+            # DUPLICATE_EXTERNAL_PARAM, invalid params, …) do not gate stock.
+            block_product = validation.get("product_data")
+            if block_product is not None:
+                _reconcile_stock_only(ctx, listing, block_product)
             return {"product_id": product_id, "sku": v_sku, "name": v_name,
                     "status": "skipped", "reason": reason,
                     "issues": _summarize_validation_issues(error_issues, v_cat)}
@@ -899,6 +1067,8 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
                             float(transformed.get("export_price") or 0),
                             s["stock_quantity"],
                             commercial_hash,
+                            need_stock=("stock" in remote_drift_fields),
+                            need_price=("price" in remote_drift_fields),
                         )
                         return {"product_id": product_id, "sku": sku,
                                 "status": "updated",
@@ -932,6 +1102,8 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
                     float(transformed.get("export_price") or 0),
                     s["stock_quantity"],
                     commercial_hash,
+                    need_stock=("stock" in remote_drift_fields),
+                    need_price=("price" in remote_drift_fields),
                 )
                 return {"product_id": product_id, "sku": sku,
                         "status": "updated",
@@ -1144,6 +1316,7 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
                 "reason": "EMPTY_PARAMS: params=[]",
                 "operation": operation}
 
+    content_error = None
     try:
         if operation == "create":
             # payload already built above
@@ -1178,70 +1351,94 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
             })
             external_id = pushed["external_id"]
             created_now = adopted       # content refresh of a legacy item
+    except Exception as exc:
+        # A failed CONTENT update must NOT prevent the stock-only
+        # reconciliation below: the batch flush runs independently and
+        # availability has to be decoupled from content validation.
+        content_error = exc
 
-        # Commercial state: a fresh CREATE already carries price &
-        # stock_quantity in its documented body.  Updates (incl. adopted
-        # items) sync commercial state explicitly because
-        # mass-update-basic-data has no price fields.
-        commercial_warning = None
-        if not created_now:
-            # Use the resolved rz_item_id from this export, falling back to
-            # a previously persisted value (e.g. from a post-CREATE lookup
-            # or an earlier resolve_external_ref that succeeded).
-            rz_for_stock = (refs.get("rz_item_id")
-                            if refs.get("rz_item_id") is not None
-                            else listing.get("rz_item_id"))
-            if rz_for_stock is None:
-                commercial_warning = ("Ціну/залишок не оновлено: товар ще не "
-                                      "отримав rz_item_id від Rozetka")
+    # ── Commercial state — INDEPENDENT of the content result ─────────
+    # A fresh CREATE already carries price & stock_quantity in its
+    # documented body.  Updates (incl. adopted items) sync commercial state
+    # explicitly because mass-update-basic-data has no price fields.
+    commercial_warning = None
+    if not created_now:
+        # Use the resolved rz_item_id from this export, falling back to
+        # a previously persisted value (e.g. from a post-CREATE lookup
+        # or an earlier resolve_external_ref that succeeded).
+        rz_for_stock = (refs.get("rz_item_id")
+                        if refs.get("rz_item_id") is not None
+                        else listing.get("rz_item_id"))
+        if rz_for_stock is None:
+            commercial_warning = ("Ціну/залишок не оновлено: товар ще не "
+                                  "отримав rz_item_id від Rozetka")
+            logger.info("%s sku=%s product_id=%s", commercial_warning,
+                        sku, result["product_id"])
+        else:
+            # Validate rz_for_stock before int() — the string "None"
+            # from a corrupted DB column or any other non-integer
+            # value must never reach the batch enqueue.
+            try:
+                rz_valid = int(rz_for_stock)
+            except (ValueError, TypeError):
+                commercial_warning = ("Ціну/залишок не оновлено: "
+                                      f"невалідний rz_item_id ({rz_for_stock!r})")
                 logger.info("%s sku=%s product_id=%s", commercial_warning,
                             sku, result["product_id"])
             else:
-                # Validate rz_for_stock before int() — the string "None"
-                # from a corrupted DB column or any other non-integer
-                # value must never reach the batch enqueue.
-                try:
-                    rz_valid = int(rz_for_stock)
-                except (ValueError, TypeError):
-                    commercial_warning = ("Ціну/залишок не оновлено: "
-                                          f"невалідний rz_item_id ({rz_for_stock!r})")
-                    logger.info("%s sku=%s product_id=%s", commercial_warning,
-                                sku, result["product_id"])
-                else:
-                    _enqueue_commercial(
-                        ctx, listing["id"], rz_valid, sku,
-                        float(price or 0), stock_qty, commercial_hash,
-                    )
+                # Decide whether a price update is actually needed by
+                # comparing the desired price with the bulk remote
+                # snapshot.  When the remote price already matches, only
+                # a stock item is sent, so Rozetka's (atypical-)price
+                # validation can never block the stock update.
+                need_price = True
+                remote_info = (ctx.get("remote_rz_map") or {}).get(
+                    str(rz_valid))
+                if remote_info is not None:
+                    remote_price = remote_info.get("price")
+                    desired_price = int(round(float(price or 0)))
+                    need_price = (remote_price is None
+                                  or int(remote_price) != desired_price)
+                _enqueue_commercial(
+                    ctx, listing["id"], rz_valid, sku,
+                    float(price or 0), stock_qty, commercial_hash,
+                    need_stock=True,
+                    need_price=need_price,
+                )
 
-        final_external = (str(refs.get("rz_item_id"))
-                          if refs.get("rz_item_id") is not None
-                          else str(refs.get("item_id") or external_id))
-        # When a commercial update is enqueued for the batch flush, defer
-        # writing the new commercial_hash — keep the old value so the next
-        # export retries if the batch later fails.
-        ch_to_write = commercial_hash if (
-            created_now or ctx.get("_pending_commercial") is None
-        ) else None
-        finish_listing_ok(cur, listing, final_external, content_hash,
-                          ch_to_write, remote_status,
-                          rz_item_id=listing.get("rz_item_id"))
-        result.update({
-            "status": "created" if created_now else "updated",
-            "operation": operation,
-            "external_id": final_external,
-        })
-        if commercial_warning:
-            result["warning"] = commercial_warning
-        return result
-    except Exception as exc:
-        etype, _retryable = ctx["classify"](exc)
-        message = str(exc)[:2000]
-        logger.warning("Export failed product=%s sku=%s op=%s type=%s: %s",
+    final_external = (str(refs.get("rz_item_id"))
+                      if refs.get("rz_item_id") is not None
+                      else str(refs.get("item_id") or external_id))
+    # When a commercial update is enqueued for the batch flush, defer
+    # writing the new commercial_hash — keep the old value so the next
+    # export retries if the batch later fails.
+    ch_to_write = commercial_hash if (
+        created_now or ctx.get("_pending_commercial") is None
+    ) else None
+
+    if content_error is not None:
+        etype, _retryable = ctx["classify"](content_error)
+        message = str(content_error)[:2000]
+        logger.warning("Export content failed product=%s sku=%s op=%s type=%s: %s",
                        result["product_id"], sku, operation, etype, message)
         finish_listing_error(cur, listing["id"], etype, message)
         result.update({"status": "failed", "operation": operation,
                        "error_type": etype, "error": message})
+        if commercial_warning:
+            result["warning"] = commercial_warning
         return result
+
+    finish_listing_ok(cur, listing, final_external, content_hash,
+                      ch_to_write, remote_status,
+                      rz_item_id=listing.get("rz_item_id"))
+    result.update({
+        "status": "created" if created_now else "updated",
+        "operation": operation,
+        "external_id": final_external,
+    })
+    if commercial_warning:
+        result["warning"] = commercial_warning
+    return result
 
 # ── background entry point ───────────────────────────────────────────────────
 
