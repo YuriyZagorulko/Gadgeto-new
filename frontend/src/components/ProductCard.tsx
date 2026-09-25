@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import PriceDisplay from '@/components/PriceDisplay';
@@ -19,9 +20,16 @@ export default function ProductCard({ product }: ProductCardProps) {
   return (
     <div className="card overflow-hidden group relative flex flex-col">
       <Link href={`/product/${product.slug}`} className="block">
-        <div className="aspect-square bg-gray-100 flex items-center justify-center overflow-hidden">
+        <div className="relative aspect-square bg-gray-100 flex items-center justify-center overflow-hidden">
           {product.image ? (
-            <img src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition" loading="lazy" />
+            <Image
+              src={product.image}
+              alt={product.name}
+              fill
+              sizes="(min-width: 1280px) 16vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+              unoptimized={product.image.startsWith('http')}
+              className="object-cover group-hover:scale-105 transition"
+            />
           ) : (
             <span className="text-gray-400 text-sm">{t('noImage')}</span>
           )}

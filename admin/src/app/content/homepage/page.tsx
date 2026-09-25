@@ -71,7 +71,7 @@ function SlideFormModal({ slide, saving, onSave, onClose }: {
             <input ref={fileRef} type="file" className="hidden"
               accept="image/jpeg,image/png,image/webp,image/gif" onChange={uploadImage} />
             <p className="text-xs text-gray-400 mt-1">
-              Завантажте файл з комп&apos;ютера (JPG, PNG, WEBP, GIF — до 10 МБ) або вставте URL.
+              Завантажте файл з комп&apos;ютера (JPG, PNG, WEBP, GIF — до 10 МБ) або вставте URL. Рекомендований розмір банера: 1600×640 px.
             </p>
           </div>
           {draft.image && (
@@ -243,6 +243,26 @@ export default function HomepageContentPage() {
     } catch (e: any) { toast.push('error', e.message); }
   };
 
+  const moveSlide = async (index: number, direction: -1 | 1) => {
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= slides.length) return;
+    const currentSlide = slides[index];
+    const adjacentSlide = slides[nextIndex];
+    setSaving(true);
+    try {
+      await Promise.all([
+        api.put('/content/homepage/slides/' + currentSlide.id, { sort_order: nextIndex }),
+        api.put('/content/homepage/slides/' + adjacentSlide.id, { sort_order: index }),
+      ]);
+      toast.push('success', 'Порядок слайдів оновлено');
+      load();
+    } catch (e: any) {
+      toast.push('error', e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const [recSearch, setRecSearch] = useState('');
   const [recAppliedQ, setRecAppliedQ] = useState('');
   const [recResults, setRecResults] = useState<ProductRow[]>([]);
@@ -329,6 +349,8 @@ export default function HomepageContentPage() {
                 </div>
                 <Badge tone={s.is_active ? 'green' : 'gray'}>{s.is_active ? 'Активний' : 'Неактивний'}</Badge>
                 <div className="flex gap-1 shrink-0">
+                  <Button size="sm" variant="ghost" disabled={saving || i === 0} onClick={() => moveSlide(i, -1)} aria-label={`Перемістити слайд ${i + 1} вгору`}>↑</Button>
+                  <Button size="sm" variant="ghost" disabled={saving || i === slides.length - 1} onClick={() => moveSlide(i, 1)} aria-label={`Перемістити слайд ${i + 1} вниз`}>↓</Button>
                   <Button size="sm" variant="ghost" onClick={() => toggleSlide(s.id, !s.is_active)}>
                     {s.is_active ? 'Вимкнути' : 'Увімкнути'}
                   </Button>
