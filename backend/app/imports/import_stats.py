@@ -216,6 +216,9 @@ class ImportStats:
             getattr(runner, "warnings", [])
         )
         summary["errors"] = list(self.errors) + list(getattr(runner, "errors", []))
+        brand_stats = getattr(runner, "get_brand_stats", None)
+        if callable(brand_stats):
+            summary["brands"] = brand_stats()
         # Recompute status after merging persistence errors.
         has_errors = summary["failed"] > 0 or len(summary["errors"]) > 0
         if has_errors:

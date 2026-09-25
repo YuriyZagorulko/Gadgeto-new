@@ -96,11 +96,32 @@ def test_existing_suppliers_unchanged_by_erc_registration():
         assert importer.SUPPLIER_CODE == code
 
 
-# ===================== scaffold behaviour ===================================
+# ===================== importer construction ==============================
 
 
-def test_erc_sync_dictionaries_is_a_noop():
-    importer = ERCImporter()
+class _OfflineClient:
+    """Client double: the scaffold tests must never reach connect.erc.ua."""
+
+    base_url = "https://erc.test"
+
+    def __init__(self):
+        self.categories = []
+        self.vendors = []
+        self.products = []
+
+    def get_categories(self, lang="ua", **kwargs):
+        return list(self.categories)
+
+    def get_vendors(self, lang="ua", **kwargs):
+        return list(self.vendors)
+
+    def get_products(self, **kwargs):
+        return list(self.products)
+
+
+def test_erc_sync_dictionaries_returns_the_shared_shape():
+    """ERC has no characteristics endpoint: attributes/values stay at zero."""
+    importer = ERCImporter(client=_OfflineClient())
     for import_type in ("full", "prices", "stock"):
         assert importer.sync_dictionaries(import_type) == {
             "categories_synced": 0,
@@ -109,8 +130,8 @@ def test_erc_sync_dictionaries_is_a_noop():
         }
 
 
-def test_erc_run_returns_empty_stats_iterable():
-    importer = ERCImporter()
+def test_erc_run_returns_empty_stats_for_an_empty_snapshot():
+    importer = ERCImporter(client=_OfflineClient())
     # The pipeline assigns the supplier resolver before run().
     importer.resolver = _make_resolver()
     stats = importer.run("full")
@@ -122,17 +143,15 @@ def test_erc_run_returns_empty_stats_iterable():
     assert stats.processed == 0
     assert stats.failed == 0
     assert stats.errors == []
-    assert stats.warnings == []
     assert importer.stats is stats
 
 
 def test_erc_stats_survive_pipeline_summary_serialisation():
-    """An empty ERC run must still serialise through the shared pipeline.
+    """An ERC run must still serialise through the shared pipeline summary.
 
-    ``run_full_import`` ends with ``stats.merge_runner_stats(runner)``; the
-    ERC scaffold must satisfy that contract (COMPLETED, zero products).
+    ``run_full_import`` ends with ``stats.merge_runner_stats(runner)``.
     """
-    importer = ERCImporter()
+    importer = ERCImporter(client=_OfflineClient())
     stats = importer.run()
     runner = SimpleNamespace(created=0, updated=0, processed=0, skipped=0,
                              failed=0, warnings=[], errors=[])

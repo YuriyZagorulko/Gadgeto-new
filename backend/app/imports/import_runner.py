@@ -114,6 +114,17 @@ def _feed_content(prod) -> dict:
     return out
 
 
+def _snapshot_payload(prod) -> dict:
+    """Return optional source-ledger fields without changing legacy DTOs."""
+    out: dict = {}
+    raw_json = getattr(prod, "raw_json", None)
+    if raw_json is not None:
+        out["raw_json"] = json.dumps(
+            raw_json, ensure_ascii=False, default=str,
+        )
+    return out
+
+
 def _upsert_supplier_snapshot(cur, supplier_id: int, product_id: int,
                               prod, job_id: Optional[int] = None) -> None:
     """UPSERT the supplier snapshot row (always refreshed from the feed)."""
@@ -121,6 +132,8 @@ def _upsert_supplier_snapshot(cur, supplier_id: int, product_id: int,
     if not cols:
         return
     snap = {k: v for k, v in _feed_content(prod).items() if k in cols}
+    raw_snapshot = _snapshot_payload(prod)
+    snap.update({k: v for k, v in raw_snapshot.items() if k in cols})
     set_clause = ", ".join(f"{k}=EXCLUDED.{k}" for k in snap)
     if set_clause:
         set_clause += ", "
@@ -178,6 +191,7 @@ PERSIST_BATCH_SIZES = {
     "dclink": 1000,
     "itlink": 200,
     "brain": 100,
+    "erc": 100,
 }
 
 
@@ -751,13 +765,23 @@ class ImportRunner:
             if field in content:
                 sets.append(f"{field}=%s")
                 params.append(content[field])
+        sets.extend(["price=%s", "old_price=%s", "stock_status=%s"])
+        params.extend([prod.price, prod.old_price, stock_status])
+        if hasattr(prod, "stock_qty"):
+            sets.append("stock_qty=%s")
+            params.append(max(0, int(getattr(prod, "stock_qty", 0) or 0)))
         sets.extend([
-            "price=%s", "old_price=%s", "stock_status=%s",
             "is_active=TRUE", "is_visible=TRUE", "status='PUBLISHED'",
             "brand_id=%s", "imported_at=NOW()", "updated_at=NOW()",
         ])
-        params.extend([prod.price, prod.old_price, stock_status, brand_id,
-                       existing_id])
+        params.append(brand_id)
+        if hasattr(prod, "barcode"):
+            sets.append("barcode=%s")
+            params.append(getattr(prod, "barcode", None))
+        if hasattr(prod, "warehouse"):
+            sets.append("warehouse=%s")
+            params.append(getattr(prod, "warehouse", None))
+        params.append(existing_id)
         cur.execute(
             f"UPDATE products SET {', '.join(sets)} WHERE id=%s",
             params,
@@ -774,21 +798,32 @@ class ImportRunner:
 
     def _insert_product(self, cur, prod, slug, brand_id, stock_status,
                         short_desc, category_ids):
+        columns = [
+            "supplier_id", "supplier_sku", "sku", "name", "slug",
+            "description", "short_description", "brand_id",
+            "price", "old_price", "currency", "stock_status", "stock_qty",
+            "is_active", "is_visible", "status", "seo_title",
+            "seo_description", "focus_keyphrase",
+        ]
+        values = [
+            self.supplier_id, prod.supplier_sku, prod.sku or '', prod.name, slug,
+            prod.description, short_desc, brand_id, prod.price, prod.old_price,
+            'UAH', stock_status, max(0, int(getattr(prod, "stock_qty", 0) or 0)),
+            True, True, 'PUBLISHED', prod.seo_title, prod.seo_description,
+            prod.focus_keyphrase,
+        ]
+        if hasattr(prod, "barcode"):
+            columns.append("barcode")
+            values.append(getattr(prod, "barcode", None))
+        if hasattr(prod, "warehouse"):
+            columns.append("warehouse")
+            values.append(getattr(prod, "warehouse", None))
+        columns.extend(["imported_at", "created_at", "updated_at"])
+        value_sql = ", ".join(["%s"] * len(values) + ["NOW()", "NOW()", "NOW()"])
         cur.execute(
-            """INSERT INTO products
-               (supplier_id, supplier_sku, sku, name, slug,
-                description, short_description, brand_id,
-                price, old_price, currency, stock_status, stock_qty,
-                is_active, is_visible,
-                status, seo_title, seo_description, focus_keyphrase,
-                imported_at, created_at, updated_at)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'UAH',%s,0,TRUE,TRUE,
-                       'PUBLISHED',%s,%s,%s,NOW(),NOW(),NOW())
-               RETURNING id""",
-            (self.supplier_id, prod.supplier_sku, prod.sku or '', prod.name, slug,
-             prod.description, short_desc, brand_id,
-             prod.price, prod.old_price, stock_status,
-             prod.seo_title, prod.seo_description, prod.focus_keyphrase),
+            f"INSERT INTO products ({', '.join(columns)}) "
+            f"VALUES ({value_sql}) RETURNING id",
+            values,
         )
         row = cur.fetchone()
         new_id = row['id']

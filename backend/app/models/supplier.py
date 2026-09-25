@@ -20,6 +20,7 @@ class SupplierCategory(Base):
     # (NOT NULL since migration 046 — no global category rows exist).
     supplier_id = Column(Integer, ForeignKey("suppliers.id"), nullable=False)
     external_id = Column(String(255), nullable=True, index=True)
+    parent_external_id = Column(String(255), nullable=True, index=True)
     supplier_name = Column(String(500), nullable=False, index=True)
     is_removed = Column(Boolean, default=False, nullable=False)
     supplier = relationship("Supplier", back_populates="supplier_categories")

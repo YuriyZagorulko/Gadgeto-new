@@ -13,7 +13,7 @@ def run_import(supplier_code: str, import_type: str = "full") -> dict:
     Run a supplier import synchronously.
 
     Args:
-        supplier_code: one of the fixed system integrations ('itlink' or 'dclink')
+        supplier_code: one of the fixed system integrations
         import_type: 'full' or delta types ('prices'/'stock')
 
     Returns:
@@ -29,15 +29,24 @@ def run_import(supplier_code: str, import_type: str = "full") -> dict:
         # DB mappings first: install resolver (strictly supplier-scoped,
         # ID-based category resolution — no category map / name fallback).
         try:
-            from app.imports.mapping_resolver import MappingResolver
             resolver = MappingResolver(supplier_code)
-            if resolver.has_rules():
-                set_db_resolver(resolver)
+            set_db_resolver(resolver if resolver.has_rules() else None)
         except Exception:
             set_db_resolver(None)
 
         try:
             importer = entry["importer"]()
+            sync_method = getattr(importer, "sync_dictionaries", None)
+            if sync_method is not None:
+                sync_method(import_type)
+            try:
+                from app.imports.mapping_resolver import MappingResolver
+                resolver = MappingResolver(supplier_code)
+                importer.resolver = resolver
+                set_db_resolver(resolver if resolver.has_rules() else None)
+            except Exception:
+                importer.resolver = None
+                set_db_resolver(None)
             stats = importer.run(import_type)
         finally:
             set_db_resolver(None)

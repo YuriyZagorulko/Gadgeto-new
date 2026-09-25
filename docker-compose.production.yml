@@ -151,6 +151,10 @@ services:
       - FRONTEND_URL=https://gadgeto.com.ua
       - MEDIA_DIR=/app/media
       - SUPPLIER_FEEDS_DIR=/data/feeds
+      # ERC supplier (connect.erc.ua Web Services)
+      - ERC_LOGIN=${ERC_LOGIN:-}
+      - ERC_PASSWORD=${ERC_PASSWORD:-}
+      - ERC_API_URL=${ERC_API_URL:-https://connect.erc.ua}
     volumes:
       # Persistent uploaded media (survives container recreation / redeploys).
       - media_data:/app/media

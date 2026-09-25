@@ -156,7 +156,7 @@ export default function MappingsPage() {
 
   useEffect(() => {
     api.get<{ items: SupOpt[] }>('/suppliers' + qs({ per_page: 100 }))
-      .then((d) => setSuppliers((d.items || []).filter((s) => s.code === 'itlink' || s.code === 'dclink')))
+      .then((d) => setSuppliers((d.items || []).filter((s) => ['itlink', 'dclink', 'erc'].includes(s.code))))
       .catch(() => {});
     api.get<{ items: Opt[] }>('/categories')
       .then((d) => setCats(d.items || [])).catch(() => {});

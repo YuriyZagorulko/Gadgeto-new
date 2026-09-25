@@ -10,9 +10,19 @@ This module:
   - Uses per-run caches to avoid redundant DB round-trips.
   - Is idempotent: re-running on the same data is a no-op.
 
-The primary identity for a row is:
-  1. (supplier_id, external_id)     -- when external_id is provided (ID-capable).
-  2. (supplier_id, name)  -- fallback for name-based lookup (IT-Link attribute/value).
+Identity rule (applies to EVERY supplier entity, not a single integration)
+-------------------------------------------------------------------------
+When the supplier API exposes a stable external identifier, the row identity is
+``(supplier_id, external_id)`` and the name is NEVER an identity.  The name is
+used only as a fallback for rows that have no external ID yet (legacy feeds and
+admin-created rows), and even then the fallback may only match a row whose
+``external_id IS NULL``.
+
+That restriction is what prevents a silent merge: without it, syncing a new
+external ID whose name matches an existing *different* entity would return that
+entity's row and permanently alias both IDs onto one dictionary row.  A supplier
+may legitimately publish two categories with the same name and different IDs;
+they must stay two independent entities with independent mappings.
 """
 
 from typing import Optional
@@ -54,10 +64,19 @@ class SupplierDictSync:
         return self._supplier_id
 
     # ------------------------------------------------------------------ category
-    def sync_category(self, external_id: Optional[str], name: str) -> Optional[int]:
+    def sync_category(
+        self,
+        external_id: Optional[str],
+        name: str,
+        parent_external_id: Optional[str] = None,
+        allow_name_backfill: bool = True,
+    ) -> Optional[int]:
         """Upsert a supplier_categories row.
 
-        Returns the supplier_categories.id (either existing or newly created).
+        ``parent_external_id`` is optional so existing supplier callers retain
+        their exact behaviour. When supplied, it is refreshed only for the
+        same supplier-scoped external ID. ID-capable suppliers can disable
+        the legacy name-backfill branch when duplicate source names are valid.
         """
         # ID-first lookup
         if external_id is not None and str(external_id).strip():
@@ -76,21 +95,33 @@ class SupplierDictSync:
                 row = cur.fetchone()
                 if row:
                     sc_id = row["id"]
-                    # Update name if it changed (source name change tracking)
-                    if row["supplier_name"] != name:
+                    sets = ["supplier_name=%s"]
+                    params = [name]
+                    if parent_external_id is not None:
+                        sets.append("parent_external_id=%s")
+                        params.append(parent_external_id)
+                    if row["supplier_name"] != name or parent_external_id is not None:
                         cur.execute(
-                            "UPDATE supplier_categories SET supplier_name=%s, updated_at=NOW() WHERE id=%s",
-                            (name, sc_id),
+                            f"UPDATE supplier_categories SET {', '.join(sets)}, "
+                            "updated_at=NOW() WHERE id=%s",
+                            (*params, sc_id),
                         )
                         conn.commit()
                     self._cat_cache[eid] = sc_id
                     return sc_id
-                # Try by (supplier_id, name) with no external_id -> backfill
-                cur.execute(
-                    "SELECT id, external_id FROM supplier_categories WHERE supplier_id=%s AND supplier_name=%s",
-                    (sid, name),
-                )
-                row = cur.fetchone()
+                # Name fallback may only adopt a row that has NO external ID
+                # yet.  Matching a row that already carries a different
+                # external_id would merge two distinct source entities.
+                if allow_name_backfill:
+                    cur.execute(
+                        "SELECT id, external_id FROM supplier_categories "
+                        "WHERE supplier_id=%s AND supplier_name=%s "
+                        "AND external_id IS NULL",
+                        (sid, name),
+                    )
+                    row = cur.fetchone()
+                else:
+                    row = None
                 if row:
                     sc_id = row["id"]
                     if row["external_id"] is None:
@@ -102,12 +133,20 @@ class SupplierDictSync:
                     self._cat_cache[eid] = sc_id
                     return sc_id
                 # Insert new
+                columns = ["supplier_id", "external_id", "supplier_name"]
+                values = [sid, eid, name]
+                if allow_name_backfill is False:
+                    columns.append("parent_external_id")
+                    values.append(parent_external_id)
+                columns.extend(["is_removed", "created_at", "updated_at"])
+                placeholders = ", ".join(["%s"] * 3)
+                if allow_name_backfill is False:
+                    placeholders += ", %s"
                 cur.execute(
-                    """INSERT INTO supplier_categories
-                       (supplier_id, external_id, supplier_name, is_removed, created_at, updated_at)
-                       VALUES (%s, %s, %s, FALSE, NOW(), NOW())
-                       RETURNING id""",
-                    (sid, eid, name),
+                    f"INSERT INTO supplier_categories ({', '.join(columns)}) "
+                    f"VALUES ({placeholders}, FALSE, NOW(), NOW()) "
+                    "RETURNING id",
+                    values,
                 )
                 sc_id = cur.fetchone()["id"]
                 conn.commit()
@@ -178,9 +217,12 @@ class SupplierDictSync:
                         conn.commit()
                     self._attr_cache[eid] = sa_id
                     return sa_id
-                # Try by (supplier_id, name) -> backfill external_id
+                # Name fallback may only adopt a row that has NO external ID
+                # yet (identity rule) — never merge two distinct IDs.
                 cur.execute(
-                    "SELECT id, external_id FROM supplier_attributes WHERE supplier_id=%s AND supplier_name=%s",
+                    "SELECT id, external_id FROM supplier_attributes "
+                    "WHERE supplier_id=%s AND supplier_name=%s "
+                    "AND external_id IS NULL",
                     (sid, name),
                 )
                 row = cur.fetchone()
@@ -268,9 +310,12 @@ class SupplierDictSync:
                         conn.commit()
                     self._val_cache[vk] = sav_id
                     return sav_id
-                # Try by (supplier_attribute_id, supplier_value) -> backfill
+                # Name fallback may only adopt a value row that has NO external
+                # ID yet (identity rule) — never merge two distinct IDs.
                 cur.execute(
-                    "SELECT id, external_id FROM supplier_attribute_values WHERE supplier_attribute_id=%s AND supplier_value=%s",
+                    "SELECT id, external_id FROM supplier_attribute_values "
+                    "WHERE supplier_attribute_id=%s AND supplier_value=%s "
+                    "AND external_id IS NULL",
                     (supplier_attribute_id, value),
                 )
                 row = cur.fetchone()

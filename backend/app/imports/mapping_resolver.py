@@ -59,6 +59,11 @@ class MappingResolver:
     loads only rows belonging to the current supplier.
     """
 
+    # Class-level defaults so resolver doubles built with object.__new__
+    # (test helpers) keep working without these attributes being initialised.
+    _ambiguous_attrs: frozenset = frozenset()
+    _ambiguous_values: frozenset = frozenset()
+
     def __init__(self, supplier_code: str):
         self.supplier_code = supplier_code
         # Name-based maps (backward compat, used by IT-Link attr/value)
@@ -69,6 +74,13 @@ class MappingResolver:
         self.attrs_by_ext: dict = {}   # external_id -> entry
         self.values_by_ext: dict = {}  # (sa_id, external_id) -> entry
         self.cats_by_ext: dict = {}    # external_id -> entry
+        # Name keys that match MORE THAN ONE supplier entity.  A supplier may
+        # legitimately publish two attributes/values with the same name and
+        # different external IDs; a name lookup cannot tell them apart, so the
+        # resolver must report "unmapped" instead of silently picking one.
+        # (Category resolution never uses names — see resolve_category.)
+        self._ambiguous_attrs: set = set()
+        self._ambiguous_values: set = set()
         self._load()
 
     # ------------------------------------------------------------------ load
@@ -102,9 +114,16 @@ class MappingResolver:
                     "active": r["is_active"],
                     "category_id": cat_id,
                 }
+                # Identity rule: a name shared by two different supplier
+                # entities is ambiguous — remember it instead of letting the
+                # last row silently win.
+                if key in self.attrs and self.attrs[key]["sa_id"] != r["sa_id"]:
+                    self._ambiguous_attrs.add(key)
                 self.attrs[key] = entry
                 if cat_id is None and raw_name not in self.attrs:
                     self.attrs[raw_name] = entry
+                elif cat_id is None and self.attrs[raw_name]["sa_id"] != r["sa_id"]:
+                    self._ambiguous_attrs.add(raw_name)
 
                 # External-ID map
                 ext_id = r["external_id"]
@@ -139,6 +158,10 @@ class MappingResolver:
                     "active": r["is_active"],
                     "sa_id": r["sa_id"],
                 }
+                # Same identity rule as attributes: a value name shared by two
+                # different source values is ambiguous, never a silent guess.
+                if key in self.values and self.values[key]["sav_id"] != r["sav_id"]:
+                    self._ambiguous_values.add(key)
                 self.values[key] = ventry
 
                 # External-ID map for value: (sa_id, external_id) -> entry
@@ -261,10 +284,15 @@ class MappingResolver:
 
         # Priority 2: category-specific mapping (name-based)
         if entry is None and category_id is not None:
-            entry = self.attrs.get((name, category_id))
+            key = (name, category_id)
+            if key in self._ambiguous_attrs:
+                return ATTR_UNKNOWN_NAME
+            entry = self.attrs.get(key)
 
         # Priority 3: global name-based mapping
         if entry is None:
+            if name in self._ambiguous_attrs:
+                return ATTR_UNKNOWN_NAME
             entry = self.attrs.get(name)
 
         if entry is None:
@@ -290,6 +318,8 @@ class MappingResolver:
         # Priority 2: name-based value resolution
         if ventry is None:
             key = (name, value)
+            if key in self._ambiguous_values:
+                return ATTR_UNKNOWN_VALUE
             ventry = self.values.get(key)
 
         if ventry is not None:

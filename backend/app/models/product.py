@@ -38,6 +38,10 @@ class Product(Base):
     is_visible = Column(Boolean, default=True, nullable=False)
     status = Column(SAEnum(ProductStatus), default=ProductStatus.DRAFT, nullable=False)
     meta_json = Column(Text, nullable=True)
+    # Added by migration 007; declared here so imported DTO fields and ORM
+    # consumers have one consistent product schema.
+    barcode = Column(String(64), nullable=True)
+    warehouse = Column(String(255), nullable=True)
     search_vector = Column(Text, nullable=True)
     imported_at = Column(DateTime, nullable=True)
 

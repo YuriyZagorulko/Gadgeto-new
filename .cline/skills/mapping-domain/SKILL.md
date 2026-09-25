@@ -21,6 +21,60 @@ Source of truth for Mapping-specific business rules.
 - Reusable UI primitives are allowed; reusable domain-specific filter state is discouraged.
 - Do not add a filter to another context because it exists in a similar tab.
 
+## Supplier Mapping Identity Priority (Tier 1 — applies to ALL suppliers)
+
+For ANY supplier entity whose API exposes a stable external identifier
+(`external_id`, category ID, attribute ID, value ID, …), mapping MUST resolve in
+this order:
+
+1. **`supplier_id + external_id` — primary and authoritative.**
+2. **`supplier_id + name` — fallback ONLY** when the external ID is absent
+   (legacy feeds, admin-created rows) or the source genuinely provides none.
+
+**If an entity HAS an external ID, its name MUST NOT be used instead of that ID.**
+
+```text
+supplier_id   = 4
+external_id   = "12345"
+name          = "Кабели"
+```
+
+identifies exactly one entity:
+
+```text
+(supplier_id = 4, external_id = "12345")
+```
+
+and never `(supplier_id=4, name="Кабели")`.
+
+### Duplicate names are legitimate source data
+
+```text
+ID=100, Name="Кабели"      -> internal_category=10
+ID=200, Name="Кабели"      -> internal_category=25
+```
+
+These are **two independent entities** with **independent mappings**. An equal
+name must never merge them, collide, or silently pick one.
+
+### Rules that follow from this
+
+- The name fallback may only adopt a row whose `external_id IS NULL`. It must
+  never hijack a row that already carries a *different* external ID.
+- A name that matches more than one supplier entity is **ambiguous**: report it
+  as unmapped, never guess.
+- Category resolution is **always** ID-only (`MappingResolver.resolve_category`);
+  there is no name fallback for categories at all.
+- Attribute/value name fallback stays available only for suppliers listed in
+  `NAME_FALLBACK_SUPPLIERS` and for feeds that provide no IDs.
+- Name uniqueness in `supplier_categories` / `supplier_attributes` /
+  `supplier_attribute_values` is scoped to ID-less rows
+  (`UNIQUE (...) WHERE external_id IS NULL`) — see migration 056.
+- Never work around duplicates by rewriting the stored name
+  (e.g. `«Назва [ext_id]»`): that corrupts the source name shown in the UI.
+
+Regression contract: `backend/tests/test_supplier_identity_id_first.py`.
+
 ## Filter Matrix
 
 | Filter | RZ Categories | RZ Attributes | RZ Values | Import |

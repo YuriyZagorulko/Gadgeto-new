@@ -127,6 +127,12 @@ class Settings(BaseSettings):
     BRAIN_PASSWORD: str = Field(default="")
     BRAIN_API_URL: str = Field(default="https://api.brain.com.ua")
 
+    # ERC (connect.erc.ua) supplier API. The same Email/Pass are sent on
+    # every documented read request; credentials are never logged.
+    ERC_LOGIN: str = Field(default="")
+    ERC_PASSWORD: str = Field(default="")
+    ERC_API_URL: str = Field(default="https://connect.erc.ua")
+
     # YUGCONTRACT (yugcontract.ua) supplier API credentials.
     YUG_CONTRACT_KEY: str = Field(default="")
     YUG_CONTRACT_SECRET: str = Field(default="")

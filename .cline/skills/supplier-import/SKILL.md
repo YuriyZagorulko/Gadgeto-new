@@ -28,11 +28,19 @@ change and must be intentionally implemented.
 
 ## Import Pipeline
 
+> **Supplier entity identity is `(supplier_id, external_id)` whenever the API
+> provides an external ID — the name is never a substitute for it.** The name
+> fallback applies only to rows without an external ID, and duplicate source
+> names must stay independent entities with independent mappings. Full rule:
+> `docs/DATA_MAPPING.md` §2.1 and the `mapping-domain` skill. Regression
+> contract: `backend/tests/test_supplier_identity_id_first.py`.
+
 ```
 POST /admin/imports → ImportJob (PostgreSQL) → Celery task (Redis)
   → download supplier feed (credentials via env)
+  → sync supplier dictionary by (supplier_id, external_id)
   → parse & normalize into internal DTOs
-  → apply DB mappings (category / attribute / values)
+  → apply DB mappings (category / attribute / values) — external-ID first
   → validate (fail-fast; per-row errors recorded)
   → upsert products by UNIQUE (supplier_id, supplier_sku)
   → update price / stock / brand / images (idempotent)
@@ -50,6 +58,7 @@ POST /admin/imports → ImportJob (PostgreSQL) → Celery task (Redis)
 | `backend/app/imports/import_stats.py` | Import statistics tracking |
 | `backend/app/imports/itlink.py` | IT-Link parser and normalization |
 | `backend/app/imports/dclink.py` | DC-Link parser and normalization |
+| `backend/app/imports/supplier_dict_sync.py` | Supplier dictionary upsert (ID-first identity) |
 | `backend/app/imports/mapping_resolver.py` | Resolve supplier → internal mappings |
 | `backend/app/imports/attribute_processor.py` | Attribute processing logic |
 | `backend/app/imports/pricing_service.py` | Price calculation and markup |

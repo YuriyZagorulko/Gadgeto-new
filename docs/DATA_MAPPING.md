@@ -107,6 +107,13 @@ mapped internal category exists and to obtain canonical paths.
 
 ## 2. How mappings are applied today (pipeline semantics)
 
+> **Identity rule (Tier 1, applies to every supplier).** When a supplier API
+> exposes a stable external identifier, a supplier entity is identified by
+> **`(supplier_id, external_id)`** — never by its name. The name is a fallback
+> used ONLY for rows without an external ID. Two entities with the same name but
+> different external IDs are independent and map independently. See
+> `docs/DATA_MAPPING.md` §2.1 and the `mapping-domain` skill.
+
 1. **Category:** supplier name → `category_mapping.json` → WC category name →
    `woocommerce_categories.json` path → validated → product.Categories = path.
    Fail fast on any missing/unmapped supplier category (import aborts).
@@ -116,6 +123,32 @@ mapped internal category exists and to obtain canonical paths.
    if the table exists → mapped value (missing value = drop + log); else → keep original.
 4. **Removals:** whole attributes (`attribute_remove.json`) and values
    (`attribute_value_to_remove.json`) never reach the product.
+
+### 2.1 Supplier entity identity (external-ID first)
+
+Current PostgreSQL model resolves supplier dictionary rows by external ID:
+
+| Layer | Primary key | Name usage |
+|---|---|---|
+| `supplier_categories` | `(supplier_id, external_id)` | `UNIQUE (supplier_id, supplier_name) WHERE external_id IS NULL` |
+| `supplier_attributes` | `(supplier_id, external_id)` | `UNIQUE (supplier_id, supplier_name) WHERE external_id IS NULL` |
+| `supplier_attribute_values` | `(supplier_attribute_id, external_id)` | `UNIQUE (supplier_attribute_id, supplier_value) WHERE external_id IS NULL` |
+
+`MappingResolver.resolve_category()` is **ID-only** — it returns `None` on an
+ID miss and never guesses by name. `process_attribute()` tries
+`attrs_by_ext` first; the name path is used only when the feed supplies no ID
+(or for `NAME_FALLBACK_SUPPLIERS`, e.g. DC-Link, whose option IDs are
+per-category definition numbers).
+
+Consequences that must be preserved:
+
+- The name fallback may only adopt a row whose `external_id IS NULL`; it must
+  never reuse a row already carrying a different external ID (silent merge).
+- A name matching several entities is **ambiguous** → report unmapped, never pick.
+- Duplicate source names are legitimate (BRAIN has 99 such groups). Do not
+  "fix" them by rewriting the stored name (e.g. `«Назва [ext_id]»`).
+
+Enforced by `backend/tests/test_supplier_identity_id_first.py`.
 
 ## 3. Consistent interpretation for the new PostgreSQL model
 

@@ -1,96 +1,487 @@
-"""ERC supplier importer (supplier_id=4, code='erc').
+"""ERC (connect.erc.ua) supplier importer.
 
-SCAFFOLD ONLY — the ERC API integration is NOT implemented yet.
+Transport lives in :mod:`app.imports.erc_client`; this module maps the
+documented ERC catalogue into the shared normalized-product contract. ERC
+category resolution is supplier-scoped and ID-only. The complete source item
+is retained in the shared ``supplier_products.raw_json`` snapshot by
+``ImportRunner``.
 
-This module reserves the platform slot for the fourth fixed system supplier,
-following the exact conventions of the existing flat importer modules
-(``itlink.py`` / ``dclink.py`` / ``brain.py``):
+Documented catalogue semantics (v1.40, InfoType=6) that this module obeys:
 
-  * identity constants (``SUPPLIER_CODE`` / ``SUPPLIER_NAME`` / ``SUPPLIER_ID``);
-  * the importer class registered in ``app.imports.registry``;
-  * the seeded ``suppliers`` row (migration ``052_erc_supplier``).
-
-Everything upstream of the feed itself already works for ERC: the registry
-entry, the supplier-scoped dictionary tables (``supplier_categories`` /
-``supplier_attributes`` / ``supplier_attribute_values``, keyed by
-``(supplier_id, external_id)``) and ``MappingResolver('erc')`` isolation by
-``suppliers.code``.  Only downloading, parsing and normalizing the ERC feed
-are pending the real API contract.
-
-Both pipeline methods are intentional no-ops that keep the shared pipeline
-contract used by ``app.imports.importer_service.run_full_import``:
-
-    sync_dictionaries(import_type) -> {"categories_synced": 0,
-                                       "attributes_synced": 0,
-                                       "values_synced": 0}
-    run(import_type)               -> ImportStats with an empty ``products``
-
-Category resolution for ERC is strictly ID-based (``supplier_id`` +
-``external_id``): ERC is NOT listed in ``NAME_FALLBACK_SUPPLIERS``, so there is
-no category/attribute name fallback — an unmapped ID stays unmapped.
+* ``code`` is the SKU identity; ``gname`` is the product name.
+* ``subCategoryId`` is the most specific category; ``categoryId`` is the
+  fallback when no subcategory is present. No name-based mapping.
+* ``sprice`` is the current price; ``PromoRIC`` is a promo price and is NOT
+  used as the current price; ``RRP_UAH`` is only an old price when it is
+  greater than the current price.
+* ``stock`` is the documented availability flag ("наявність залишків на
+  будь-якому складі"). A missing ``stock`` value is treated as NOT available
+  so an out-of-stock item can never become available by accident.
+* ``whs[].q`` is graduated: up to 50 is exact, above 50 it is a range. Only
+  exact buckets are written to ``products.stock_qty``; the full breakdown is
+  kept in ``products.warehouse`` for review.
+* The catalogue endpoint exposes no product-characteristics dictionary and no
+  product description, so no attributes and no descriptions are invented.
 """
 
-from dataclasses import dataclass
+from __future__ import annotations
 
+import re
+from dataclasses import asdict, dataclass, field
+from typing import Any, Dict, Iterator, List, Optional, Tuple
+from urllib.parse import urljoin
+
+from app.imports.erc_client import ERCClient, ERCError
 from app.imports.import_stats import ImportStats as SharedImportStats
+from app.imports.pricing_service import (
+    calculate_old_price,
+    calculate_price,
+    find_markup_multiplier,
+)
+from app.services.seo import generate_product_seo
 
 SUPPLIER_CODE = "erc"
 SUPPLIER_NAME = "ERC"
 SUPPLIER_ID = 4
-
-# Placeholder SKU prefix, matching the ITL- / DCL- / BRA- convention. It must be
-# confirmed against the real ERC feed before the import is enabled.
 SKU_PREFIX = "ERC-"
+DEFAULT_LANG = "ua"
+
+
+def _get(item: dict, *keys: str, default: Any = None) -> Any:
+    """Read a field using documented and common casing variants."""
+    for key in keys:
+        if key in item:
+            return item[key]
+    lowered = {str(key).lower(): value for key, value in item.items()}
+    for key in keys:
+        if key.lower() in lowered:
+            return lowered[key.lower()]
+    return default
+
+
+def _text(value: Any) -> str:
+    if value is None:
+        return ""
+    return " ".join(str(value).replace("\u00a0", " ").split())
+
+
+def _description(value: Any) -> str:
+    """Preserve supplier description markup while trimming transport whitespace."""
+    if value is None:
+        return ""
+    return str(value).replace("\u00a0", " ").strip()
+
+
+def _number(value: Any) -> Optional[float]:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = _text(value).replace(" ", "").replace(",", ".")
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        match = re.search(r"[-+]?\d+(?:\.\d+)?", text)
+        if not match:
+            return None
+        try:
+            return float(match.group(0))
+        except ValueError:
+            return None
+
+
+def _flag(value: Any) -> Optional[bool]:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    normalized = _text(value).lower()
+    if normalized in {"true", "1", "yes", "так", "та"}:
+        return True
+    if normalized in {"false", "0", "no", "ні", "нет"}:
+        return False
+    return None
+
+
+def _external_id(value: Any) -> str:
+    """Keep IDs as strings, including documented leading zeroes."""
+    return _text(value)
+
+
+def _category_record(item: dict) -> Tuple[str, str, Optional[str]]:
+    category_id = _external_id(_get(item, "ID", "id", "categoryId", "categoryID"))
+    name = _text(_get(item, "Name", "name", "title"))
+    parent = _external_id(_get(
+        item, "parentId", "parentID", "ParentId", "ParentID",
+        "parent_id", "parentCategoryId",
+    ))
+    return category_id, name, parent or None
+
+
+def _product_category(item: dict) -> Tuple[str, str]:
+    """Return the documented product category ID and display name.
+
+    ``subCategoryId`` is the most specific identity when present. If it is
+    absent, ``categoryId`` is used. The product name is never used as a
+    mapping fallback.
+    """
+    sub_id = _external_id(_get(item, "subCategoryId", "subcategoryId", "SubCategoryId"))
+    if sub_id:
+        return sub_id, _text(_get(item, "subcategory", "subCategory", "Subcategory"))
+    category_id = _external_id(_get(item, "categoryId", "categoryID", "CategoryId"))
+    return category_id, _text(_get(item, "category", "Category"))
+
+
+def _vendor_name(item: dict, vendors: Dict[str, str]) -> str:
+    direct = _text(_get(item, "vendor", "Vendor", "vendorName"))
+    if direct:
+        return direct
+    vendor_id = _external_id(_get(item, "vendorId", "vendorID", "VendorId"))
+    return vendors.get(vendor_id, "")
+
+
+def _barcode(item: dict) -> Optional[str]:
+    for key in ("ean", "EAN", "bar", "BAR", "upc", "UPC", "gtin", "GTIN"):
+        value = _text(_get(item, key))
+        if value:
+            return value
+    return None
+
+
+def _images(item: dict, base_url: str) -> List[str]:
+    """Collect absolute/relative image URLs without duplicates."""
+    candidates: List[Any] = []
+    for key in ("pic", "image", "images", "pictures", "photo"):
+        value = _get(item, key)
+        if isinstance(value, list):
+            candidates.extend(value)
+        elif value not in (None, ""):
+            candidates.append(value)
+    result: List[str] = []
+    for candidate in candidates:
+        if isinstance(candidate, dict):
+            candidate = _get(candidate, "url", "URL", "src", default="")
+        value = _text(candidate).strip("<>")
+        if not value:
+            continue
+        values = [part for part in re.split(r"[,;]+", value) if part.strip()] \
+            if ("," in value or ";" in value) and "://" not in value else [value]
+        for image_url in values:
+            image_url = image_url.strip()
+            if image_url.startswith("/"):
+                image_url = urljoin(base_url.rstrip("/") + "/", image_url.lstrip("/"))
+            if image_url.startswith(("http://", "https://")) and image_url not in result:
+                result.append(image_url)
+    return result
+
+
+def _warehouse_text(item: dict) -> Optional[str]:
+    warehouses = _get(item, "whs", "warehouses", default=[])
+    if isinstance(warehouses, dict):
+        warehouses = [{"id": key, "q": value} for key, value in warehouses.items()]
+    if not isinstance(warehouses, list) or not warehouses:
+        return None
+    values: List[str] = []
+    for warehouse in warehouses:
+        if not isinstance(warehouse, dict):
+            continue
+        wid = _external_id(_get(warehouse, "id", "ID", "warehouseId"))
+        qty = _number(_get(warehouse, "q", "quantity", "count"))
+        if wid:
+            values.append(f"{wid}:{int(qty or 0)}")
+    return ";".join(values) or None
+
+
+def _stock(item: dict) -> Tuple[bool, int]:
+    """Use documented ``stock``; missing stock is never treated as available.
+
+    ``whs.q`` is graduated by the API: values above 50 are ranges, not exact
+    quantities. Preserve availability from ``stock``/positive buckets, but do
+    not write an inexact number into products.stock_qty.
+    """
+    quantities: List[float] = []
+    exact_quantities = True
+    warehouses = _get(item, "whs", "warehouses", default=[])
+    if isinstance(warehouses, dict):
+        warehouses = list(warehouses.values())
+    if isinstance(warehouses, list):
+        for warehouse in warehouses:
+            if isinstance(warehouse, dict):
+                quantity = _number(_get(warehouse, "q", "quantity", "count"))
+                if quantity is not None and quantity > 0:
+                    quantities.append(quantity)
+                    if quantity > 50:
+                        exact_quantities = False
+    marker = _flag(_get(item, "stock")) if "stock" in item else None
+    # ``stock`` is the documented availability contract. A missing marker is
+    # deliberately not inferred from graduated warehouse buckets.
+    in_stock = marker is True
+    quantity = int(sum(quantities)) if in_stock and exact_quantities else 0
+    return in_stock, quantity
 
 
 @dataclass
-class ImportStats(SharedImportStats):
-    """ERC import statistics (shared counters, no ERC-specific fields yet)."""
+class NormalizedProduct:
+    supplier: str = SUPPLIER_CODE
+    supplier_sku: str = ""
+    sku: str = ""
+    name: str = ""
+    description: str = ""
+    short_description: str = ""
+    price: int = 0
+    old_price: Optional[int] = None
+    category_path: str = ""
+    images: List[str] = field(default_factory=list)
+    brand: str = ""
+    in_stock: bool = False
+    stock_qty: int = 0
+    barcode: Optional[str] = None
+    warehouse: Optional[str] = None
+    attributes: List[Tuple[str, str]] = field(default_factory=list)
+    raw_attributes: List[Tuple[str, str]] = field(default_factory=list)
+    raw_json: Optional[dict] = None
+    seo_title: str = ""
+    seo_description: str = ""
+    focus_keyphrase: str = ""
 
-    pass
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+class ImportStats(SharedImportStats):
+    """Shared structured statistics for the ERC importer."""
 
 
 class ERCImporter:
-    """Placeholder ERC importer (no feed download / parsing yet).
-
-    Instantiated by the shared pipeline as ``entry["importer"]()`` with no
-    arguments, then given ``importer.resolver = MappingResolver('erc')`` before
-    ``run()`` is called.
-    """
+    """Download and normalize the documented ERC catalogue."""
 
     SKU_PREFIX = SKU_PREFIX
     SUPPLIER_CODE = SUPPLIER_CODE
     SUPPLIER_NAME = SUPPLIER_NAME
     SUPPLIER_ID = SUPPLIER_ID
 
-    def __init__(self, feed_path: str = None, categories_path: str = None,
-                 resolver=None):
-        self.feed_path = feed_path
-        self.categories_path = categories_path
-        self.stats = ImportStats()
+    def __init__(self, client: Optional[ERCClient] = None, resolver=None):
+        self.client = client
         self.resolver = resolver
+        self.stats = ImportStats()
+        self._cached_feed: Optional[dict] = None
+        self._categories: List[dict] = []
+        self._vendors: Dict[str, str] = {}
+        self._seen_skus: set[str] = set()
 
-    # ----------------------------------------------------------- dictionaries
+    def _get_client(self) -> ERCClient:
+        if self.client is None:
+            self.client = ERCClient()
+        return self.client
+
+    def _load_reference(self, client: ERCClient) -> tuple[list[dict], dict[str, str]]:
+        categories = client.get_categories(lang=DEFAULT_LANG)
+        try:
+            vendors = client.get_vendors(lang=DEFAULT_LANG)
+        except ERCError as exc:
+            self.stats.warnings.append(f"Не вдалося отримати список вендорів ERC: {exc}")
+            vendors = []
+        vendor_map: Dict[str, str] = {}
+        for vendor in vendors:
+            vendor_id = _external_id(_get(vendor, "ID", "id", "vendorId"))
+            name = _text(_get(vendor, "Name", "name", "vendorName"))
+            if vendor_id and name:
+                vendor_map[vendor_id] = name
+        self._categories = categories
+        self._vendors = vendor_map
+        return categories, vendor_map
+
+    def download_feed(self) -> dict:
+        """Fetch categories, vendors and the complete InfoType=6 snapshot."""
+        if self._cached_feed is not None:
+            return self._cached_feed
+        client = self._get_client()
+        categories, vendors = self._load_reference(client)
+        products = client.get_products(lang=DEFAULT_LANG)
+        self._cached_feed = {
+            "categories": categories,
+            "vendors": vendors,
+            "products": products,
+        }
+        return self._cached_feed
+
+    def _category_sync_stats(self, categories: list[dict]) -> int:
+        from app.imports.supplier_dict_sync import SupplierDictSync
+
+        sync = SupplierDictSync(self.SUPPLIER_CODE)
+        count = 0
+        for item in categories:
+            category_id, name, parent_id = _category_record(item)
+            if not category_id or not name:
+                continue
+            try:
+                sync.sync_category(
+                    external_id=category_id,
+                    name=name,
+                    parent_external_id=parent_id,
+                    allow_name_backfill=False,
+                )
+                count += 1
+            except Exception as exc:
+                self.stats.errors.append({
+                    "stage": "dictionary",
+                    "external_id": category_id,
+                    "error": str(exc),
+                })
+        return count
+
     def sync_dictionaries(self, import_type: str = "full") -> dict:
-        """Synchronize the ERC category/attribute/value dictionary.
+        """Synchronize supplier-scoped categories before resolver creation.
 
-        NOT IMPLEMENTED — the ERC API integration is pending.  Returns the same
-        result shape as the other importers with zero counters, so the
-        best-effort dictionary step in ``run_full_import`` can call it
-        unconditionally and writes nothing to the supplier dictionary tables.
-
-        Future implementation: upsert ERC categories/attributes/values through
-        ``SupplierDictSync('erc')`` (external IDs from the ERC feed).
+        ERC v1.40 exposes no product-characteristics dictionary. Therefore
+        attributes and values remain untouched and are never fabricated.
         """
-        return {"categories_synced": 0, "attributes_synced": 0,
-                "values_synced": 0}
+        try:
+            context = self.download_feed()
+        except ERCError as exc:
+            self.stats.errors.append({"stage": "dictionary", "error": str(exc)})
+            return {
+                "categories_synced": 0,
+                "attributes_synced": 0,
+                "values_synced": 0,
+            }
+        return {
+            "categories_synced": self._category_sync_stats(context["categories"]),
+            "attributes_synced": 0,
+            "values_synced": 0,
+        }
 
-    # -------------------------------------------------------------------- run
+    def _price_pair(self, item: dict, category_path: str) -> tuple[int, Optional[int]]:
+        source = _number(_get(item, "sprice", "price", "Price"))
+        if source is None or source <= 0:
+            return 0, None
+        price = calculate_price(
+            price_uah=source,
+            supplier_code=self.SUPPLIER_CODE,
+            category_path=category_path,
+        )
+        rrp = _number(_get(item, "RRP_UAH", "rrp", "RRP"))
+        old_price = None
+        if rrp is not None and rrp > source:
+            multiplier = find_markup_multiplier(
+                base_price_uah=source,
+                supplier_code=self.SUPPLIER_CODE,
+                category_path=category_path,
+            )
+            old_price = calculate_old_price(
+                source_old_price_uah=rrp,
+                markup=multiplier,
+            )
+        return price, old_price
+
+    def _normalize_item(self, item: dict) -> Optional[NormalizedProduct]:
+        if not isinstance(item, dict):
+            self.stats.failed += 1
+            self.stats.errors.append({"error": "ERC product item is not an object"})
+            return None
+        code = _external_id(_get(item, "code", "Code", "sku", "SKU"))
+        if not code:
+            self.stats.empty_skus += 1
+            return None
+        if code in self._seen_skus:
+            self.stats.duplicate_skus += 1
+            return None
+        self._seen_skus.add(code)
+
+        name = _text(_get(item, "gname", "name", "Name"))
+        if not name:
+            self.stats.failed += 1
+            self.stats.errors.append({"sku": code, "error": "Empty product name"})
+            return None
+
+        category_id, category_name = _product_category(item)
+        resolver = self.resolver
+        category_path = None
+        if resolver is not None and category_id:
+            try:
+                category_path = resolver.resolve_category(external_id=category_id)
+            except Exception as exc:
+                self.stats.errors.append({
+                    "sku": code,
+                    "stage": "mapping",
+                    "error": str(exc),
+                })
+        if not category_path:
+            self.stats.record_unmapped_category(
+                name=category_name or category_id or "( ERC category )",
+                supplier_category_id=category_id or None,
+                sku=code,
+            )
+            self.stats.skipped += 1
+            return None
+
+        price, old_price = self._price_pair(item, category_path)
+        if price <= 0:
+            self.stats.failed += 1
+            self.stats.errors.append({"sku": code, "error": "Missing or invalid ERC price"})
+            return None
+
+        in_stock, stock_qty = _stock(item)
+        brand = _vendor_name(item, self._vendors)
+        images = _images(item, self._get_client().base_url)
+        warehouse = _warehouse_text(item)
+        seo = generate_product_seo({
+            "Name": name,
+            "Regular price": price,
+            "Brand": brand,
+        })
+        self.stats.processed += 1
+        return NormalizedProduct(
+            supplier_sku=code,
+            sku=f"{self.SKU_PREFIX}{code}",
+            name=name,
+            description=_description(_get(item, "description", "Description")),
+            price=price,
+            old_price=old_price,
+            category_path=category_path,
+            images=images,
+            brand=brand,
+            in_stock=in_stock,
+            stock_qty=stock_qty,
+            barcode=_barcode(item),
+            warehouse=(warehouse[:255] if warehouse else None),
+            attributes=[],
+            raw_attributes=[],
+            raw_json=dict(item),
+            seo_title=seo.get("seo_title", ""),
+            seo_description=seo.get("meta_description", ""),
+            focus_keyphrase=seo.get("focus_keyphrase", ""),
+        )
+
+    def parse_products(self, products: list[dict]) -> Iterator[NormalizedProduct]:
+        self._seen_skus.clear()
+        self.stats.total = len(products)
+        self.stats.feed_count = len(products)
+        for item in products:
+            try:
+                product = self._normalize_item(item)
+            except Exception as exc:
+                self.stats.failed += 1
+                code = _external_id(_get(item, "code", "Code")) if isinstance(item, dict) else ""
+                self.stats.errors.append({
+                    "sku": code,
+                    "stage": "normalize",
+                    "error": str(exc),
+                })
+                continue
+            if product is not None:
+                yield product
+
     def run(self, import_type: str = "full") -> ImportStats:
-        """Run the ERC import.
-
-        NOT IMPLEMENTED — returns empty statistics (``stats.products`` is an
-        empty iterable), so an import triggered manually from the admin panel
-        completes without touching any catalog data.
-        """
+        """Run a full snapshot; ERC exposes no incremental cursor."""
+        if import_type != "full":
+            self.stats.warnings.append(
+                "ERC API v1.40 не має incremental endpoint; для "
+                f"{import_type} виконано повний snapshot."
+            )
+        context = self.download_feed()
+        self._cached_feed = None
+        self.stats.total = len(context["products"])
+        self.stats.feed_count = len(context["products"])
+        self.stats.products = self.parse_products(context["products"])
         return self.stats

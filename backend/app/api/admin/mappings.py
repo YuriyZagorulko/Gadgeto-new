@@ -1510,9 +1510,12 @@ def _ensure_supplier_item(cur, kind: str, sid: int, name: str,
                           external_id: Optional[str] = None) -> int:
     """Find or create the supplier-side dictionary row; returns its id.
 
-    When external_id is provided, it is used for lookup before falling
-    back to the name-based lookup.  This ensures that admin-created
-    mappings for ID-capable suppliers include the stable external ID.
+    Identity rule: when an external_id is known it is the primary lookup key.
+    The name fallback may only adopt a row that has NO external_id yet — a row
+    already carrying a DIFFERENT external_id is a different entity and must
+    never be reused, otherwise one mapping would silently control two source
+    categories.  This is what lets a supplier publish two categories with the
+    same name and map each of them independently.
     """
     if kind == "categories":
         if external_id:
@@ -1523,7 +1526,7 @@ def _ensure_supplier_item(cur, kind: str, sid: int, name: str,
             if row:
                 return row["id"]
         cur.execute(
-            "SELECT id FROM supplier_categories WHERE supplier_id IS NOT DISTINCT FROM %s AND supplier_name=%s",
+            "SELECT id FROM supplier_categories WHERE supplier_id IS NOT DISTINCT FROM %s AND supplier_name=%s AND external_id IS NULL",
             (sid, name))
         row = cur.fetchone()
         if row:
@@ -1543,7 +1546,7 @@ def _ensure_supplier_item(cur, kind: str, sid: int, name: str,
             if row:
                 return row["id"]
         cur.execute(
-            "SELECT id FROM supplier_attributes WHERE supplier_id IS NOT DISTINCT FROM %s AND supplier_name=%s",
+            "SELECT id FROM supplier_attributes WHERE supplier_id IS NOT DISTINCT FROM %s AND supplier_name=%s AND external_id IS NULL",
             (sid, name))
         row = cur.fetchone()
         if row:
@@ -1631,7 +1634,7 @@ def create_mapping(kind: str, body: MappingCreate, user: dict = Depends(require_
                     detail="Оберіть постачальника — усі маппінги прив'язані до постачальника")
             if code not in SYSTEM_SUPPLIERS:
                 raise HTTPException(status_code=400,
-                                    detail="Невірний постачальник. Доступні: IT-Link, DC-Link, BRAIN, YUGCONTRACT")
+                                    detail="Невірний постачальник. Доступні: IT-Link, DC-Link, BRAIN, ERC, YUGCONTRACT")
             cur.execute("SELECT id FROM suppliers WHERE code = %s", (code,))
             srow = cur.fetchone()
             if not srow:

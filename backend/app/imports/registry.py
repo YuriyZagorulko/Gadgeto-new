@@ -17,8 +17,7 @@ SUPPLIERS: dict[str, dict] = {
     "itlink": {"name": "IT-Link", "importer": ITLinkImporter},
     "dclink": {"name": "DC-Link", "importer": DCLinkImporter},
     "brain": {"name": "BRAIN", "importer": BrainImporter},
-    # ERC (supplier_id=4): platform scaffolding only — the API integration is
-    # not implemented yet (see app.imports.erc).
+    # ERC (supplier_id=4): documented connect.erc.ua catalogue integration.
     "erc": {"name": "ERC", "importer": ERCImporter},
     # YUGCONTRACT (supplier_id=5): Юг-Контракт supply integration
     "yugcontract": {"name": "YUGCONTRACT", "importer": YUGContractImporter},
