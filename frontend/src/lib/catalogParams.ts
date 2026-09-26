@@ -21,6 +21,11 @@ export type AttrFilter = { attributeId: number; values: string[] };
 export type CatalogQuery = {
   q: string;
   category: string;
+  /**
+   * Brand filter. ``GET /api/v1/products`` matches it case-insensitively against
+   * ``brands.name`` (not the slug), so the storefront must pass the brand NAME.
+   */
+  brand: string;
   sort: string;
   page: number;
   priceMin: number | null; // kopiykas
@@ -57,6 +62,7 @@ export function parseCatalogParams(sp: RawParams | undefined | null): CatalogQue
   const q: CatalogQuery = {
     q: '',
     category: '',
+    brand: '',
     sort: '',
     page: 1,
     priceMin: null,
@@ -67,6 +73,7 @@ export function parseCatalogParams(sp: RawParams | undefined | null): CatalogQue
 
   q.q = first(sp.q).slice(0, 100);
   q.category = first(sp.category).slice(0, 120);
+  q.brand = first(sp.brand).slice(0, 120);
   const sort = first(sp.sort);
   q.sort = ['price_asc', 'price_desc', 'name', 'newest'].includes(sort) ? sort : '';
   const page = toInt(first(sp.page));
@@ -100,6 +107,7 @@ export function buildProductsApiUrl(apiBase: string, query: CatalogQuery, pageSi
   const url = new URL('/api/v1/products', apiBase);
   if (query.q) url.searchParams.set('q', query.q);
   if (query.category) url.searchParams.set('category', query.category);
+  if (query.brand) url.searchParams.set('brand', query.brand);
   if (query.priceMin !== null) url.searchParams.set('price_min', String(query.priceMin));
   if (query.priceMax !== null) url.searchParams.set('price_max', String(query.priceMax));
   if (query.sort) url.searchParams.set('sort', query.sort);

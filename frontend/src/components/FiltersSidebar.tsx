@@ -162,7 +162,7 @@ export default function FiltersSidebar({
   const resetFilters = () => {
     navigate((sp) => {
       for (const key of [...sp.keys()]) {
-        if (/^f\d+$/.test(key) || key === 'price_min' || key === 'price_max') sp.delete(key);
+        if (/^f\d+$/.test(key) || key === 'price_min' || key === 'price_max' || key === 'brand') sp.delete(key);
       }
     });
     setPriceFrom('');
@@ -212,6 +212,9 @@ export default function FiltersSidebar({
     : null;
 
   const priceActive = !!params.price_min || !!params.price_max;
+  // Brand arrives as a query param (see /catalogParams). It is not one of the
+  // admin-configured attribute filters, so it is surfaced as its own chip.
+  const activeBrand = (params.brand || '').trim();
 
   const body = (
     <div className="space-y-3">
@@ -294,10 +297,16 @@ export default function FiltersSidebar({
       })}
 
       {/* Selected filter summary + reset */}
-      {(activeCategorySlug || priceActive || filters.some((f) => selectedFor(f.attribute_id).size > 0)) && (
+      {(activeCategorySlug || activeBrand || priceActive || filters.some((f) => selectedFor(f.attribute_id).size > 0)) && (
         <div className="space-y-2 pt-1">
           <div className="flex flex-wrap gap-1.5">
             {activeCategorySlug && activeCategoryName && <Chip label={activeCategoryName} onRemove={clearCategory} />}
+            {activeBrand && (
+              <Chip
+                label={t('brandChip', { brand: activeBrand })}
+                onRemove={() => navigate((sp) => sp.delete('brand'))}
+              />
+            )}
             {priceActive && (
               <Chip
                 label={

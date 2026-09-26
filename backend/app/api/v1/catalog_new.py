@@ -319,20 +319,25 @@ def list_products(
     if in_stock:
         conditions.append("p.stock_status = 'in_stock'")
 
-    STOCK_ORDER = "CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END"
-    order = f"{STOCK_ORDER}, p.created_at DESC"
+    # Select-list alias of the in-stock-first rank; required because ORDER BY
+    # under SELECT DISTINCT may only reference projected columns.
+    STOCK_ORDER_ALIAS = "stock_order"
+    # Aliases reference the projected select-list columns so the statement stays
+    # valid under ``SELECT DISTINCT`` (PostgreSQL: "for SELECT DISTINCT, ORDER BY
+    # expressions must appear in select list").
+    order = f"{STOCK_ORDER_ALIAS}, p.created_at DESC"
     if sort == "price_asc":
-        order = f"{STOCK_ORDER}, p.price ASC"
+        order = f"{STOCK_ORDER_ALIAS}, p.price ASC"
     elif sort == "price_desc":
-        order = f"{STOCK_ORDER}, p.price DESC"
+        order = f"{STOCK_ORDER_ALIAS}, p.price DESC"
     elif sort == "name":
-        order = f"{STOCK_ORDER}, p.name ASC"
+        order = f"{STOCK_ORDER_ALIAS}, p.name ASC"
     elif sort == "newest":
-        order = f"{STOCK_ORDER}, p.created_at DESC"
+        order = f"{STOCK_ORDER_ALIAS}, p.created_at DESC"
     
     # Default: in-stock first, then images, then newest
     if not sort:
-        order = f"{STOCK_ORDER}, (SELECT count(*) FROM product_images WHERE product_id = p.id AND is_suppressed = FALSE) DESC, p.created_at DESC"
+        order = f"{STOCK_ORDER_ALIAS}, img_count DESC, p.created_at DESC"
     
     where = " AND ".join(conditions)
     offset = (page - 1) * page_size
@@ -346,9 +351,14 @@ def list_products(
     cur.execute(count_query, params)
     total = cur.fetchone()["count"]
     
+    # ``SELECT DISTINCT`` requires every ORDER BY expression to be part of the
+    # select list, so the in-stock-first rank is projected as ``stock_order`` and
+    # referenced by alias. ``img_count`` is already projected below and is
+    # reused instead of repeating its correlated subquery in the default order.
     query = f"""
         SELECT DISTINCT p.id, p.sku, p.name, p.slug, p.price, p.old_price,
                p.stock_status, p.stock_qty, p.created_at,
+               CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END AS stock_order,
                (SELECT url FROM product_images WHERE product_id = p.id AND is_suppressed = FALSE ORDER BY sort_order, id LIMIT 1) as image,
                (SELECT c.name FROM product_categories pc2 JOIN categories c ON c.id = pc2.category_id WHERE pc2.product_id = p.id LIMIT 1) as category,
                COALESCE(b.name, '') as brand_name,

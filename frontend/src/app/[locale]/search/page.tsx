@@ -102,14 +102,18 @@ export default async function SearchPage({
   const pageParams = rawParamsRecord(sp);
   const total = products.total ?? products.items?.length ?? 0;
   const totalPages = products.total_pages ?? Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const bare = !query.q && !query.category && query.attrs.length === 0 &&
+  const bare = !query.q && !query.category && !query.brand && query.attrs.length === 0 &&
     query.priceMin === null && query.priceMax === null;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
       <div className="flex justify-between items-center mb-4">
         <h1 className="text-2xl font-bold">
-          {query.q ? t('resultsFor', { q: query.q }) : t('title')}
+          {query.q
+            ? t('resultsFor', { q: query.q })
+            : query.brand
+              ? t('brandResults', { brand: query.brand })
+              : t('title')}
         </h1>
         {!bare && (
           <span className="text-sm text-gray-500">

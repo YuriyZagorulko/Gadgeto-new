@@ -63,7 +63,7 @@ function SectionHeading({ id, title, description }: { id: string; title: string;
   return (
     <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
       <div>
-        <h2 id={id} className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{title}</h2>
+        <h2 id={id} className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">{title}</h2>
         {description ? <p className="mt-2 text-sm text-slate-500">{description}</p> : null}
       </div>
     </div>
@@ -165,10 +165,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
       <section className="mx-auto max-w-7xl px-4 pt-6" aria-labelledby="homepage-title">
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <h1 id="homepage-title" className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
+          <h1 id="homepage-title" className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">
             {t('heroTitle')}
           </h1>
-          <p className="text-sm text-slate-500">{t('heroSubtitle')}</p>
+          <p className="text-sm text-gray-500">{t('heroSubtitle')}</p>
         </div>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[256px_minmax(0,1fr)]">
           <HomepageCategorySidebar
@@ -207,10 +207,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           </section>
         ) : null}
 
-        <section className="rounded-3xl bg-slate-950 px-5 py-8 text-white shadow-xl shadow-slate-950/10 sm:px-8 lg:px-10 lg:py-10" aria-labelledby="benefits-title">
+        <section className="rounded-2xl border border-gray-200 bg-white px-5 py-8 shadow-sm sm:px-8 lg:px-10 lg:py-10" aria-labelledby="benefits-title">
           <div className="mb-6 max-w-2xl">
-            <span className="text-xs font-bold uppercase tracking-[0.18em] text-blue-300">Gadgeto</span>
-            <h2 id="benefits-title" className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+            <span className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Gadgeto</span>
+            <h2 id="benefits-title" className="mt-2 text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
               {t('benefitsTitle')}
             </h2>
           </div>

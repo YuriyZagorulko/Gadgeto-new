@@ -15,14 +15,14 @@ export default function HomepageBenefits({ benefits }: { benefits: HomepageBenef
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {benefits.map((benefit) => (
-        <article key={benefit.title} className="rounded-2xl border border-white/10 bg-white/5 p-5 text-white">
-          <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300">
+        <article key={benefit.title} className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
               {icons[benefit.icon]}
             </svg>
           </span>
-          <h3 className="font-semibold">{benefit.title}</h3>
-          <p className="mt-2 text-sm leading-6 text-slate-300">{benefit.text}</p>
+          <h3 className="font-semibold text-gray-800">{benefit.title}</h3>
+          <p className="mt-2 text-sm leading-6 text-gray-600">{benefit.text}</p>
         </article>
       ))}
     </div>

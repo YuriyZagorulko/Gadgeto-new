@@ -27,13 +27,13 @@ export default function HomepageProductSection({
   if (products.length === 0) return null;
 
   return (
-    <section aria-label={title} className={`rounded-3xl p-4 sm:p-6 lg:p-8 ${tone === 'accent' ? 'bg-slate-950 text-white' : 'border border-slate-200 bg-white shadow-sm'}`}>
+    <section aria-label={title} className={`rounded-2xl border p-4 sm:p-6 lg:p-8 ${tone === 'accent' ? 'border-blue-200 bg-blue-50' : 'border-gray-200 bg-white shadow-sm'}`}>
       <div className="mb-5 flex items-end justify-between gap-4">
         <div>
           {tone === 'accent' ? (
-            <span className="mb-2 block text-xs font-bold uppercase tracking-[0.18em] text-blue-300">{eyebrow}</span>
+            <span className="mb-2 block text-xs font-bold uppercase tracking-[0.18em] text-blue-600">{eyebrow}</span>
           ) : null}
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h2>
+          <h2 className={`text-2xl font-bold tracking-tight sm:text-3xl ${tone === 'accent' ? 'text-blue-900' : 'text-gray-900'}`}>{title}</h2>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 xl:gap-4">

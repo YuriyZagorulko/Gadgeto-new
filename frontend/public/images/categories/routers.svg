@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eff6ff"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="400" cy="252" r="196" fill="#eff6ff"/>
+  <circle cx="132" cy="150" r="86" fill="#eff6ff"/>
+  <ellipse cx="400" cy="500" rx="180" ry="20" fill="#dbeafe" opacity="0.7"/>
+
+  <g stroke="#2563eb" stroke-width="12" fill="none" stroke-linecap="round" opacity="0.85">
+    <path d="M318 268a116 116 0 0 1 164 0"/>
+    <path d="M350 306a74 74 0 0 1 100 0"/>
+  </g>
+  <circle cx="400" cy="342" r="17" fill="#1d4ed8"/>
+
+  <g>
+    <path d="M244 200l-38-96" stroke="#1d4ed8" stroke-width="16" stroke-linecap="round"/>
+    <path d="M556 200l38-96" stroke="#1d4ed8" stroke-width="16" stroke-linecap="round"/>
+    <circle cx="206" cy="104" r="15" fill="#3b82f6"/>
+    <circle cx="594" cy="104" r="15" fill="#3b82f6"/>
+  </g>
+
+  <g>
+    <rect x="204" y="352" width="392" height="136" rx="30" fill="#1d4ed8"/>
+    <rect x="228" y="376" width="344" height="88" rx="18" fill="#dbeafe"/>
+    <g fill="#93c5fd">
+      <rect x="252" y="400" width="46" height="40" rx="10"/>
+      <rect x="310" y="400" width="46" height="40" rx="10"/>
+      <rect x="368" y="400" width="46" height="40" rx="10"/>
+    </g>
+    <rect x="436" y="400" width="112" height="14" rx="7" fill="#60a5fa"/>
+    <rect x="436" y="426" width="80" height="14" rx="7" fill="#60a5fa"/>
+  </g>
+</svg>

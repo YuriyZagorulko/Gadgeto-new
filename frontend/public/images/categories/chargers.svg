@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eff6ff"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="650" cy="132" r="150" fill="#eff6ff"/>
+  <circle cx="126" cy="486" r="92" fill="#eff6ff"/>
+  <ellipse cx="400" cy="470" rx="176" ry="20" fill="#dbeafe" opacity="0.7"/>
+
+  <!-- charger body -->
+  <rect x="235" y="145" width="330" height="300" rx="64" fill="#1d4ed8"/>
+  <rect x="272" y="172" width="256" height="26" rx="13" fill="#2563eb"/>
+
+  <!-- charging mark -->
+  <path d="M404 200 326 320h52l-18 88 114-102h-54z" fill="#ffffff"/>
+
+  <!-- USB-C port -->
+  <rect x="352" y="412" width="96" height="24" rx="12" fill="#1e40af"/>
+</svg>

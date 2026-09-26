@@ -48,8 +48,13 @@ RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
 # Copy built assets
+# NOTE: `output: 'standalone'` does NOT include `public/` (nor `.env*`) — Next.js
+# documents copying them into the runner stage explicitly. Without the line below
+# every file under public/ (e.g. homepage category artwork) returns 404 in
+# production even though it renders fine in `next dev`.
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
 USER nextjs
 
