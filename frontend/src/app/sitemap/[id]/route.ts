@@ -32,6 +32,12 @@ interface SitemapEntry {
   slug: string;
   updated?: string | null;
   children?: SitemapEntry[];
+  /**
+   * Server-side indexability verdict. Present on category nodes so the sitemap
+   * can exclude exactly what the page marks `noindex` — see the `categories`
+   * branch below.
+   */
+  is_indexable?: boolean;
 }
 
 function urlEntry(loc: string, lastmod?: string | null): string {
@@ -100,7 +106,18 @@ export async function GET(
       });
       if (!res.ok) return notFound();
       const data = await res.json();
-      const cats = flattenCategories((data?.items ?? []) as SitemapEntry[]);
+      // The API already omits inactive categories (they 404) and stamps every
+      // node with the server-side indexability verdict. Filtering on that same
+      // flag is what keeps the sitemap and the page from ever disagreeing: a
+      // noindexed category cannot appear here, and an indexable one always does.
+      //
+      // `is_indexable` is read as `!== false` so a node missing the field is
+      // treated as indexable — a partial response must never silently drop URLs.
+      const cats = flattenCategories(
+        ((data?.items ?? []) as SitemapEntry[]).filter(
+          (c) => (c as { is_indexable?: boolean })?.is_indexable !== false,
+        ),
+      );
       if (cats.length === 0) return notFound();
       return urlset(
         cats.map((c) => urlEntry(`${SITE_URL}/catalog/${c.slug}`)),

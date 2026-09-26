@@ -4,6 +4,12 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { kopToUah, uahToKop } from '@/lib/catalogParams';
+import {
+  hasNavigableCategoryDescendant,
+  isNavigableCategory,
+  navigableCategoryChildren,
+  navigableTopLevelCategories as navigableTopLevelCategoryNodes,
+} from '@/lib/navigation';
 
 export type FilterValue = { value: string; count: number };
 
@@ -22,6 +28,14 @@ export type CategoryNode = {
   slug: string;
   parent_id: number | null;
   product_count?: number;
+  /**
+   * Server-side indexability verdict (`services.category_indexability`).
+   * `false` means the page is `noindex, follow` and absent from the sitemap, so
+   * the sidebar must not present it as a normal category link. Absent means
+   * "indexable". Never derived from stock: a category with no products today is
+   * still a real category and stays visible.
+   */
+  is_indexable?: boolean;
   children?: CategoryNode[];
 };
 
@@ -107,6 +121,38 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
 }
 
 /* ---------- Main sidebar ---------- */
+
+/**
+ * Whether a category may be *navigated to* as a category page.
+ *
+ * Mirrors the server-side verdict in `services.category_indexability`:
+ * `is_indexable === false` means the page carries `noindex, follow` and is
+ * absent from the sitemap, so the sidebar must not advertise it as a normal
+ * category link either. A missing flag means "indexable" — a partial payload
+ * must never hide a legitimate category.
+ *
+ * Note this is about *SEO status*, never about stock: a category with zero
+ * products today is still a real, navigable category and stays visible.
+ */
+function isNavigable(node: CategoryNode): boolean {
+  return isNavigableCategory(node);
+}
+
+/** True when any descendant is navigable, so a non-navigable parent is kept as
+ *  a plain grouping label instead of orphaning its subtree. */
+function hasNavigableDescendant(node: CategoryNode): boolean {
+  return hasNavigableCategoryDescendant(node);
+}
+
+/**
+ * Categories safe to render as a top-level option.
+ *
+ * A non-navigable node is dropped only when it has nothing navigable beneath
+ * it; otherwise it stays as a structural group so its children remain
+ * reachable. Re-exported from `lib/navigation` so the rule is unit-testable
+ * without rendering React.
+ */
+export const navigableTopLevelCategories = navigableTopLevelCategoryNodes;
 
 export default function FiltersSidebar({
   basePath,
@@ -210,7 +256,6 @@ export default function FiltersSidebar({
   const activeCategoryName = activeCategorySlug
     ? flatCategories.find((c) => c.slug === activeCategorySlug)?.name ?? null
     : null;
-
   const priceActive = !!params.price_min || !!params.price_max;
   // Brand arrives as a query param (see /catalogParams). It is not one of the
   // admin-configured attribute filters, so it is surfaced as its own chip.
@@ -232,7 +277,7 @@ export default function FiltersSidebar({
               {t('allCategories')}
             </button>
             <div className="max-h-60 overflow-y-auto border-t border-gray-100 pt-1">
-              {categories.map((c) => (
+              {navigableTopLevelCategories(categories).map((c) => (
                 <CategoryOption key={c.id} node={c} activeSlug={activeCategorySlug} onSelect={selectCategory} level={0} />
               ))}
             </div>
@@ -389,7 +434,13 @@ function CategoryOption({
   level: number;
 }) {
   const [subOpen, setSubOpen] = useState(false);
-  const hasChildren = (node.children?.length ?? 0) > 0;
+  const children = navigableCategoryChildren(node);
+  const hasChildren = children.length > 0;
+  // A non-indexable category is not rendered as a category link: it is either
+  // dropped entirely, or kept as a plain label so its indexable children stay
+  // reachable. This is the navigation half of the indexability policy — the
+  // sitemap and the page robots tag follow the same server-side flag.
+  const navigable = isNavigable(node);
 
   return (
     <div>
@@ -404,15 +455,21 @@ function CategoryOption({
           </button>
         )}
         {!hasChildren && <span className="w-4 shrink-0" />}
-        <button onClick={() => onSelect(node.slug)}
-          className={'block w-full text-left rounded px-2 py-1 text-sm transition-colors ' +
-            (node.slug === activeSlug ? 'bg-blue-50 font-semibold text-blue-700' : 'text-gray-700 hover:bg-gray-50')}>
-          {node.name}
-        </button>
+        {navigable ? (
+          <button onClick={() => onSelect(node.slug)}
+            className={'block w-full text-left rounded px-2 py-1 text-sm transition-colors ' +
+              (node.slug === activeSlug ? 'bg-blue-50 font-semibold text-blue-700' : 'text-gray-700 hover:bg-gray-50')}>
+            {node.name}
+          </button>
+        ) : (
+          <span className="block w-full rounded px-2 py-1 text-sm font-medium text-gray-400">
+            {node.name}
+          </span>
+        )}
       </div>
       {subOpen && hasChildren && (
         <div className="ml-3 mt-0.5 space-y-0.5 border-l border-gray-100 pl-2">
-          {(node.children ?? []).map((child) => (
+          {children.map((child) => (
             <CategoryOption key={child.id} node={child} activeSlug={activeSlug} onSelect={onSelect} level={level + 1} />
           ))}
         </div>

@@ -5,6 +5,12 @@ import { notFound } from 'next/navigation';
 import { routing } from '@/i18n/routing';
 import { API_BASE, SITE_URL } from '@/lib/site';
 import {
+  absoluteSiteUrl,
+  ogImageUrl,
+  OG_IMAGE_DIMENSIONS,
+  SITE_NAME,
+} from '@/lib/seo';
+import {
   DEFAULT_HERO_SLIDES,
   HOMEPAGE_CATEGORY_NAV,
   POPULAR_CATEGORIES,
@@ -78,6 +84,19 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const title = t('title');
   const description = t('description');
 
+  // The first active hero slide is the page's most representative image, so it
+  // is the natural og:image. Read from the same live endpoint the page renders
+  // (no new image is generated and none is hardcoded); `ogImageUrl()` falls
+  // back to the site image when the API is unreachable or no slide has artwork.
+  const { slides } = await getHomepageData();
+  const heroImage = ogImageUrl(
+    slides
+      .slice()
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+      .map((slide) => slide.image)
+      .find((image) => typeof image === 'string' && image.trim() !== ''),
+  );
+
   return {
     alternates: {
       canonical,
@@ -86,15 +105,17 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     openGraph: {
       type: 'website',
       locale: 'uk_UA',
-      siteName: 'Gadgeto',
+      siteName: SITE_NAME,
       title,
       description,
-      url: `${SITE_URL}${canonical}`,
+      url: absoluteSiteUrl(canonical),
+      images: [{ url: heroImage, ...OG_IMAGE_DIMENSIONS }],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
+      images: [heroImage],
     },
   };
 }

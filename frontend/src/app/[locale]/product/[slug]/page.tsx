@@ -11,7 +11,14 @@ import { routing, type Locale } from '@/i18n/routing';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { hasLocale } from 'next-intl';
-import { SITE_URL, absoluteUrl } from '@/lib/site';
+import {
+  absoluteSiteUrl,
+  breadcrumbListJsonLd,
+  ogImageUrl,
+  OG_IMAGE_DIMENSIONS,
+  SITE_NAME,
+  stripBrandSuffix,
+} from '@/lib/seo';
 
 // Server-only backend origin (Docker DNS in production). Prefer the internal
 // URL; the public NEXT_PUBLIC_API_URL must not be used for server fetches.
@@ -57,8 +64,11 @@ function buildProductJsonLd(product: any): Record<string, unknown> {
   const description = typeof product.description === 'string'
     ? stripHtml(product.description).slice(0, 5000)
     : '';
+  // og:image resolution reuses `ogImageUrl`, so a product with no usable image
+  // gets the same site fallback the Open Graph tag does rather than a second,
+  // different default.
   const images = (Array.isArray(product.images) ? product.images : [])
-    .map((i: any) => absoluteUrl(i?.url ?? ''))
+    .map((i: any) => ogImageUrl(i?.url))
     .filter(Boolean);
 
   // Mirrors the visible availability label exactly: `in_stock` → "В наявності"
@@ -67,19 +77,31 @@ function buildProductJsonLd(product: any): Record<string, unknown> {
     ? 'https://schema.org/InStock'
     : 'https://schema.org/OutOfStock';
 
+  const productUrl = absoluteSiteUrl(`/product/${product.slug}`);
+
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
+    url: productUrl,
     ...(product.sku ? { sku: product.sku } : {}),
-    // brand/GTIN/MPN are added ONLY when a real value exists (no fabrication);
-    // GTIN/MPN are not yet available from the API (Phase 2 task).
+    // ── Identifiers: present only when a real value exists ──────────────────
+    // `sku` above is the supplier's own stock-keeping unit (e.g. DCL-TL-SG1024D)
+    // and is the only identifier the API exposes. `gtin`, `mpn`, `gtin13`,
+    // `isbn` and `asin` are deliberately NOT emitted:
+    //   * `products.barcode` is empty for all 23,110 rows;
+    //   * no gtin/ean/upc/isbn/mpn column exists in any table;
+    //   * nothing matching gtin|ean|barcode appears in raw_attributes_json.
+    // Reusing `sku` or the numeric product id as a GTIN would emit an invalid
+    // identifier that merchants' feeds and Google Merchant reject outright, so
+    // the fields stay absent until a real barcode is imported. Nothing below
+    // fabricates a placeholder.
     ...(product.brand ? { brand: { '@type': 'Brand', name: product.brand } } : {}),
     ...(description ? { description } : {}),
     ...(images.length ? { image: images } : {}),
     offers: {
       '@type': 'Offer',
-      url: `${SITE_URL}/product/${product.slug}`,
+      url: productUrl,
       // Selling price exactly as displayed (a discounted item shows the old
       // price crossed out, so `price` is the current selling price). Omitted
       // when 0/missing rather than advertising a false zero.
@@ -90,27 +112,15 @@ function buildProductJsonLd(product: any): Record<string, unknown> {
   };
 }
 
-function buildBreadcrumbJsonLd(product: any): Record<string, unknown> {
+function buildBreadcrumbJsonLd(product: any): Record<string, unknown> | null {
   const crumbs = Array.isArray(product.breadcrumbs) ? product.breadcrumbs : [];
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Gadgeto', item: `${SITE_URL}/` },
-      ...crumbs.map((b: any, i: number) => ({
-        '@type': 'ListItem',
-        position: i + 2,
-        name: b.name,
-        item: `${SITE_URL}/catalog/${b.slug}`,
-      })),
-      {
-        '@type': 'ListItem',
-        position: crumbs.length + 2,
-        name: product.name,
-        item: `${SITE_URL}/product/${product.slug}`,
-      },
-    ],
-  };
+  // Trail mirrors the visible breadcrumb row. `absoluteSiteUrl` percent-encodes
+  // each path, so a non-ASCII segment can never leak raw Unicode into JSON-LD.
+  return breadcrumbListJsonLd([
+    { name: 'Gadgeto', path: '/' },
+    ...crumbs.map((b: any) => ({ name: b.name, path: `/catalog/${b.slug}` })),
+    { name: product.name, path: `/product/${product.slug}` },
+  ]);
 }
 
 export async function generateMetadata({
@@ -126,11 +136,22 @@ export async function generateMetadata({
   // SEO fields from the DB (filled by the backend SEO generator at import
   // time; manual fields are respected by the import itself) — fall back to
   // the backend-computed seo_title, then to the visible product name.
-  const title = product.seo_title || product.name;
+  //
+  // The stored seo_title already ends in "| Gadgeto" while the locale layout
+  // appends "%s | Gadgeto"; stripping the stored one leaves exactly one suffix.
+  const title = stripBrandSuffix(product.seo_title) || product.name;
   const description = (product.seo_description || '').trim()
     || (typeof product.description === 'string'
       ? product.description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 158)
       : undefined);
+
+  // Primary product image, falling back to the site image. Reusing the same
+  // resolver as the JSON-LD builder keeps og:image and the Product schema
+  // pointing at one asset.
+  const primaryImage = (Array.isArray(product.images) ? product.images : [])
+    .slice()
+    .sort((a: any, b: any) => Number(!!b?.is_primary) - Number(!!a?.is_primary))[0];
+  const image = ogImageUrl(primaryImage?.url);
 
   return {
     title,
@@ -143,17 +164,39 @@ export async function generateMetadata({
       },
     },
     openGraph: {
+      // ── og:type is `website`, not `product` — deliberately ────────────────
+      // Next.js 15.5.23 cannot emit `og:type=product`. `openGraph.type` is
+      // resolved by a hard-coded `switch` in
+      // `next/dist/lib/metadata/generate/opengraph.js` whose `default` branch
+      // throws `Invalid OpenGraph type: <value>`; `product` is not one of the
+      // implemented cases (website, article, book, profile, music.*, video.*).
+      // That throw happens inside the metadata resolver, so it does not merely
+      // drop og:type — it aborts the WHOLE metadata render, and the product page
+      // ends up with no <title>, no description, no canonical and no OG tags at
+      // all. Verified against a production build: every product tag vanished.
+      //
+      // The two workarounds were rejected on purpose:
+      //   * `other: { 'og:type': 'product' }` renders as `<meta name=...>`, not
+      //     `<meta property=...>`, which crawlers do not read as Open Graph.
+      //   * a hand-hoisted `<meta property="og:type" content="product">` would
+      //     duplicate and contradict the `website` value inherited from the
+      //     locale layout, and suppressing the inherited value would strip
+      //     og:type from every static page.
+      // So the accurate-but-unemittable value is left out rather than faked.
+      // Revisit when Next.js adds the case.
       type: 'website',
       title,
       description: description || undefined,
-      url: `${SITE_URL}/product/${slug}`,
+      url: absoluteSiteUrl(`/product/${slug}`),
       locale: 'uk_UA',
-      siteName: 'Gadgeto',
+      siteName: SITE_NAME,
+      images: [{ url: image, ...OG_IMAGE_DIMENSIONS }],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description: description || undefined,
+      images: [image],
     },
   };
 }

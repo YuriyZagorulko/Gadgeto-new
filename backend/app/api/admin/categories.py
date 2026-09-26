@@ -1,5 +1,4 @@
 # Admin categories API
-import re
 from fastapi import APIRouter, HTTPException, Query, Depends
 from pydantic import BaseModel
 from typing import Optional
@@ -7,15 +6,23 @@ from typing import Optional
 from app.api.admin.deps import require_admin
 from app.core.db_connect import admin_cursor
 from app.utils.duplicate_check import find_duplicate_category, normalize_name
+from app.utils.slugify import slugify
 
 router = APIRouter()
 
 
 def _slugify(name: str) -> str:
-    s = name.strip().lower()
-    s = re.sub(r"[^a-z0-9а-яіїєґё\s-]", "", s)
-    s = re.sub(r"[\s_]+", "-", s).strip("-")
-    return s or "category"
+    """Category slug from the display name.
+
+    Delegates to the single central transliterator
+    (``app.utils.slugify``) so category slugs follow one convention and the
+    same name always produces the same slug.
+
+    Previously this kept Cyrillic characters verbatim, which produced
+    percent-encoded URLs. It has since been replaced by the Latin
+    transliteration used across the catalogue.
+    """
+    return slugify(name, fallback="category")
 
 
 class CategoryIn(BaseModel):

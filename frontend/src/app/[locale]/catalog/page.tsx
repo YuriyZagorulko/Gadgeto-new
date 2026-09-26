@@ -3,6 +3,13 @@ import { hasLocale } from 'next-intl';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
+import {
+  absoluteSiteUrl,
+  breadcrumbListJsonLd,
+  ogImageUrl,
+  OG_IMAGE_DIMENSIONS,
+  SITE_NAME,
+} from '@/lib/seo';
 
 // Server-only backend origin (Docker DNS in production). Prefer the internal
 // URL; the public NEXT_PUBLIC_API_URL must not be used for server fetches.
@@ -30,11 +37,36 @@ export async function generateMetadata({
     locale: hasLocale(routing.locales, locale) ? locale : routing.defaultLocale,
     namespace: 'catalog',
   });
+
+  // The catalogue root has no admin-managed copy of its own, so the description
+  // is built from live catalogue context (the number of top-level categories).
+  // Embedding the count keeps it distinct from every leaf category description
+  // instead of repeating one generic sentence site-wide. `count` is a NUMBER so
+  // the ICU plural in the message can select the right Ukrainian form.
+  const { items: cats } = await getCategories();
+  const roots = (cats || []).filter((c: any) => !c.parent_id);
+  const title = t('metaTitle');
+
   return {
-    title: t('metaTitle'),
+    title,
+    description: t('metaDescriptionRoot', { count: roots.length }),
     alternates: {
       canonical: '/catalog',
       languages: { uk: '/catalog', 'x-default': '/catalog' },
+    },
+    openGraph: {
+      type: 'website',
+      title,
+      url: absoluteSiteUrl('/catalog'),
+      siteName: SITE_NAME,
+      // No catalogue artwork exists, so this is the site fallback declared in
+      // the locale layout.
+      images: [{ url: ogImageUrl(), ...OG_IMAGE_DIMENSIONS }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      images: [ogImageUrl()],
     },
   };
 }
@@ -49,8 +81,29 @@ export default async function CatalogRoot({ params }: { params: Promise<{ locale
   const { items: cats } = await getCategories();
   const roots = (cats || []).filter((c: any) => !c.parent_id);
 
+  // Mirrors the catalogue-root breadcrumb row rendered below the H1. The page
+  // lists no products, so only a BreadcrumbList is emitted — never an ItemList.
+  const catalogBreadcrumbs = breadcrumbListJsonLd([
+    { name: t('homeBreadcrumb'), path: '/' },
+    { name: t('title'), path: '/catalog' },
+  ]);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
+    <>
+      {catalogBreadcrumbs ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(catalogBreadcrumbs) }}
+        />
+      ) : null}
+      <div className="max-w-7xl mx-auto px-4 py-8">
+      <nav aria-label={t('title')} className="text-sm text-gray-500 mb-4">
+        <ol className="flex items-center">
+          <li><Link href="/" className="hover:text-blue-600">{t('homeBreadcrumb')}</Link></li>
+          <li aria-hidden="true"><span className="mx-1">›</span></li>
+          <li><span className="text-gray-800" aria-current="page">{t('title')}</span></li>
+        </ol>
+      </nav>
       <h1 className="text-3xl font-bold mb-8">{t('title')}</h1>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {(roots || []).map((cat: any) => (
@@ -61,6 +114,7 @@ export default async function CatalogRoot({ params }: { params: Promise<{ locale
           </Link>
         ))}
       </div>
-    </div>
+      </div>
+    </>
   );
 }

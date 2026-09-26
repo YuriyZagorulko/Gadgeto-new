@@ -12,6 +12,7 @@ import ConsentBanner from '@/components/ConsentBanner';
 import {Suspense} from 'react';
 import Script from 'next/script';
 import {SITE_URL} from '@/lib/site';
+import {ogImageUrl, OG_IMAGE_DIMENSIONS, SITE_NAME} from '@/lib/seo';
 import '../globals.css';
 
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || '';
@@ -49,7 +50,17 @@ export async function generateMetadata({
     openGraph: {
       type: 'website',
       locale: 'uk_UA',
-      siteName: 'Gadgeto',
+      siteName: SITE_NAME,
+      // Site-wide fallback image, declared once here so every route that does
+      // not supply its own artwork still emits a valid absolute og:image
+      // (static pages, /catalog, future routes) instead of silently having
+      // none. Pages with real artwork — product, category, homepage — override
+      // this in their own `generateMetadata`.
+      images: [{url: ogImageUrl(), ...OG_IMAGE_DIMENSIONS}],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      images: [ogImageUrl()],
     },
   };
 }

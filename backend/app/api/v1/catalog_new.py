@@ -7,23 +7,44 @@ from pydantic import BaseModel
 router = APIRouter()
 
 from app.core.db_connect import get_cursor_dep
+from app.services.category_counts import (
+    live_visible_subtree_count,
+    live_visible_subtree_counts,
+)
+from app.services.category_indexability import indexability_fields
 
 
 @router.get("/categories")
 def list_categories(cur=Depends(get_cursor_dep)):
-    """Return category tree."""
+    """Return category tree.
+
+    ``product_count`` keeps its field name for API compatibility but is now the
+    **live** visible subtree count (see ``services.category_counts``), not the
+    stale ``categories.product_count`` column. It is fetched for the whole tree
+    in a single query, so this endpoint stays at one extra statement regardless
+    of how many categories exist — no per-node recursive query.
+
+    The tree shape, ordering and ``is_active`` filter are unchanged, so the
+    sitemap (which consumes this endpoint) is unaffected.
+    """
     cur.execute("""
-        SELECT id, name, slug, parent_id, product_count, COALESCE(seo_title, '') as seo_title
+        SELECT id, name, slug, parent_id, is_active, COALESCE(seo_title, '') as seo_title
         FROM categories WHERE is_active = true
         ORDER BY COALESCE(sort_order, 0), name
     """)
     cats = cur.fetchall()
+    counts = live_visible_subtree_counts(cur)
     cur.connection.close()
     
     # Build tree
     by_id = {}
     for c in cats:
-        by_id[c["id"]] = dict(c, children=[])
+        node = dict(c, product_count=counts.get(c["id"], 0), children=[])
+        # Single source of truth for indexability (Phase 6). The sitemap, the
+        # page metadata and the navigation sidebar all read this same flag, so
+        # they cannot disagree. Inventory is not an input to the decision.
+        node.update(indexability_fields(c["id"], c["is_active"], c["slug"]))
+        by_id[c["id"]] = node
     
     roots = []
     for c in by_id.values():
@@ -41,36 +62,46 @@ def list_homepage_categories(cur=Depends(get_cursor_dep)):
     Selects root categories that have active products in their subtree,
     ordered by total product count (most important first).
     Each root includes its immediate children for expandable navigation.
-    """
-    # Compute subtree product counts using recursive CTE
-    cur.execute("""
-        WITH RECURSIVE subtree AS (
-            SELECT id AS root_id, id, parent_id, product_count
-            FROM categories WHERE parent_id IS NULL AND is_active = true
-            UNION ALL
-            SELECT s.root_id, c.id, c.parent_id, c.product_count
-            FROM categories c
-            JOIN subtree s ON c.parent_id = s.id
-            WHERE c.is_active = true
-        )
-        SELECT s.root_id AS id, SUM(s.product_count) AS total_products
-        FROM subtree s
-        GROUP BY s.root_id
-        HAVING SUM(s.product_count) > 0
-        ORDER BY total_products DESC
-        LIMIT 8
-    """)
-    root_totals = {row["id"]: row["total_products"] for row in cur.fetchall()}
 
-    if not root_totals:
+    Phase 5: the root selection and ordering previously summed the **stale**
+    ``categories.product_count`` column, so a root with no direct assignments
+    (every parent — e.g. ``komplektuyuchi`` stores 0 while showing 1,578
+    products) was dropped entirely by ``HAVING SUM(product_count) > 0``. Counts
+    now come from ``live_visible_subtree_counts()``, so a root is selected on
+    what its subtree actually contains. Tree shape, the active-only filter and
+    the LIMIT of 8 are unchanged.
+    """
+    # Live counts for every category in one query (no per-node recursion).
+    live_counts = live_visible_subtree_counts(cur)
+
+    # Roots with at least one eligible product somewhere in their subtree.
+    cur.execute(
+        """
+        SELECT id FROM categories
+        WHERE parent_id IS NULL AND is_active = true
+        ORDER BY COALESCE(sort_order, 0), name
+        """
+    )
+    root_totals = {
+        row["id"]: live_counts.get(row["id"], 0)
+        for row in cur.fetchall()
+    }
+    root_totals = {rid: n for rid, n in root_totals.items() if n > 0}
+    # Same top-8-by-inventory limit, now ordered by live totals.
+    root_ids = [
+        rid for rid, _ in sorted(root_totals.items(), key=lambda kv: -kv[1])[:8]
+    ]
+
+    if not root_ids:
         cur.connection.close()
         return {"items": [], "total": 0}
 
-    root_ids = list(root_totals.keys())
-
     # Fetch root categories
+    # Roots and children: `product_count` is overridden with the live subtree
+    # count below; the column is no longer selected, so the stale value can
+    # never reach a consumer of this endpoint.
     cur.execute("""
-        SELECT id, name, slug, parent_id, product_count,
+        SELECT id, name, slug, parent_id,
                COALESCE(seo_title, '') as seo_title
         FROM categories
         WHERE id = ANY(%s)
@@ -80,7 +111,7 @@ def list_homepage_categories(cur=Depends(get_cursor_dep)):
 
     # Fetch immediate children for each root
     cur.execute("""
-        SELECT id, name, slug, parent_id, product_count,
+        SELECT id, name, slug, parent_id,
                COALESCE(seo_title, '') as seo_title
         FROM categories
         WHERE parent_id = ANY(%s) AND is_active = true
@@ -93,11 +124,13 @@ def list_homepage_categories(cur=Depends(get_cursor_dep)):
     # Build tree
     by_id = {}
     for r in roots:
-        by_id[r["id"]] = dict(r, children=[])
+        by_id[r["id"]] = dict(r, product_count=live_counts.get(r["id"], 0), children=[])
 
     for c in children:
         if c["parent_id"] in by_id:
-            by_id[c["parent_id"]]["children"].append(dict(c, children=[]))
+            by_id[c["parent_id"]]["children"].append(
+                dict(c, product_count=live_counts.get(c["id"], 0), children=[])
+            )
 
     # Order roots by importance
     result = [by_id[rid] for rid in root_ids if rid in by_id]
@@ -107,40 +140,84 @@ def list_homepage_categories(cur=Depends(get_cursor_dep)):
 
 @router.get("/categories/{slug}")
 def get_category(slug: str, cur=Depends(get_cursor_dep)):
-    """Get category detail with breadcrumbs."""
-    cur.execute("""
-        SELECT id, name, slug, parent_id, description, product_count,
+    """Get category detail with breadcrumbs.
+
+    Active-category semantics (Phase 5)
+    -----------------------------------
+    ``/categories`` has always filtered ``is_active = true`` while this
+    endpoint did not, so the two inactive categories were reachable as fully
+    indexable 200 pages despite being excluded from the tree and the sitemap.
+    The filter is applied here so both public catalog endpoints agree.
+
+    An inactive category is answered with **404**, deliberately:
+
+    * not ``noindex`` — Phase 5 makes no SEO decision;
+    * not a redirect  — the target is unknown and inventing one would be worse
+      than a clean 404.
+
+    Breadcrumbs under an inactive ancestor
+    ---------------------------------------
+    Ancestors are collected with the same ``is_active`` rule, so an inactive
+    ancestor is *omitted* from the trail and the active category page keeps
+    rendering with a shorter breadcrumb. The alternative — emitting the ancestor
+    as a link — would point at the 404 this endpoint now returns, creating a
+    self-inflicted broken link. Verified: 0 of 472 active categories currently
+    have an inactive ancestor, so no live page is affected today; the rule is
+    implemented defensively.
+
+    ``product_count`` is the live subtree count
+    -------------------------------------------
+    The response keeps the field name for API compatibility, but the value is
+    now computed from ``product_categories``/``products`` (see
+    ``services.category_counts``) instead of the stale ``categories.product_count``
+    column. It always equalled what ``GET /products?category=`` returns.
+    """
+    cur.execute(
+        """
+        SELECT id, name, slug, parent_id, description, is_active,
                seo_title, seo_description
-        FROM categories WHERE slug = %s
+        FROM categories
+        WHERE slug = %s AND is_active = true
     """, (slug,))
     cat = cur.fetchone()
     if not cat:
         cur.connection.close()
         raise HTTPException(status_code=404, detail="Category not found")
-    
-    # Children
-    cur.execute("""
-        SELECT id, name, slug, product_count FROM categories WHERE parent_id = %s
+
+    # Children: active only, consistent with the tree endpoint and with the 404
+    # rule above (an inactive child must not be advertised as a subcategory).
+    cur.execute(
+        """
+        SELECT id, name, slug FROM categories
+        WHERE parent_id = %s AND is_active = true
         ORDER BY name
     """, (cat["id"],))
     children = cur.fetchall()
-    
-    # Breadcrumbs
+
+    # Breadcrumbs: ancestors only, active only, root-first.
     breadcrumbs = []
     pid = cat["parent_id"]
     visited = set()
     while pid and pid not in visited:
         visited.add(pid)
-        cur.execute("SELECT id, name, slug, parent_id FROM categories WHERE id = %s", (pid,))
+        cur.execute(
+            "SELECT id, name, slug, parent_id FROM categories "
+            "WHERE id = %s AND is_active = true",
+            (pid,),
+        )
         p = cur.fetchone()
         if p:
             breadcrumbs.insert(0, {"id": p["id"], "name": p["name"], "slug": p["slug"]})
             pid = p["parent_id"]
         else:
+            # Inactive (or missing) ancestor: stop the trail here. The category
+            # page itself is unaffected — only the breadcrumb is shorter.
             break
-    
+
+    counts = live_visible_subtree_counts(cur)
+
     cur.connection.close()
-    
+
     return {
         "id": cat["id"],
         "name": cat["name"],
@@ -148,10 +225,15 @@ def get_category(slug: str, cur=Depends(get_cursor_dep)):
         "description": cat["description"] or "",
         "parent_id": cat["parent_id"],
         "children": children,
-        "product_count": cat["product_count"],
+        # Live subtree count (self + descendants, active+visible products only).
+        "product_count": counts.get(cat["id"], 0),
         "seo_title": cat["seo_title"] or "",
         "seo_description": cat["seo_description"] or "",
         "breadcrumbs": breadcrumbs,
+        # Single source of truth for indexability (Phase 6). The page emits
+        # `noindex, follow` when this is false, and the sitemap omits it, so the
+        # two stay synchronised by construction.
+        **indexability_fields(cat["id"], cat["is_active"], cat["slug"]),
     }
 
 

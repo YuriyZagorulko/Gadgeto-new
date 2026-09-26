@@ -69,9 +69,6 @@ export default function HomepageSlider({ slides }: { slides: HomepageSlide[] }) 
           ) : null}
           <div className="absolute inset-0 bg-gradient-to-r from-blue-900/85 via-blue-900/55 to-blue-900/20" />
           <div className="relative z-10 flex min-h-[320px] max-w-2xl flex-col justify-end p-6 pb-16 text-white sm:min-h-[380px] sm:p-10 lg:min-h-[360px] lg:p-12">
-            <span className="mb-4 w-fit rounded-full border border-white/30 bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-white">
-              {t('heroEyebrow')}
-            </span>
             {slide.title ? (
               <h2 className="max-w-xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
                 {slide.title}

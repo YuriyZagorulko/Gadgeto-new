@@ -20,6 +20,7 @@ from app.core.db_connect import DB
 
 from app.imports.brand_normalizer import normalize_brand
 from app.imports.brand_resolver import BrandResolver, BrandSource, BrandConfidence
+from app.utils.slugify import slugify
 
 import logging
 logger = logging.getLogger("imports.import_runner")
@@ -221,6 +222,19 @@ def _slugify(text: str) -> str:
     return s[:120] or 'product'
 
 
+def _slugify_category(name: str) -> str:
+    """Category slug from a supplier category name.
+
+    Uses the single central transliterator (``app.utils.slugify``) so that
+    categories created by an import follow exactly the same convention as the
+    ones migrated in Phase 2. ``_slugify`` above is intentionally left alone: it
+    also produces *product* slugs, which are already stored in the database and
+    are matched on import. Changing its table would orphan existing products,
+    so consolidating it is deferred to the product-slug work.
+    """
+    return slugify(name, fallback='category')
+
+
 def _row_id(row):
     """Extract ``id`` from a fetched row regardless of cursor type.
 
@@ -397,7 +411,7 @@ class ImportRunner:
         if row:
             self._cat_cache[normalized] = _row_id(row)
             return _row_id(row)
-        slug = _unique_slug(cur, _slugify(name), 'categories')
+        slug = _unique_slug(cur, _slugify_category(name), 'categories')
         cur.execute(
             """INSERT INTO categories (name, slug, is_active, sort_order,
                                       created_at, updated_at)
