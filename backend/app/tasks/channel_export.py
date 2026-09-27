@@ -4,16 +4,20 @@ Wraps the EXISTING export engine for ONE marketplace/channel.  Only enabled
 channels are scheduled by the orchestrator; a disabled channel is simply
 never enqueued.
 
-Rozetka runs the full per-product export engine (app.channels.export_run).
-Prom.ua is feed-based: its "export" is a YML feed regeneration
-(app.channels.prom.feed.generate_feed → static/exports/prom.xml) executed
-through the SAME channel-export entry point, so the common catalog-sync
-pipeline drives both channels identically.
+Two channel kinds share this single entry point (see ``app.channels.registry``):
+
+* Rozetka runs the full per-product export engine
+  (``app.channels.export_run``) against the Seller API.
+* Prom.ua and Google Merchant are FEED channels: their "export" is a feed
+  regeneration (``generate_feed`` -> ``static/exports/<feed>.xml``) executed
+  through the SAME entry point, so the common catalog-sync pipeline drives
+  every channel identically.
 """
 from __future__ import annotations
 
 import logging
 
+from app.channels.registry import FEED_CHANNEL_CODES, get_feed_generator
 from app.core.config import settings
 from app.tasks import state
 from app.tasks.celery_app import celery_app
@@ -22,9 +26,6 @@ from app.tasks.supplier_import import is_transient_error
 logger = logging.getLogger("tasks.channel_export")
 
 EXPORT_RUN_TYPE = "EXPORT"
-
-# Channels whose export is a feed regeneration (no per-product API calls).
-FEED_CHANNEL_CODES = frozenset({"prom"})
 
 
 @celery_app.task(bind=True, name="app.tasks.channel_export.export_channel")
@@ -35,13 +36,18 @@ def export_channel(self, channel_code: str, run_id: int = 0,
 
 
 def _execute_feed_export(channel_code: str, run_id: int) -> dict:
-    """Feed-based channel export (Prom.ua): regenerate the YML feed.
+    """Feed-based channel export (Prom.ua, Google Merchant): regenerate the feed.
 
     Runs the blocking XML generation in the current worker thread (a Celery
-    task — never the event loop).  The feed itself re-resolves all export
+    task - never the event loop).  The feed itself re-resolves all export
     gates/stock/prices from the DB, so product pre-selection is unnecessary.
     """
-    from app.channels.prom.feed import generate_feed
+    generate = get_feed_generator(channel_code)
+    if generate is None:
+        return {
+            "channel": channel_code, "status": "FAILED",
+            "error": f"Немає генератора фіду для каналу '{channel_code}'",
+        }
 
     channel = state.get_channel_by_code(channel_code) or {}
     name = channel.get("name") or channel_code
@@ -49,18 +55,25 @@ def _execute_feed_export(channel_code: str, run_id: int) -> dict:
         state.append_run_log(run_id, "INFO", f"{name} export started (feed regeneration)")
     try:
         base_url = state.export_public_base_url() or ""
-        result = generate_feed(public_base_url=base_url)
+        result = generate(channel_id=channel.get("id") or 0, public_base_url=base_url)
+        stats = result.get("stats") or {}
+        exported = result.get("item_count", result.get("product_count", 0))
         if run_id:
             state.append_run_log(
                 run_id, "INFO",
-                f"{name} export completed (feed: {result['product_count']} products, "
-                f"{result['categories_count']} categories → {result['path']})",
+                f"{name} export completed (feed: {exported} products → "
+                f"{result.get('path') or result.get('url')})",
             )
             state.touch_catalog_run(run_id)
-        return {"channel": channel_code, "status": "SUCCEEDED",
-                "products": result["product_count"],
-                "feed_path": result["path"]}
+        return {
+            "channel": channel_code, "status": "SUCCEEDED",
+            "products": exported,
+            "feed_path": result.get("path"),
+            "feed_url": result.get("url"),
+            "stats": stats,
+        }
     except Exception as exc:
+        logger.exception("Feed export failed for %s", channel_code)
         if run_id:
             state.append_run_log(
                 run_id, "ERROR",

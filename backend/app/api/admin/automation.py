@@ -129,12 +129,16 @@ def automation_status(user=Depends(require_admin)):
         for s in state.list_suppliers()
     ]
 
-    # Channels selectable for the automated export phase — only syncable
-    # channels (those with an adapter; currently just Rozetka).  A channel
+    # Channels selectable for the automated export phase — every channel that
+    # can actually sync, i.e. a PUSH adapter OR a feed generator.  A channel
     # participates when its `is_enabled` column is TRUE.
+    #
+    # `has_sync` (not `has_adapter`) is the filter: feed channels (Prom.ua,
+    # Google Merchant) have no adapter by design, and filtering on
+    # `has_adapter` would make them impossible to enable from this page.
     channels_payload = []
     for ch in state.list_channels():
-        if not ch.get("has_adapter"):
+        if not ch.get("has_sync"):
             continue
         channels_payload.append({
             "code": ch["code"],
@@ -297,10 +301,10 @@ def automation_set_channels(
     """Persist which channels participate in the automated export phase.
 
     Writes the `channels.is_enabled` column directly (one source of truth).
-    Only channels that have a working adapter (currently Rozetka) can be
+    Only channels that can actually sync (adapter OR feed generator) can be
     toggled.
     """
-    available = {ch["code"] for ch in state.list_channels() if ch.get("has_adapter")}
+    available = {ch["code"] for ch in state.list_channels() if ch.get("has_sync")}
     unknown = [c for c in payload.channel_codes if c not in available]
     if unknown:
         raise HTTPException(

@@ -142,17 +142,24 @@ def set_suppliers_enabled(enabled_codes: list[str]) -> None:
 
 
 def set_channels_enabled(enabled_codes: list[str]) -> None:
-    """Set `is_enabled` for every adapter-supported channel: True for the
-    listed codes, False for the rest.  Channels without an adapter are not
-    syncable and are left untouched."""
-    adapter_codes = [ch["code"] for ch in list_channels() if ch.get("has_adapter")]
-    codes = [c for c in enabled_codes if c in adapter_codes]
+    """Set `is_enabled` for every syncable channel: True for the listed codes,
+    False for the rest.
+
+    Syncable means ``has_sync`` (see ``app.channels.registry``) — a channel that
+    has EITHER a push ``ChannelAdapter`` (Rozetka) OR a feed generator (Prom.ua,
+    Google Merchant).  It must NOT mean ``has_adapter``: feed channels have no
+    adapter by design, so gating on adapter existence made it impossible to
+    enable a feed channel from the admin, even though ``channels.is_enabled``
+    was the only thing the export scheduler reads for the export phase.
+    """
+    syncable_codes = [ch["code"] for ch in list_channels() if ch.get("has_sync")]
+    codes = [c for c in enabled_codes if c in syncable_codes]
     conn, cur = _cur()
     try:
         cur.execute(
             "UPDATE channels SET is_enabled = (code = ANY(%s)), updated_at = NOW()"
             " WHERE code = ANY(%s)",
-            (codes, adapter_codes),
+            (codes, syncable_codes),
         )
     finally:
         conn.close()
@@ -503,22 +510,36 @@ def get_supplier_by_code(code: str) -> Optional[dict]:
 
 
 def list_channels() -> list[dict]:
-    """All channels with the adapter-support flag (only syncable channels may
-    participate in the export phase)."""
+    """All channels annotated with their export capability.
+
+    Two independent flags are reported, and callers MUST filter on
+    ``has_sync``:
+
+    * ``has_adapter``  - a push ``ChannelAdapter`` exists (Rozetka).  A feed
+      channel has none BY DESIGN, so this is ``False`` for Prom/Google and must
+      not be used to decide whether a channel can export.
+    * ``has_sync``     - the channel can take part in an export at all: it
+      either has an adapter or is a known feed channel.  This is the gate the
+      export scheduler and the admin automation API use.
+    """
+    from app.channels.registry import describe_channels
+
     conn, cur = _cur()
-    result = []
     try:
         cur.execute("SELECT id, code, name, is_enabled FROM channels ORDER BY code")
-        for ch in cur.fetchall():
-            result.append({**ch, "has_adapter": _channel_has_adapter(ch["code"])})
-        return result
+        rows = [dict(ch) for ch in cur.fetchall()]
     finally:
         conn.close()
 
+    for row in rows:
+        row["has_adapter"] = _channel_has_adapter(row["code"])
+    return describe_channels(rows)
+
 
 def _channel_has_adapter(code: str) -> bool:
+    """True only when a PUSH adapter exists (see ``app.channels.registry``)."""
+    from app.channels.base import get_adapter
     try:
-        from app.channels.base import get_adapter
         get_adapter(code)
         return True
     except LookupError:
@@ -530,11 +551,13 @@ def _channel_has_adapter(code: str) -> bool:
 def resolve_enabled_channels() -> list[dict]:
     """Channels that participate in the automated export phase.
 
-    The checkbox on the admin page writes the `channels.is_enabled` column
-    directly, so this is simply the list of globally-enabled channels that
-    have a working adapter.
+    The admin checkbox writes the ``channels.is_enabled`` column directly, so
+    this is the list of globally-enabled channels that CAN sync.  It filters on
+    ``has_sync`` (adapter OR feed generator), NOT on ``has_adapter``: filtering
+    on the latter silently excluded every feed channel from automated export.
     """
-    return [ch for ch in list_channels() if ch["is_enabled"] and ch["has_adapter"]]
+    return [ch for ch in list_channels()
+            if ch["is_enabled"] and ch.get("has_sync")]
 
 
 def get_channel_by_code(code: str) -> Optional[dict]:

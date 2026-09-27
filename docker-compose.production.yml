@@ -191,6 +191,20 @@ services:
       - CATALOG_SYNC_ENABLED=${CATALOG_SYNC_ENABLED:-true}
       - CATALOG_SYNC_INTERVAL_HOURS=${CATALOG_SYNC_INTERVAL_HOURS:-4}
       - CATALOG_SYNC_ANCHOR_HOUR=${CATALOG_SYNC_ANCHOR_HOUR:-2}
+      # Public site origin. The SCHEDULED export phase runs HERE, not in the
+      # API container, so the worker needs the same public-origin config the
+      # backend has: feed generators (Google Merchant) must build absolute
+      # https links, and the production guard refuses a local origin. Without
+      # this the worker falls back to the http://localhost:3000 default and
+      # every scheduled feed export aborts.
+      #
+      # Hardcoded on purpose, exactly like `backend` above. Interpolating
+      # ${FRONTEND_URL:-...} looks overridable but is not: compose also reads
+      # the repository's DEVELOPMENT .env for interpolation, and a stale
+      # FRONTEND_URL=http://localhost:3000 in it silently wins over the
+      # default and breaks the production feed.
+      - FRONTEND_URL=https://gadgeto.com.ua
+      - CATALOG_SYNC_PUBLIC_BASE_URL=https://gadgeto.com.ua
     command:
       - /bin/sh
       - -c

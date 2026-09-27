@@ -3,6 +3,20 @@
 Generates a Yandex Market / Prom.ua flavoured XML feed with all products
 that are active, available, have a mapped category, and a positive price.
 Dynamic commission from PromPricingResolver is applied.
+
+Product images
+--------------
+``<picture>`` is emitted from the catalogue's own ``product_images.url``
+values, loaded in one batched query by ``load_exportable_images`` and rendered
+by ``_build_xml``.  The main image (``is_primary``) comes first, followed by
+the remaining images, and admin-suppressed rows never reach the feed.
+
+It used to be ``f"{image_base}/media/products/{product_id}.jpg"`` — a path
+derived from the product id, which matches no file in this catalogue
+(``/app/media/products/`` holds 8 hash-named uploads, not one file per
+product), so every single ``<picture>`` in the generated feed 404'd.  No image
+URL is ever synthesised from a product id any more; a product without a
+usable image simply gets no ``<picture>`` at all.
 """
 
 import logging
@@ -89,6 +103,49 @@ def _fetch_feed_data(cur, channel_id: int, resolver: ChannelMappingResolver):
     return categories, fetch_exportable_products(cur, channel_id)
 
 
+# Ordering used everywhere the catalogue is asked "which image comes first?".
+# ``is_primary DESC`` puts the product's main image first; ``sort_order, id``
+# is the project-wide tie-breaker (app.imports.import_runner:1035,
+# app.api.v1.homepage:41, app.api.v1.catalog_new:445).  Kept as one constant so
+# the feed can never order images differently from the storefront.
+IMAGE_ORDER_SQL = "ORDER BY is_primary DESC, sort_order, id"
+
+
+def load_exportable_images(cur, product_ids: list[int]) -> dict[int, list[str]]:
+    """Non-suppressed ``product_images.url`` per product, main image first.
+
+    ONE query for the whole export batch.  This is deliberately a separate
+    batched read rather than a correlated sub-select on the product query
+    (``DISTINCT ON (p.id)`` would multiply a product's row by its image
+    count) and rather than a per-product lookup, which would be an N+1 over
+    ~5.4k exported products.
+
+    ``is_suppressed`` marks images an admin hid from the storefront
+    (migration 027), so they must not reach a marketplace feed either — the
+    feed has to show exactly what the landing page shows.
+
+    NULL / blank urls are dropped here rather than at render time, and no URL
+    is ever synthesised: a product without a usable image simply ends up with
+    an empty list and gets no ``<picture>``.
+    """
+    if not product_ids:
+        return {}
+    cur.execute(
+        f"""SELECT product_id, url
+              FROM product_images
+             WHERE product_id = ANY(%s)
+               AND is_suppressed = FALSE
+               AND url IS NOT NULL
+               AND btrim(url) <> ''
+             {IMAGE_ORDER_SQL}""",
+        (list(product_ids),),
+    )
+    images: dict[int, list[str]] = {}
+    for row in cur.fetchall():
+        images.setdefault(row["product_id"], []).append(row["url"].strip())
+    return images
+
+
 def fetch_exportable_products(cur, channel_id: int) -> list[dict]:
     """Single source of truth for Prom.ua export gates, stock and pricing.
 
@@ -135,6 +192,14 @@ def fetch_exportable_products(cur, channel_id: int) -> list[dict]:
     )
     products = [dict(r) for r in cur.fetchall()]
 
+    # Real image urls for the whole batch in ONE query (see
+    # ``load_exportable_images``).  ``image_urls`` is an additive key: the
+    # only other consumer of this loader (``app.channels.prom.sync``) reads
+    # id / export_price / available / export_qty and is unaffected.
+    images_by_product = load_exportable_images(cur, [p["id"] for p in products])
+    for p in products:
+        p["image_urls"] = images_by_product.get(p["id"], [])
+
     # Canonical stock rule → offer availability and quantity_in_stock.
     for p in products:
         qty = final_stock_quantity(p)
@@ -176,12 +241,47 @@ def fetch_exportable_products(cur, channel_id: int) -> list[dict]:
     return products
 
 
+def _absolute_image_url(url: str, image_base: str) -> str:
+    """Absolute URL for one stored ``product_images.url``, or ``""`` to skip it.
+
+    Stored urls are already absolute (supplier CDN hosts), so they pass
+    through untouched — that is the whole point: the feed publishes the real
+    asset instead of a path invented from the product id, and no absolute
+    url is ever rewritten back into a relative one.
+
+    A root-relative value is completed with ``image_base`` when one is
+    configured, mirroring ``app.channels.validation._build_transform_payload``.
+    Without a base the value is dropped rather than emitted relative, because
+    a marketplace cannot fetch a relative path.
+
+    Anything that is neither an absolute http(s) url nor a rooted path
+    (protocol-relative ``//host/x``, ``data:``, junk) is dropped: an unusable
+    ``<picture>`` is worse than no ``<picture>`` at all.
+    """
+    value = (url or "").strip()
+    if not value:
+        return ""
+    if value.startswith(("http://", "https://")):
+        return value
+    if not value.startswith("/"):
+        return ""
+    if not image_base:
+        return ""
+    return image_base.rstrip("/") + value
+
+
 def _build_xml(
     categories: dict[str, str],
     products: list[dict],
     image_base: str,
 ) -> bytes:
-    """Build the Yandex Market YML XML."""
+    """Build the Yandex Market YML XML.
+
+    ``image_base`` is only a fallback used to complete genuinely
+    root-relative stored urls (see ``_absolute_image_url``).  It is NOT a
+    prefix for generated filenames and is not required for the feed to carry
+    images.
+    """
     now = datetime.utcnow().strftime("%Y-%m-%d %H:%M")
     yml = Element("yml_catalog", attrib={"date": now})
     shop = SubElement(yml, "shop")
@@ -209,8 +309,14 @@ def _build_xml(
         SubElement(offer, "name").text = (p["name"] or "")[:110]
         if p.get("brand_name"):
             SubElement(offer, "vendor").text = p["brand_name"]
-        if image_base:
-            SubElement(offer, "picture").text = f"{image_base}/media/products/{p['id']}.jpg"
+        # Real image urls from ``product_images`` (main image first, admin
+        # suppressed rows already filtered out by the loader).  A product with
+        # no usable image gets NO <picture> element — the feed never invents
+        # a filename from the product id.
+        for image_url in p.get("image_urls") or ():
+            picture = _absolute_image_url(image_url, image_base)
+            if picture:
+                SubElement(offer, "picture").text = picture
         SubElement(offer, "quantity_in_stock").text = str(p.get("export_qty") or 0)
         SubElement(offer, "description").text = (
             f"{p['name'] or ''} - Купити в Gadgeto | Ціна "
@@ -218,4 +324,11 @@ def _build_xml(
         )
 
     return '<?xml version="1.0" encoding="UTF-8"?>\n'.encode("utf-8") + tostring(yml, encoding="unicode").encode("utf-8")
-__all__ = ["generate_feed", "FEED_PATH", "FEED_DIR"]
+__all__ = [
+    "generate_feed",
+    "fetch_exportable_products",
+    "load_exportable_images",
+    "IMAGE_ORDER_SQL",
+    "FEED_PATH",
+    "FEED_DIR",
+]

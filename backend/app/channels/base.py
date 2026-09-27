@@ -379,27 +379,17 @@ def _preferred_external_id(ext_ref: dict) -> str:
     return str(ext_ref.get("item_id") or "")
 
 def get_adapter(channel_code: str) -> ChannelAdapter:
-    """Resolve an adapter by stable channel code.
+    """Resolve a PUSH adapter by stable channel code.
 
-    Raises LookupError while a concrete integration does not exist
-    (callers must treat channels without adapters as not-yet-syncable).
-    """
-    from app.channels.prom.api import PromAdapter
+    Raises ``LookupError`` for a channel that has no push adapter.  That is
+    CORRECT and expected for FEED channels (``prom``, ``google``): they
+    publish a file for the marketplace to fetch and have nothing to push, so
+    they deliberately have no adapter.
 
-    registry: dict[str, type[ChannelAdapter]] = {
-        RozetkaAdapter.channel_code: RozetkaAdapter,
-        PromAdapter.channel_code: PromAdapter,
-    }
-    cls = registry.get(channel_code)
-    if cls is None:
-        raise LookupError(f"Немає адаптера для каналу '{channel_code}'")
-    return cls()
-
-def get_adapter(channel_code: str) -> ChannelAdapter:
-    """Resolve an adapter by stable channel code.
-
-    Raises LookupError while the concrete integration is not implemented
-    (callers must treat channels without adapters as not-yet-syncable).
+    Callers that need to know "may this channel export at all?" must use
+    ``app.channels.registry.has_sync_capability(code)``, NOT this function.
+    Filtering on adapter existence is what previously hid every feed channel
+    from the export scheduler and from the admin channel list.
     """
     from app.channels.prom.api import PromAdapter
 

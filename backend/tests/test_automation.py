@@ -621,17 +621,43 @@ class TestAutomationSelection:
         # unknown channel filtered out — nothing selected, all disabled
         assert params[0] == []
 
+    def test_set_channels_enabled_includes_feed_channels(self, test_settings):
+        """A feed channel has no adapter, but it MUST still be toggleable.
+
+        Regression guard: ``set_channels_enabled`` used to filter on
+        ``has_adapter``, so Prom.ua and Google Merchant could never be enabled
+        from the admin even though ``channels.is_enabled`` is the only flag the
+        export scheduler reads.  The gate is ``has_sync``.
+        """
+        from app.tasks import state
+        rows = [
+            {"id": 1, "code": "rozetka", "name": "Rozetka", "is_enabled": False},
+            {"id": 2, "code": "prom", "name": "Prom.ua", "is_enabled": False},
+            {"id": 19, "code": "google", "name": "Google Merchant", "is_enabled": False},
+        ]
+        conn, cur = self._mock_cur(fetchone=None, fetchall=rows)
+        with patch("app.tasks.state._cur", return_value=(conn, cur)):
+            state.set_channels_enabled(["google"])
+        sql, params = cur.execute.call_args[0]
+        assert "UPDATE channels" in sql
+        # google was requested -> it is selected, and it is in scope
+        assert params[0] == ["google"]
+        assert set(params[1]) == {"rozetka", "prom", "google"}
+
     def test_resolve_enabled_channels_default(self, test_settings):
         from app.tasks import state
         rows = [
             {"id": 1, "code": "rozetka", "name": "Rozetka", "is_enabled": True},
             {"id": 2, "code": "prom", "name": "Prom", "is_enabled": True},
+            {"id": 19, "code": "google", "name": "Google Merchant", "is_enabled": True},
         ]
         conn, cur = self._mock_cur(fetchone=None, fetchall=rows)
         with patch("app.tasks.state._cur", return_value=(conn, cur)):
             result = state.resolve_enabled_channels()
-        # only channels with an adapter may participate
-        assert [ch["code"] for ch in result] == ["rozetka"]
+        # Every channel that CAN sync participates: the gate is `has_sync`
+        # (push adapter OR feed generator), not `has_adapter` — otherwise feed
+        # channels would be invisible to the scheduled export phase.
+        assert [ch["code"] for ch in result] == ["rozetka", "prom", "google"]
 
     def test_resolve_enabled_channels_skips_disabled(self, test_settings):
         from app.tasks import state

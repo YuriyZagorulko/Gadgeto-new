@@ -331,6 +331,7 @@ def apply_prom_export_settings(
 
 ROZETKA_CHANNEL_CODE = "rozetka"
 PROM_CHANNEL_CODE = "prom"
+GOOGLE_CHANNEL_CODE = "google"
 
 
 def get_pricing_resolver(cur, channel_code: str, channel_id: int):
@@ -339,14 +340,45 @@ def get_pricing_resolver(cur, channel_code: str, channel_id: int):
     Single decision point shared by the export preview and the export engine,
     so a channel is never priced with another channel's rules:
 
-      * ``prom``  -> PromPricingResolver  (``prom_category_pricing_rules``)
-      * otherwise -> RozetkaPricingResolver (``rozetka_category_pricing_rules``)
+      * ``prom``   -> PromPricingResolver  (``prom_category_pricing_rules``)
+      * ``google`` -> ``None`` — see ``calculate_google_export_price``
+      * otherwise  -> RozetkaPricingResolver (``rozetka_category_pricing_rules``)
+
+    ``google`` MUST be matched EXPLICITLY.  Before this branch existed the
+    dispatch was ``prom`` vs "everything else", so a new channel code would
+    have fallen through to the Rozetka resolver and been priced with Rozetka's
+    commission compensation — which for Google is a correctness bug, because
+    Google requires the feed price to equal the storefront price.
     """
-    if (channel_code or "").lower() == PROM_CHANNEL_CODE:
+    normalized = (channel_code or "").strip().lower()
+    if normalized == PROM_CHANNEL_CODE:
         from app.services.prom_pricing import PromPricingResolver
         return PromPricingResolver(cur, channel_id)
+    if normalized == GOOGLE_CHANNEL_CODE:
+        # Google has no commission model in this project: the feed publishes
+        # the storefront price unchanged.
+        return None
     from app.services.rozetka_pricing import RozetkaPricingResolver
     return RozetkaPricingResolver(cur, channel_id)
+
+
+def calculate_google_export_price(
+    price_kopecks: int,
+    settings: Optional[dict] = None,
+) -> float:
+    """Google price = the storefront price, in UAH, with NO adjustment.
+
+    Deliberately accepts and ignores ``settings``: the generic export settings
+    carry a markup/commission model that is correct for marketplaces taking a
+    cut, and applying it to Google would make the feed price differ from the
+    landing-page price — the single most common cause of Merchant Center
+    disapprovals.  The parameter is kept so this function is a drop-in
+    replacement for the other ``calculate_*_export_price`` helpers.
+    """
+    try:
+        return round(int(price_kopecks or 0) / 100.0, 2)
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def apply_channel_export_settings(
@@ -362,9 +394,16 @@ def apply_channel_export_settings(
     otherwise the configured markup) but keep independent rule storages, so the
     resolver and the applicator are selected by channel code.
     """
-    if (channel_code or "").lower() == PROM_CHANNEL_CODE:
+    normalized = (channel_code or "").strip().lower()
+    if normalized == PROM_CHANNEL_CODE:
         return apply_prom_export_settings(
             transformed, settings, pricing_resolver, brand)
+    if normalized == GOOGLE_CHANNEL_CODE:
+        # Google: storefront price verbatim, no commission, no markup.
+        transformed["export_price"] = calculate_google_export_price(
+            transformed.get("price") or 0,
+        )
+        return transformed
     return apply_rozetka_export_settings(
         transformed, settings, pricing_resolver, brand)
 

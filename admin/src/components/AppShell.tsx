@@ -88,6 +88,15 @@ const navItems: NavItem[] = [
           { href: '/export/prom/history', label: 'Історія експортів' },
         ],
       },
+      {
+        label: 'Google Merchant',
+        children: [
+          { href: '/export/google', label: 'Огляд' },
+          { href: '/export/google/mapping', label: 'Мапінг категорій' },
+          { href: '/export/google/history', label: 'Історія експортів' },
+          { href: '/export/google/settings', label: 'Налаштування' },
+        ],
+      },
     ],
   },
 ];

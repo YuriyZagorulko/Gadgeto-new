@@ -273,15 +273,16 @@ async def refresh_taxonomy(code: str, user=Depends(require_admin)):
     The long-running fetch/upsert never blocks the HTTP request.  Progress and
     logs are available via GET /export/channels/{code}/taxonomy/status.
     """
-    # Channel guard — Rozetka is implemented; other channels need
-    # configuration to proceed.
-    if code != "rozetka":
-        from app.channels.prom.client import (
-            PROM_NOT_CONFIGURED_MESSAGE,
-            is_prom_configured,
-        )
-        if not is_prom_configured():
-            raise HTTPException(status_code=409, detail=PROM_NOT_CONFIGURED_MESSAGE)
+    from app.channels.feed_run import feed_config_error
+    from app.channels.registry import get_taxonomy_runner, is_feed_channel
+
+    # Per-channel configuration gate.  A feed channel is not automatically
+    # exempt: Google needs a public site URL like any other feed, and Prom
+    # needs its token.
+    if is_feed_channel(code):
+        problem = feed_config_error(code)
+        if problem:
+            raise HTTPException(status_code=409, detail=problem)
 
     conn, cur = admin_cursor()
     try:
@@ -289,26 +290,46 @@ async def refresh_taxonomy(code: str, user=Depends(require_admin)):
     finally:
         conn.close()
 
-    from app.channels.rozetka.taxonomy_run import (
-        TaxonomyRunBusy,
-        start_taxonomy_refresh,
-    )
+    # Each channel family keeps its own refresh entry point (they persist very
+    # different data: an API-fetched category tree vs a static taxonomy file),
+    # so the runner is resolved per channel rather than hard-coded.
+    start_refresh = _taxonomy_starter(code)
+    runner = get_taxonomy_runner(code)
+    if start_refresh is None or runner is None:
+        raise HTTPException(
+            status_code=501,
+            detail=f"Оновлення таксономії для каналу '{code}' не реалізовано.",
+        )
 
     try:
-        run_id = start_taxonomy_refresh(channel["id"], (user or {}).get("id"))
-    except TaxonomyRunBusy as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        run_id = start_refresh(channel["id"], (user or {}).get("id"))
+    except Exception as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
 
-    # Offload to a worker thread — use the channel-specific runner.
+    # Offload to a worker thread — taxonomy imports can touch thousands of rows.
     import asyncio
+
     loop = asyncio.get_event_loop()
-    if code == "prom":
-        from app.channels.prom.taxonomy_run import run_prom_taxonomy_refresh
-        loop.run_in_executor(None, run_prom_taxonomy_refresh, channel["id"], run_id)
-    else:
-        from app.channels.rozetka.taxonomy_run import run_taxonomy_refresh
-        loop.run_in_executor(None, run_taxonomy_refresh, channel["id"], run_id)
+    loop.run_in_executor(None, runner, channel["id"], run_id)
     return {"ok": True, "run_id": run_id, "detail": "Оновлення таксономії запущено у фоновому режимі"}
+
+
+def _taxonomy_starter(code: str):
+    """Return the ``start_*_refresh`` callable for a channel, or ``None``.
+
+    Kept next to the runner resolution so the pair cannot drift apart.
+    """
+    if code == "google":
+        from app.channels.google.taxonomy import start_taxonomy_refresh
+
+        return start_taxonomy_refresh
+    if code == "prom":
+        from app.channels.prom.taxonomy_run import start_prom_taxonomy_refresh
+
+        return start_prom_taxonomy_refresh
+    from app.channels.rozetka.taxonomy_run import start_taxonomy_refresh
+
+    return start_taxonomy_refresh
 
 
 @router.get("/export/channels/{code}/taxonomy/status")
@@ -1158,73 +1179,69 @@ async def start_export(
         body: ExportRequest,
         user=Depends(require_admin),
 ):
-    """Start a real (async) Rozetka export of the selected products.
+    """Start an export of the selected products for one channel.
 
-    Selection is resolved SERVER-SIDE.  Returns immediately with a run_id;
-    progress/status is polled via GET .../export/status/{run_id}.
+    Dispatch is by channel KIND, resolved from ``app.channels.registry``:
+
+    * FEED channels (``prom``, ``google``) regenerate their feed file.  The
+      feed re-derives its own selection from the database, so the browser
+      selection is not used.  The blocking work is offloaded to a worker
+      thread so the event loop stays free.
+    * PUSH channels (``rozetka``) run the per-product engine, with the
+      selection resolved server-side and progress polled via
+      ``GET .../export/status/{run_id}``.
     """
-    # Channel guard — only Rozetka export is implemented.  Prom.ua is prepared
-    # as a second channel but has no credentials yet, so attempting to export
-    # fails cleanly with an application-level error and NO real HTTP request.
-    if code != "rozetka":
-        from app.channels.prom.client import is_prom_configured
-        if not is_prom_configured():
+    from app.channels.feed_run import feed_config_error, record_feed_export_run
+    from app.channels.registry import get_feed_generator, is_feed_channel
+
+    conn, cur = admin_cursor()
+    try:
+        ch = _resolve_channel(cur, code)
+        cid = ch["id"]
+    finally:
+        conn.close()
+
+    if is_feed_channel(code):
+        problem = feed_config_error(code)
+        if problem:
+            raise HTTPException(status_code=409, detail=problem)
+        generate = get_feed_generator(code)
+        if generate is None:
             raise HTTPException(
-                status_code=409,
-                detail="Prom.ua is not configured: PROM_TOKEN is not set.",
+                status_code=501,
+                detail=f"Експорт для каналу '{code}' ще не реалізовано.",
             )
-        # Prom.ua uses the feed-based export approach; allow the export
-        # engine to use the generic channel infrastructure.
-        if code == "prom":
-            from app.channels.prom.client import is_prom_configured as _prom_ok
-            if not _prom_ok():
-                raise HTTPException(
-                    status_code=409,
-                    detail="Prom.ua is not configured: PROM_TOKEN is not set.",
-                )
-            # Feed-based export: generate YML feed synchronously.
-            # Create a completed sync_run entry so the frontend can poll status.
-            from app.channels.prom.feed import generate_feed
-            from app.core.db_connect import DB
-            from app.channels.export_run import RUN_TYPE
-            import psycopg2
-            import psycopg2.extras
-            try:
-                result = generate_feed()
-                product_count = result.get("product_count", 0)
+        # This handler is async, so the blocking feed build (psycopg2 + XML)
+        # MUST be offloaded — running it inline would block the event loop for
+        # the whole catalogue render.
+        import asyncio
 
-                # Create a completed sync_run for the feed export
-                conn = psycopg2.connect(DB)
-                cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-                try:
-                    ch = _resolve_channel(cur, "prom")
-                    cid = ch["id"]
-                    cur.execute(
-                        f"""INSERT INTO sync_runs
-                            (channel_id, run_type, status, total_count,
-                             created_count, processed_count, updated_count,
-                             created_at, started_at, finished_at, updated_at)
-                            VALUES (%s, '{RUN_TYPE}', 'SUCCEEDED', %s, %s, %s, 0,
-                                    NOW(), NOW(), NOW(), NOW())
-                            RETURNING id""",
-                        (cid, product_count, product_count, product_count),
-                    )
-                    run_id = cur.fetchone()["id"]
-                    conn.commit()
-                finally:
-                    cur.close()
-                    conn.close()
-
-                return {
-                    "run_id": run_id,
-                    "status": "completed",
-                    "total": product_count,
-                }
-            except Exception as exc:
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Помилка генерації XML-фіду: {exc}",
+        loop = asyncio.get_event_loop()
+        public_base_url = body.public_base_url or ""
+        try:
+            result = await loop.run_in_executor(
+                None, lambda: generate(
+                    channel_id=cid, public_base_url=public_base_url,
                 )
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Помилка генерації XML-фіду: {exc}",
+            ) from exc
+        run_id = record_feed_export_run(
+            cid, result, user_id=(user or {}).get("id")
+        )
+        return {
+            "run_id": run_id,
+            "status": "completed",
+            "total": result.get("item_count", result.get("product_count", 0)),
+            "feed_path": result.get("path"),
+            "feed_url": result.get("url"),
+            "stats": result.get("stats"),
+        }
+
+    if code != "rozetka":
         raise HTTPException(
             status_code=501,
             detail=f"Експорт для каналу '{code}' ще не реалізовано.",
