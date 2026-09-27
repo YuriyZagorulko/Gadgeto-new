@@ -1,11 +1,18 @@
 """Tests for product catalog visibility: out-of-stock products MUST always
-be shown (200 OK) for SEO, never 404 or filtered out.
+be shown (200 OK) for SEO, never 404 or filtered out of browsing.
 
 Verifies the changes in catalog_new.py:
-- list_products / search no longer filter ``stock_status = 'in_stock'``
-- All sort modes prepend in-stock-first ordering
+- list_products without ``q`` (category / catalog browsing) does not filter
+  ``stock_status``, and all sort modes prepend in-stock-first ordering
+- storefront SEARCH (``q`` present, and ``GET /api/v1/search``) returns only
+  currently available products — a shopper cannot buy an out-of-stock item,
+  so it is excluded from the query, before counting and pagination
 - get_product 404 only when ``is_active = false``, never for stock/visibility
 - sitemap already includes all active products regardless of stock
+
+The search behaviour above is covered behaviourally in
+``tests/test_search_stock_availability.py``; this file pins the *scope* — that
+the rule is confined to search and browsing is untouched.
 
 These are unit tests: no database connection needed.
 """
@@ -116,27 +123,45 @@ class TestGetProduct404Logic:
 
 
 class TestSearchStockFilter:
-    """Search must include out-of-stock products so they remain discoverable."""
+    """Search returns only currently available products.
 
-    def test_search_no_stock_filter(self):
-        """Search queries MUST NOT contain ``stock_status = 'in_stock'``."""
+    Out-of-stock products keep their URL, the sitemap entry and the category
+    listing — but a search result is an offer to buy, so an unavailable
+    product must not be in it.
+    """
+
+    def test_search_filters_to_in_stock(self):
+        """Search WHERE clause MUST contain ``stock_status = 'in_stock'``."""
         search_where_parts = [
-            "AND is_active = true AND is_visible = true",
+            "p.is_active = true AND p.is_visible = true",
+            "p.stock_status = 'in_stock'",
         ]
-        for part in search_where_parts:
-            assert "stock_status" not in part, (
-                "Search WHERE clause must not filter by stock_status"
-            )
+        where = " AND ".join(search_where_parts)
+        assert "p.stock_status = 'in_stock'" in where, (
+            "search must exclude products that are not currently available"
+        )
+        assert "is_active = true" in where and "is_visible = true" in where
 
-    def test_search_has_stock_order(self):
-        """Search must use in-stock-first ordering."""
+    def test_search_stock_filter_uses_the_canonical_predicate(self):
+        """The same predicate as the ``?in_stock=true`` filter, not a variant."""
+        from app.api.v1.catalog_new import IN_STOCK_SQL
+
+        assert IN_STOCK_SQL == "p.stock_status = 'in_stock'"
+
+    def test_search_no_longer_needs_the_in_stock_first_rank(self):
+        """Every search row is in stock, so the tiebreaker is constant.
+
+        The rank stays in place for browsing, where both states are listed.
+        """
         search_order_fragments = [
-            f"{STOCK_ORDER_SQL}, rank DESC",
-            f"{STOCK_ORDER_SQL}, p.price ASC",
+            "rank DESC",
+            "p.price ASC",
         ]
         for fragment in search_order_fragments:
-            assert STOCK_ORDER_SQL in fragment
-            assert "stock_status" in fragment
+            assert "stock_status" not in fragment, (
+                "search no longer mixes stock states, so the in-stock-first "
+                "rank must not shadow the real sort key"
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -208,35 +233,55 @@ class TestCatalogModuleSource:
         assert "STOCK_ORDER" in source
         assert "CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END" in source
 
-    def test_no_stock_filter_in_where_clauses(self):
-        """No WHERE clause should contain stock_status = 'in_stock' except for the optional ?in_stock=true param."""
-        source = self._source()
-        lines = source.split('\n')
-        for i, line in enumerate(lines, 1):
-            stripped = line.strip()
-            if "stock_status = 'in_stock'" in stripped:
-                if "STOCK_ORDER" not in stripped and "CASE WHEN" not in stripped:
-                    # The only allowed occurrence is the optional in_stock param filter
-                    if "if in_stock:" not in lines[i-2] if i >= 2 else "":
-                        pytest.fail(f"Line {i}: Unexpected stock filter: {stripped}")
+    def test_stock_filter_only_in_search_and_in_stock_param(self):
+        """The availability predicate is added in exactly two places.
 
-    def test_search_queries_no_stock_filter(self):
+        Browsing (no ``q``) must stay unfiltered, so the rule is deliberately
+        scoped: once for the keyword-search branch, once for ``?in_stock=true``.
+        Both go through the shared ``IN_STOCK_SQL`` constant rather than an
+        inline literal, so this scan sees only the constant definition and the
+        ordering expression.
+        """
         source = self._source()
-        # Verify search queries don't filter stock_status
-        # Look for all WHERE conditions with is_active
-        import re
-        where_blocks = re.findall(r'WHERE[^;]+?(?=ORDER BY|LIMIT|\bcount\b|\bSELECT\b)', source, re.DOTALL)
-        for block in where_blocks:
-            if "search_vector_tsv" in block or "lower(name) LIKE" in block:
-                assert "stock_status" not in block, (
-                    f"Search WHERE clause must not filter by stock_status:\n{block}"
-                )
-        # Count active/visible in search context
-        search_context = source[source.index("def search_products"):]
-        count = search_context.count("AND is_active = true AND is_visible = true")
-        assert count >= 2, (
-            f"Expected at least 2 occurrences in search (fulltext + fallback), found {count}"
+        assert "IN_STOCK_SQL = \"p.stock_status = 'in_stock'\"" in source, (
+            "the availability predicate must be defined once, as a constant"
         )
+        # No inline copy of the rule may reappear in a WHERE clause.
+        inline = [
+            (i, line.strip()) for i, line in enumerate(source.split("\n"), 1)
+            if "p.stock_status = 'in_stock'" in line
+            and "CASE WHEN" not in line
+            and "IN_STOCK_SQL =" not in line
+        ]
+        assert inline == [], f"Unexpected inline stock filter: {inline}"
+
+    def test_search_queries_filter_by_availability(self):
+        """Every search statement — counts included — filters availability."""
+        source = self._source()
+        import re
+
+        where_blocks = re.findall(
+            r'WHERE[^;]+?(?=ORDER BY|LIMIT|\bcount\b|\bSELECT\b)', source, re.DOTALL
+        )
+        search_blocks = [
+            b for b in where_blocks
+            if "search_vector_tsv" in b or "lower(p.name) LIKE" in b
+        ]
+        assert search_blocks, "expected the search statements to be found"
+        for block in search_blocks:
+            # The statements are f-strings, so the predicate is still the
+            # interpolation marker here; the expanded form is asserted by the
+            # behavioural tests in tests/test_search_stock_availability.py.
+            assert "{IN_STOCK_SQL}" in block, (
+                f"Search WHERE clause must filter by availability:\n{block}"
+            )
+        # The count queries are filtered too, so `total` is accurate.
+        assert source.count("AND {IN_STOCK_SQL}") == 4, (
+            "both search counts and both search page queries must be filtered"
+        )
+        # Published/visible conditions are preserved in every search statement.
+        search_context = source[source.index("def search_products"):]
+        assert search_context.count("p.is_active = true AND p.is_visible = true") >= 4
 
     def test_get_product_response_includes_stock_status(self):
         """The product response must include stock_status for the frontend."""

@@ -14,6 +14,23 @@ from app.services.category_counts import (
 from app.services.category_indexability import indexability_fields
 from app.services.product_url_alias import resolve_product_alias
 
+# Canonical storefront availability predicate.
+#
+# ``products.stock_status`` is the single source of truth for "can this be
+# bought right now": the importers and the feed writers maintain it, the admin
+# editor exposes it, and the storefront already ranks by it. Availability is
+# deliberately NOT re-derived here (``stock_qty > 0`` would disagree with the
+# feeds, which treat a tracked-but-zero product as unavailable).
+#
+# Reused by the ``?in_stock=true`` filter and by storefront search, so the
+# "what is available" rule exists in exactly one place.
+IN_STOCK_SQL = "p.stock_status = 'in_stock'"
+
+# In-stock-first rank. A sort tiebreaker, NOT a filter: browsing (category /
+# catalog) still shows out-of-stock products, which keep live URLs and must
+# stay reachable, while the ones a shopper can actually buy come first.
+STOCK_ORDER_SQL = "CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END"
+
 
 @router.get("/categories")
 def list_categories(cur=Depends(get_cursor_dep)):
@@ -334,6 +351,19 @@ def list_products(
     Attribute filters are read dynamically from the query string, so the
     storefront never needs backend changes when admins configure new
     category filters.
+
+    Availability
+    ------------
+    This endpoint serves both the catalog (category/browsing) and the search
+    page, so availability is scoped to the search context:
+
+    * ``q`` present (search) — only currently available products are returned.
+      The condition is part of ``conditions``, so it applies to the ``COUNT(*)``
+      as well, before ``LIMIT``/``OFFSET``: ``total`` counts only buyable
+      products and no page is padded with unavailable ones.
+    * no ``q`` (browsing) — out-of-stock products are still listed, ranked
+      after in-stock ones, because they keep live product URLs. Their pages
+      and sitemap entries are unaffected by either branch.
     """
     conditions = ["p.is_active = true", "p.is_visible = true"]
     params = []
@@ -346,6 +376,12 @@ def list_products(
             "SELECT 1 FROM brands qb WHERE qb.id = p.brand_id AND qb.name ILIKE %s))"
         )
         params.extend([like, like, like])
+        # Search answers "what can I buy", not "what ever existed": a shopper
+        # searching for a part cannot act on an unavailable one. Reuses the
+        # canonical predicate and is intentionally limited to the search
+        # context so category/catalog browsing keeps showing out-of-stock
+        # products (which remain reachable through their own URLs).
+        conditions.append(IN_STOCK_SQL)
 
     # Category-specific attribute filters: f<attribute_id>=value[,value...]
     # (repeated params are also accepted). Invalid keys are ignored; values
@@ -399,8 +435,10 @@ def list_products(
     if price_max is not None:
         conditions.append("p.price <= %s")
         params.append(price_max)
-    if in_stock:
-        conditions.append("p.stock_status = 'in_stock'")
+    if in_stock and IN_STOCK_SQL not in conditions:
+        # Same canonical predicate the search branch uses; skipped when the
+        # search branch already added it, so the WHERE has no duplicate term.
+        conditions.append(IN_STOCK_SQL)
 
     # Select-list alias of the in-stock-first rank; required because ORDER BY
     # under SELECT DISTINCT may only reference projected columns.
@@ -441,7 +479,7 @@ def list_products(
     query = f"""
         SELECT DISTINCT p.id, p.sku, p.name, p.slug, p.price, p.old_price,
                p.stock_status, p.stock_qty, p.created_at,
-               CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END AS stock_order,
+               {STOCK_ORDER_SQL} AS {STOCK_ORDER_ALIAS},
                (SELECT url FROM product_images WHERE product_id = p.id AND is_suppressed = FALSE ORDER BY sort_order, id LIMIT 1) as image,
                (SELECT c.name FROM product_categories pc2 JOIN categories c ON c.id = pc2.category_id WHERE pc2.product_id = p.id LIMIT 1) as category,
                COALESCE(b.name, '') as brand_name,
@@ -579,44 +617,67 @@ def search_products(
     page_size: int = Query(20, ge=1, le=100),
     cur=Depends(get_cursor_dep),
 ):
-    """Search products by full-text search."""
+    """Search products by full-text search.
+
+    Search results contain only currently available products: the same
+    canonical predicate (``IN_STOCK_SQL``) the ``?in_stock=true`` filter and
+    the ``list_products`` search branch use, applied to all four statements —
+    the full-text ``COUNT(*)``, the trigram fallback ``COUNT(*)`` and both
+    page queries. It therefore applies *before* ranking, ``LIMIT``/``OFFSET``
+    and the returned ``total``, so an unavailable product can neither occupy a
+    slot on a page nor inflate the result count, and a query whose matches are
+    all unavailable returns an empty page instead of falling back to them.
+
+    Browsing (``GET /api/v1/products`` without ``q``) is unaffected and still
+    lists out-of-stock products.
+    """
     offset = (page - 1) * page_size
-    
-    # Use full-text search
-    cur.execute("""
-        SELECT count(*) FROM products
-        WHERE search_vector_tsv @@ plainto_tsquery('simple', %s)
-          AND is_active = true AND is_visible = true
+
+    # Both branches below select only in-stock rows, so the former
+    # "in-stock first" rank is constant here and was dropped: the remaining
+    # sort keys (rank / price) are now the real ones. Browsing keeps its rank —
+    # see ``STOCK_ORDER_SQL``.
+
+    # Use full-text search. ``products`` is aliased as ``p`` so the canonical
+    # availability predicate is usable verbatim in every statement below.
+    cur.execute(f"""
+        SELECT count(*) FROM products p
+        WHERE p.search_vector_tsv @@ plainto_tsquery('simple', %s)
+          AND p.is_active = true AND p.is_visible = true
+          AND {IN_STOCK_SQL}
     """, (q,))
     total = cur.fetchone()["count"]
     
     if total == 0:
         # Fallback to trigram
-        cur.execute("""
-            SELECT count(*) FROM products
-            WHERE lower(name) LIKE lower('%%' || %s || '%%')
-              AND is_active = true AND is_visible = true
+        cur.execute(f"""
+            SELECT count(*) FROM products p
+            WHERE lower(p.name) LIKE lower('%%' || %s || '%%')
+              AND p.is_active = true AND p.is_visible = true
+              AND {IN_STOCK_SQL}
         """, (q,))
         total = cur.fetchone()["count"]
         
-        cur.execute("""
+        cur.execute(f"""
             SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price, p.stock_status,
                    (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) as image
             FROM products p
             WHERE lower(p.name) LIKE lower('%%' || %s || '%%')
               AND p.is_active = true AND p.is_visible = true
-            ORDER BY CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END, p.price ASC
+              AND {IN_STOCK_SQL}
+            ORDER BY p.price ASC
             LIMIT %s OFFSET %s
         """, (q, page_size, offset))
     else:
-        cur.execute("""
+        cur.execute(f"""
             SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price, p.stock_status,
                    ts_rank(p.search_vector_tsv, plainto_tsquery('simple', %s)) as rank,
                    (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) as image
             FROM products p
             WHERE p.search_vector_tsv @@ plainto_tsquery('simple', %s)
               AND p.is_active = true AND p.is_visible = true
-            ORDER BY CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END, rank DESC
+              AND {IN_STOCK_SQL}
+            ORDER BY rank DESC
             LIMIT %s OFFSET %s
         """, (q, q, page_size, offset))
     
