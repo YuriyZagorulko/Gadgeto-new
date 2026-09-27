@@ -53,6 +53,14 @@ class FakeCursor:
         if "FROM PRODUCTS WHERE SUPPLIER_ID" in upper:
             self._pending_fetch = None
             return  # fetchone -> None (new product)
+        if "FROM PRODUCTS WHERE SLUG" in upper:
+            # Slug-existence probe issued by services.product_slug
+            # (unique_product_slug). This fake has no products table, so every
+            # candidate is free. Without this branch the probe fell through to
+            # the generic case below and reported "taken", which sent the
+            # collision loop up to its 10,000-attempt ceiling.
+            self._pending_fetch = None
+            return  # fetchone -> None (slug is free)
         if "RETURNING ID" in upper:
             if params and any(
                 isinstance(p, str) and p in self.fail_on for p in params

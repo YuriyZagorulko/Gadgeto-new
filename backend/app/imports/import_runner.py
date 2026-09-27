@@ -21,6 +21,8 @@ from app.core.db_connect import DB
 from app.imports.brand_normalizer import normalize_brand
 from app.imports.brand_resolver import BrandResolver, BrandSource, BrandConfidence
 from app.utils.slugify import slugify
+from app.services.product_slug import resolve_product_slug_for_import
+from app.services.seo import generate_product_seo
 
 import logging
 logger = logging.getLogger("imports.import_runner")
@@ -207,6 +209,17 @@ def get_persist_batch_size(supplier_code: str) -> int:
 
 
 def _slugify(text: str) -> str:
+    """Slug for **attributes and attribute values** only.
+
+    NOT for products. Product slugs go through
+    ``services.product_slug`` → ``utils.slugify`` (see the module docstring
+    there for the ``-N`` suffix bug this replaces).
+
+    This table is deliberately left untouched because attribute slugs are
+    already stored and are matched against on every import: ``ї→i``/``й→i``
+    differ from the central ``ї→yi``/``й→y``, so consolidating it would orphan
+    existing attribute rows. Attribute slug normalisation is its own task.
+    """
     _T = str.maketrans({
         '\u0430': 'a', '\u0431': 'b', '\u0432': 'v', '\u0433': 'h', '\u0491': 'g',
         '\u0434': 'd', '\u0435': 'e', '\u0454': 'ie', '\u0436': 'zh', '\u0437': 'z',
@@ -227,10 +240,10 @@ def _slugify_category(name: str) -> str:
 
     Uses the single central transliterator (``app.utils.slugify``) so that
     categories created by an import follow exactly the same convention as the
-    ones migrated in Phase 2. ``_slugify`` above is intentionally left alone: it
-    also produces *product* slugs, which are already stored in the database and
-    are matched on import. Changing its table would orphan existing products,
-    so consolidating it is deferred to the product-slug work.
+    ones migrated in Phase 2. Products and categories deliberately keep separate
+    entry points: products have an extra 120-char cap, a SKU fallback and a
+    preserve-on-update rule (see ``services.product_slug``), while a category
+    slug is only ever generated once.
     """
     return slugify(name, fallback='category')
 
@@ -689,6 +702,23 @@ class ImportRunner:
                 if cid:
                     category_ids.append(cid)
 
+        # ── SEO metadata with full context ─────────────────────────────────
+        # Each importer calls generate_product_seo() when it builds the
+        # NormalizedProduct, which is before the category is resolved, so at
+        # that point only the name and brand are known. The category and the
+        # product's attributes ARE known here, so the metadata is regenerated
+        # once — the generator is a pure function, so the importers' earlier
+        # call is simply superseded rather than duplicated.
+        #
+        # This keeps an imported product byte-identical to a backfilled one
+        # (scripts/backfill_product_seo.py), which a re-import would otherwise
+        # undo by rewriting the description without its category and specs.
+        #
+        # Manual-override protection is unchanged: the values are written onto
+        # `prod` and still flow through _effective_content_updates(), which
+        # drops any field whose *_manual flag is TRUE.
+        self._refresh_seo_metadata(cur, prod, category_ids)
+
         # Check for existing product and its current brand + manual flags.
         # Pre-050 DBs have no *_manual columns: fall back to the legacy
         # SELECT so the import keeps working before the migration.
@@ -724,7 +754,21 @@ class ImportRunner:
         # Resolve brand using BrandResolver (preserves existing if needed)
         brand_id = self._resolve_brand(cur, prod, existing_brand_id)
 
-        slug = _unique_slug(cur, _slugify(prod.name or 'product'), 'products')
+        # Slug policy (single implementation, see services/product_slug.py):
+        #   CREATE -> generate from the name
+        #   UPDATE -> PRESERVE the stored slug
+        # The old code always regenerated and then let the product's own row
+        # block its new base, which is what produced the 14,651 `-N` suffixes
+        # and 13,772 url_aliases rows. `existing_flags` is None for a new
+        # product, so this one call covers both branches.
+        slug = resolve_product_slug_for_import(
+            cur,
+            existing_flags or None,
+            name=prod.name,
+            sku=prod.sku,
+            external_id=getattr(prod, 'external_id', None) or getattr(prod, 'article', None),
+            stable_key=f"{self.supplier_id}:{prod.supplier_sku or prod.sku or prod.name}",
+        )
 
         stock_status = 'in_stock' if prod.in_stock else 'out_of_stock'
         short_desc = getattr(prod, 'short_description', '') or ''
@@ -739,6 +783,58 @@ class ImportRunner:
 
         return self._insert_product(cur, prod, slug, brand_id, stock_status,
                                     short_desc, category_ids)
+
+    def _refresh_seo_metadata(self, cur, prod, category_ids: list) -> None:
+        """Regenerate ``prod``'s SEO fields with the category and attributes.
+
+        See the call site for why this is needed. Nothing is written to the
+        database here: the values are set on the ``NormalizedProduct`` and reach
+        the row through the existing ``_effective_content_updates()`` path, so
+        the ``*_manual`` protection keeps working unchanged.
+        """
+        name = getattr(prod, "name", None) or ""
+        if not name:
+            return
+
+        # Brand: prefer the resolved brands row, fall back to the feed's string
+        # so a product whose brand could not be created still gets metadata.
+        brand_name = ""
+        brand_id = getattr(prod, "brand_id", None)
+        if brand_id:
+            cur.execute("SELECT name FROM brands WHERE id=%s", (brand_id,))
+            row = cur.fetchone()
+            if row:
+                brand_name = row["name"] if isinstance(row, dict) else row[0]
+        if not brand_name:
+            brand_name = getattr(prod, "brand", None) or ""
+
+        # Category path, deepest-last, from the ids just resolved.
+        category_path = ""
+        if category_ids:
+            cur.execute(
+                "SELECT name FROM categories WHERE id = ANY(%s) "
+                "ORDER BY COALESCE(udt_name, id)",
+                (list(category_ids),),
+            )
+            names = [r["name"] if isinstance(r, dict) else r[0] for r in cur.fetchall()]
+            if names:
+                category_path = " / ".join(n for n in names if n)
+
+        attributes = tuple(getattr(prod, "attributes", None) or ())
+        in_stock = bool(getattr(prod, "in_stock", False))
+
+        seo = generate_product_seo(
+            {
+                "Name": name,
+                "Brand": brand_name,
+                "Category": category_path,
+                "Attributes": attributes,
+                "InStock": in_stock,
+            }
+        )
+        prod.seo_title = seo.get("seo_title", "")
+        prod.seo_description = seo.get("meta_description", "")
+        prod.focus_keyphrase = seo.get("focus_keyphrase", "")
 
     def _update_product(self, cur, prod, existing_id, slug, brand_id,
                         stock_status, short_desc, category_ids,
@@ -755,6 +851,11 @@ class ImportRunner:
         # storefront path without locale prefix. Only recorded when the
         # mapping is new — first change wins, later renames of the same
         # product chain through the stored target.
+        #
+        # Since the slug policy preserves an existing slug, `old_slug != slug`
+        # is now only reachable for a product that had no slug at all (so
+        # there is no old URL to alias) — the branch is kept as a safety net so
+        # a future slug change can never lose its redirect.
         old_slug = (existing_flags or {}).get("slug")
         if old_slug and old_slug != slug:
             old_url = f"product/{old_slug}"

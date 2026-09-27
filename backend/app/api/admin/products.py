@@ -1,13 +1,22 @@
 """Admin products API."""
-import json, re
+import json, re, logging
+import psycopg2
+import psycopg2.extras
 from fastapi import APIRouter, HTTPException, Query, Depends
 from pydantic import BaseModel
 from typing import Optional, List
 
 from app.api.admin.deps import require_admin
-from app.core.db_connect import admin_cursor
+from app.core.db_connect import admin_cursor, connect
+from app.services.product_slug import (
+    SlugChangeError,
+    change_product_slug,
+    generate_product_slug,
+    unique_product_slug,
+)
 
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 class ProductUpdate(BaseModel):
@@ -136,22 +145,38 @@ def update_product(pid: int, data: ProductUpdate, user: dict = Depends(require_a
         raise HTTPException(status_code=400, detail="Невірний статус товару")
     if data.stock_status is not None and data.stock_status not in STOCK_STATUSES:
         raise HTTPException(status_code=400, detail="Невірний статус залишку")
-    conn, cur = admin_cursor()
+    # `slug` is removed from the generic field loop below and handled explicitly:
+    # it needs normalisation, a uniqueness check and a 301 alias for the old URL,
+    # which the plain "set the column" path cannot provide.
+    raw_slug = data.slug
+    sets, params = [], []
+    for f in ["name","sku","price","old_price","stock_qty","stock_status",
+              "status","description","short_description","brand_id",
+              "seo_title","seo_description","focus_keyphrase",
+              "barcode","low_stock_threshold","manage_stock","allow_backorders",
+              "purchase_cost","warehouse","supplier_sku"]:
+        v = getattr(data, f, None)
+        if v is not None: sets.append(f"{f}=%s"); params.append(v)
+    # Nullable text/datetime fields: empty string means "clear the value"
+    for f in ["sale_start_at", "sale_end_at", "canonical_url", "og_title", "og_description", "og_image_url"]:
+        v = getattr(data, f, None)
+        if v is not None:
+            sets.append(f"{f}=%s")
+            params.append(v if v != "" else None)
+
+    # One transaction for the slug move + its alias + the field writes, so a
+    # failure anywhere leaves the product exactly as it was.
+    conn = connect()
+    conn.autocommit = False
     try:
-        sets, params = [], []
-        for f in ["name","slug","sku","price","old_price","stock_qty","stock_status",
-                  "status","description","short_description","brand_id",
-                  "seo_title","seo_description","focus_keyphrase",
-                  "barcode","low_stock_threshold","manage_stock","allow_backorders",
-                  "purchase_cost","warehouse","supplier_sku"]:
-            v = getattr(data, f, None)
-            if v is not None: sets.append(f"{f}=%s"); params.append(v)
-        # Nullable text/datetime fields: empty string means "clear the value"
-        for f in ["sale_start_at", "sale_end_at", "canonical_url", "og_title", "og_description", "og_image_url"]:
-            v = getattr(data, f, None)
-            if v is not None:
-                sets.append(f"{f}=%s")
-                params.append(v if v != "" else None)
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        old_slug = None
+        if raw_slug is not None:
+            try:
+                _, old_slug = change_product_slug(cur, pid, raw_slug)
+            except SlugChangeError as exc:
+                conn.rollback()
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         if sets:
             params.append(pid)
             cur.execute(f"UPDATE products SET {','.join(sets)}, updated_at=NOW() WHERE id=%s", params)
@@ -159,9 +184,24 @@ def update_product(pid: int, data: ProductUpdate, user: dict = Depends(require_a
             cur.execute("DELETE FROM product_categories WHERE product_id=%s", (pid,))
             for cid in data.category_ids:
                 cur.execute("INSERT INTO product_categories (product_id,category_id) VALUES (%s,%s) ON CONFLICT DO NOTHING", (pid, cid))
-        return {"ok": True, "id": pid}
+        conn.commit()
+    except psycopg2.errors.UniqueViolation as exc:
+        # The ix_products_slug UNIQUE index is the real guarantee; the
+        # pre-check in change_product_slug only produces a friendlier message.
+        conn.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="Slug вже використовується іншим товаром. Оберіть інший slug.",
+        ) from exc
+    except Exception:
+        conn.rollback()
+        raise
     finally:
-        conn.close()
+        if not conn.closed:
+            conn.close()
+    if old_slug:
+        logger.info("product slug changed by admin: product_id=%s old=%s", pid, old_slug)
+    return {"ok": True, "id": pid}
 
 @router.delete("/products/{pid}")
 def delete_product(pid: int, user: dict = Depends(require_admin)):
@@ -276,13 +316,6 @@ def bulk_delete_products(data: BulkDelete, user: dict = Depends(require_admin)):
         conn.close()
 
 
-def _slugify(name: str) -> str:
-    s = name.strip().lower()
-    s = re.sub(r"[^a-z0-9а-яіїєґё\s-]", "", s)
-    s = re.sub(r"[\s_]+", "-", s).strip("-")
-    return s or "product"
-
-
 @router.post("/products")
 def create_product(data: ProductCreate, user: dict = Depends(require_admin)):
     """Create a new product (draft by default)."""
@@ -290,13 +323,23 @@ def create_product(data: ProductCreate, user: dict = Depends(require_admin)):
         raise HTTPException(status_code=400, detail="Невірний статус товару")
     conn, cur = admin_cursor()
     try:
-        slug = data.slug or _slugify(data.name)
-        base, i = slug, 2
-        while True:
-            cur.execute("SELECT 1 FROM products WHERE slug=%s", (slug,))
-            if not cur.fetchone():
-                break
-            slug = f"{base}-{i}"; i += 1
+        # Same mechanism as the importer: services.product_slug -> utils.slugify.
+        # The old local `_slugify` here kept Cyrillic in the output
+        # (`[^a-z0-9а-яіїєґё\s-]`), so an admin-created product could get a URL
+        # like /product/ноутбук-lenovo — the exact corruption the central
+        # transliterator exists to prevent.
+        slug = data.slug.strip() if data.slug and data.slug.strip() else None
+        if not slug:
+            slug = generate_product_slug(
+                cur,
+                name=data.name,
+                sku=data.sku,
+                external_id=data.sku,
+                stable_key=f"admin:{data.sku or data.name}",
+            )
+        else:
+            # Explicit admin slug: still normalised and still de-duplicated.
+            slug = unique_product_slug(cur, slug)
         cur.execute(
             """INSERT INTO products (name, slug, sku, price, old_price, stock_qty,
                stock_status, status, description, short_description, brand_id,

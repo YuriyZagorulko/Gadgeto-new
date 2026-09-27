@@ -4,6 +4,7 @@ All routes are nested under /products/{product_id}/... so they never clash
 with the flat CRUD routes in products.py.
 """
 import json
+import logging
 import os
 import hashlib
 import uuid
@@ -16,6 +17,8 @@ from pydantic import BaseModel
 
 from app.api.admin.deps import require_admin
 from app.core.db_connect import admin_cursor
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -270,6 +273,8 @@ import psycopg2 as _pg
 from fastapi import Body as _Body
 from app.api.admin.deps import require_admin
 
+from app.services.product_slug import SlugChangeError, change_product_slug
+
 
 def _ed_conn():
     url = _os.environ.get("DATABASE_URL", "").replace("+asyncpg", "")
@@ -284,8 +289,15 @@ def _ed_cursor(con):
 
 
 def _tcols(cur, table):
+    """Column names for ``table``, working with a plain *or* RealDictCursor.
+
+    ``r[0]`` alone is not enough: a RealDictRow is a mapping, so subscripting it
+    with a positional key raises ``KeyError: 0``. Several callers already pass a
+    RealDictCursor (``admin_cursor()`` in reset_override / reset_to_supplier),
+    so both row shapes have to be handled.
+    """
     cur.execute("SELECT column_name FROM information_schema.columns WHERE table_name=%s", (table,))
-    return {r[0] for r in cur.fetchall()}
+    return {r["column_name"] for r in cur.fetchall()}
 
 
 def _pick(cands, cols):
@@ -320,9 +332,18 @@ def _set_manual_flags(cur, product_id: int, fields: set) -> None:
     )
 
 
-def _apply_update(product_id: int, mapping: dict, payload: dict):
-    con = _ed_conn()
-    cur = con.cursor()
+def _apply_update(product_id: int, mapping: dict, payload: dict, con=None, cur=None):
+    """Write the mapped fields. Reuses ``con``/``cur`` when given.
+
+    Passing an existing cursor is what lets a caller wrap this in its own
+    transaction; the default keeps the original standalone-connection
+    behaviour for every other caller.
+    """
+    owned = con is None
+    if owned:
+        con = _ed_conn()
+    if cur is None:
+        cur = _ed_cursor(con)
     cols = _tcols(cur, "products")
     sets, args = [], []
     touched: set = set()
@@ -336,8 +357,9 @@ def _apply_update(product_id: int, mapping: dict, payload: dict):
         cur.execute(f"UPDATE products SET {', '.join(sets)} WHERE id = %s", args)
         # 050: manual edit of a protected field sets only ITS flag.
         _set_manual_flags(cur, product_id, touched)
-    cur.close()
-    con.close()
+    if owned:
+        cur.close()
+        con.close()
 
 
 @router.put("/products/{product_id}/pricing")
@@ -382,16 +404,80 @@ def ed_seo(product_id: int, payload: dict = _Body(...), _u=Depends(require_admin
     return {"ok": True}
 
 
+def _log_slug_change(product_id: int, old_slug: str) -> None:
+    """One info line per intentional slug move.
+
+    A URL change is rare, deliberate and SEO-relevant, so it is worth being able
+    to answer "who moved this product's URL and when" from the logs without
+    querying the database. Only the product id and the old slug are logged; the
+    new one is recoverable from ``products``.
+    """
+    logger.info("product slug changed by admin: product_id=%s old=%s", product_id, old_slug)
+
+
+GENERAL_MAPPING = {
+    "name": "name", "sku": "sku",
+    "brand_id": "brand_id", "brandId": "brand_id",
+    "status": "status", "product_type": "product_type", "productType": "product_type",
+    "catalog_visibility": "catalog_visibility", "catalogVisibility": "catalog_visibility",
+    "short_description": "short_description", "shortDescription": "short_description",
+    "description": "description",
+}
+
+
 @router.put("/products/{product_id}/general")
 def ed_general(product_id: int, payload: dict = _Body(...), _u=Depends(require_admin)):
-    _apply_update(product_id, {
-        "name": "name", "slug": "slug", "sku": "sku",
-        "brand_id": "brand_id", "brandId": "brand_id",
-        "status": "status", "product_type": "product_type", "productType": "product_type",
-        "catalog_visibility": "catalog_visibility", "catalogVisibility": "catalog_visibility",
-        "short_description": "short_description", "shortDescription": "short_description",
-        "description": "description",
-    }, payload)
+    """Update the "My card" general section, including an optional slug change.
+
+    ``slug`` is deliberately **not** in :data:`GENERAL_MAPPING`: writing it
+    straight through would move a product's URL while leaving its old one
+    returning 404. It is handled here instead, through
+    :func:`app.services.product_slug.change_product_slug`, which validates it,
+    moves it, and records the 301 alias.
+
+    An omitted ``slug`` preserves the stored one; a ``slug`` equal to the stored
+    one is a no-op that writes nothing at all.
+    """
+    body = dict(payload or {})
+    has_slug = "slug" in body
+    raw_slug = body.pop("slug", None)
+
+    con = _ed_conn()
+    # The slug move and its alias must land together or not at all, so this
+    # endpoint runs in an explicit transaction rather than the autocommit default.
+    con.autocommit = False
+    try:
+        cur = _ed_cursor(con)
+        old_slug = None
+        if has_slug:
+            try:
+                _, old_slug = change_product_slug(cur, product_id, raw_slug)
+            except SlugChangeError as exc:
+                con.rollback()
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        _apply_update(product_id, GENERAL_MAPPING, body, con=con, cur=cur)
+        con.commit()
+    except _pg.errors.UniqueViolation as exc:
+        # Lost a race against a concurrent writer. The friendly pre-check in
+        # change_product_slug cannot see an uncommitted row, but the
+        # ix_products_slug UNIQUE index can — this is the real guarantee.
+        con.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="Slug вже використовується іншим товаром. Оберіть інший slug.",
+        ) from exc
+    except HTTPException:
+        con.rollback()
+        raise
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        if not con.closed:
+            con.close()
+
+    if old_slug:
+        _log_slug_change(product_id, old_slug)
     return {"ok": True}
 
 

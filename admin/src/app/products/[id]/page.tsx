@@ -9,6 +9,7 @@ import AttributesEditor from '@/components/editor/AttributesEditor';
 import VariationsEditor from '@/components/editor/VariationsEditor';
 import ReviewsEditor from '@/components/editor/ReviewsEditor';
 import SeoFields from '@/components/editor/SeoFields';
+import { buildGeneralPayload } from '@/lib/productEditor';
 import type { CustomField } from '@/components/editor/CustomFieldsEditor';
 import type { AttrRow } from '@/components/editor/AttributesEditor';
 import type { VariationRow } from '@/components/editor/VariationsEditor';
@@ -256,8 +257,9 @@ export default function ProductEditorPage() {
       for (const section of dirty) {
         let body: unknown = {};
         if (section === 'general') {
-          const { name, sku, slug, product_type, status, visibility, short_description, description, brand_id } = p;
-          body = { name, sku, slug, product_type, status, visibility, short_description, description, brand_id: brand_id ?? null };
+          // Slug handling (unchanged value -> no-op, new value -> 301 alias for
+          // the old URL) lives in buildGeneralPayload; see lib/productEditor.ts.
+          body = buildGeneralPayload(p);
         } else if (section === 'pricing') {
           body = { price: toKop(p.price), sale_price: toKop(p.sale_price), purchase_cost: toKop(p.purchase_cost), sale_start: p.sale_start_at, sale_end: p.sale_end_at };
         } else if (section === 'inventory') {
@@ -343,7 +345,9 @@ if (!id) return <div className="p-8 text-center text-red-400">ID товару н
                   <input className={inputCls} value={p.name ?? ''} onChange={e => setP({ name: e.target.value })} />
                 </OverrideField>
                 <Field label="SKU / Артикул"><input className={inputCls} value={p.sku ?? ''} onChange={e => setP({ sku: e.target.value })} /></Field>
-                <Field label="Slug / URL"><input className={inputCls} value={p.slug ?? ''} onChange={e => setP({ slug: e.target.value })} /></Field>
+                <Field label="Slug / URL" hint="Зміна slug створює 301-редирект зі старого URL на новий. Порожнє значення не збережеться.">
+                  <input className={inputCls} value={p.slug ?? ''} onChange={e => setP({ slug: e.target.value })} />
+                </Field>
                 <Field label="Бренд">
                   <select className={inputCls} value={p.brand_id ?? ''} onChange={e => setP({ brand_id: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">— без бренду —</option>

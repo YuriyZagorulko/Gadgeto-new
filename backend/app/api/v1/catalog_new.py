@@ -12,6 +12,7 @@ from app.services.category_counts import (
     live_visible_subtree_counts,
 )
 from app.services.category_indexability import indexability_fields
+from app.services.product_url_alias import resolve_product_alias
 
 
 @router.get("/categories")
@@ -540,7 +541,14 @@ def get_product(slug: str, cur=Depends(get_cursor_dep)):
     
     cur.connection.close()
     
-    seo_title = p.get("seo_title") or f"{p['name']} — купити в Україні | Gadgeto" if p.get("name") else ""
+    # Serve exactly what is stored. This used to fall back to the retired
+    # WooCommerce-era title template when a product had no seo_title, which
+    # could re-emit legacy-format metadata for a newly created product.
+    # The page-level fallback (stripBrandSuffix(seo_title) || name) in
+    # frontend/src/app/[locale]/product/[slug]/page.tsx already covers the
+    # empty case, so the API stays a faithful pass-through like the sibling
+    # seo_description below.
+    seo_title = p.get("seo_title") or ""
     
     return {
         "id": p["id"],
@@ -671,4 +679,48 @@ def sitemap_entries(
             # asserting a timezone the DB value may not carry.
             "updated": r["updated"].strftime("%Y-%m-%d") if r["updated"] else None,
         } for r in rows],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Product URL aliases (historical URLs, task: safe url_aliases handling)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/resolve-alias")
+def resolve_alias(
+    slug: str = Query(..., min_length=1, max_length=255),
+    cur=Depends(get_cursor_dep),
+):
+    """Resolve a historical product URL to its final current product URL.
+
+    This is the endpoint ``import_runner``'s comment has always promised. It is
+    consumed by the storefront middleware to emit a single 301 for a renamed
+    product URL, and by the audit tooling to classify every alias.
+
+    Contract:
+
+    * ``target`` is the final current slug, or ``null``. ``null`` means "do not
+      redirect" — the caller must fall through to the normal product route,
+      which yields the product page (200) or a 404.
+    * ``status`` explains the outcome (see ``services.product_url_alias``):
+      ``VALID_DIRECT``, ``VALID_CHAIN``, ``BROKEN_TARGET``,
+      ``CURRENT_SLUG``, ``CURRENT_SLUG_CONFLICT``, ``CYCLE``,
+      ``DEPTH_EXCEEDED``, ``NO_ALIAS``.
+
+    Deliberately minimal in what it exposes: it reveals whether a slug resolves
+    and to where, and nothing about the product itself, so it cannot be used to
+    enumerate the catalogue.
+
+    Connection lifetime is owned by ``get_cursor_dep`` (a ``managed_cursor``
+    context that always closes, including on error), so this handler must not
+    close the connection itself.
+    """
+    resolution = resolve_product_alias(cur, slug)
+    return {
+        "slug": resolution.slug,
+        "target": resolution.target_slug,
+        "status": resolution.status,
+        "depth": resolution.depth,
+        "redirect": resolution.target_slug is not None,
     }

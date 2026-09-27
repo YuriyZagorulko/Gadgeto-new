@@ -1,143 +1,69 @@
+"""Compatibility facade for product SEO metadata.
+
+The algorithm lives in :mod:`app.services.product_seo`. This module used to
+contain it: a WooCommerce-era replica that pasted the entire product name into
+a fixed template::
+
+    seo_title        = f"{name} — купити в Україні | Gadgeto"
+    meta_description = f"Купуйте {name} в Gadgeto. Висока якість, …"
+
+A read-only audit of all 23,110 products showed the consequences — 18,939
+effective titles over 70 characters (longest 203) and 19,718 descriptions over
+160, with every description being the same sentence and only the name
+substituted. The replacement lives in ``product_seo.py`` and is built from the
+product's real identity, category and attributes.
+
+**There is exactly one implementation.** The old template and its brand list
+were removed rather than left behind, so no caller can drift back onto them.
+
+Why the facade still exists
+---------------------------
+Five supplier importers (``erc``, ``dclink``, ``brain``, ``yugcontract``,
+``itlink``) call :func:`generate_product_seo` and pass a plain dict. Keeping the
+entry point means the cutover required no change at any of those call sites and
+no change to the persistence layer that consumes its return value.
+
+Inputs
+------
+The legacy signature is ``{"Name", "Regular price", "Brand"}``. Three optional
+keys were added so a caller that knows more can pass it through:
+
+``Category``   slash-joined category path
+``Attributes`` iterable of ``(name, value)`` pairs
+``InStock``    bool, controls the "В наявності" clause
+
+``Regular price`` is accepted and ignored. It was never used by the old
+algorithm and a price must not appear in metadata.
 """
-SEO metadata generator.
 
-Replicates the legacy `woocommerce_seo_generator.py` functionality
-without the `attributesManager` dependency.
-"""
+from __future__ import annotations
 
-import re
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterable, Optional, Tuple
 
-# ── Known brand names (sorted by length descending for greedy matching) ─────
-_KNOWN_BRANDS: List[str] = sorted([
-    "Samsung", "Kingston", "Western Digital", "WD", "Seagate",
-    "Crucial", "Intel", "AMD", "ADATA", "Corsair", "G.Skill",
-    "Team Group", "TeamGroup", "Transcend", "Silicon Power",
-    "Patriot", "PNY", "Lexar", "Micron", "SK hynix", "Hynix",
-    "Toshiba", "Hitachi", "HGST", "Fujitsu", "Dell", "HP",
-    "Lenovo", "ASUS", "Acer", "Apple", "MSI", "Gigabyte",
-    "ASRock", "EVGA", "Zotac", "Palit", "Gainward", "Inno3D",
-    "Noctua", "be quiet", "Cooler Master", "DeepCool",
-    "Thermalright", "Arctic", "Fractal Design", "NZXT",
-    "Lian Li", "Phanteks", "Logitech", "Razer",
-    "SteelSeries", "HyperX", "TP-Link", "Netgear",
-    "Ubiquiti", "MikroTik", "Cisco", "Huawei", "Xiaomi",
-    "Realtek", "Broadcom", "Marvell", "NVIDIA", "AMD Radeon",
-    "Matrox", "Sonnet", "StarTech", "Delock", "Ugreen",
-    "Anker", "Belkin", "APC", "CyberPower", "Eaton",
-    "Yamaha", "Pioneer", "LG", "Sony", "Panasonic",
-    "Epson", "Canon", "Brother", "Kyocera", "Xerox",
-    "ViewSonic", "BenQ", "AOC", "Philips", "Iiyama",
-    # Additional brands found in DC-Link catalog
-    "A4Tech", "Anycubic", "Baseus", "BeCover", "Canyon",
-    "Dahua", "Edimax", "Elegoo", "Elecom", "Grandstream",
-    "HOCO", "ZTE", "Bloody", "Edifier", "Lapara",
-    "Maiwo", "Manli", "STLab", "PcCOOLER", "PowerColor",
-    "GamerStorm", "Chieftec", "Borofone", "Amazon",
-    "Apacer", "Dynamode", "Sapphire",
-    "3DMakerpro", "Axtel", "Hator", "Targus",
-    "ColorWay", "Sumdex", "2E", "XO", "AgeStar",
-    "Cablexpert", "Atcom", "Ruijie", "Proarch", "Brauberg",
-    # Additional DC-Link brands
-    "ID-Cooling", "Delux", "ZYXEL", "AeroCool", "REAL-EL",
-    "1stPlayer", "GameMax", "Spaceriver", "Powercom",
-    # More brands from DC-Link
-    "Continent", "Dengos", "Tenda", "PrintPro", "Titan",
-    "Luxe Cube", "Dream Machines", "Motorola", "Adata",
-    "ColorWay", "Sumdex", "2E", "XO", "AgeStar",
-    "Ugreen", "Baseus", "Hoco", "POCO",
-    "3DMakerpro", "Axtel", "Hator", "Targus",
-], key=lambda s: (-len(s), s))
+from app.services.product_seo import generate_product_metadata
 
-# ── Patterns ──────────────────────────────────────────────────────────────
-_CAPACITY_RE = re.compile(r"(\d+[\s]*(?:ГБ|GB|TB|ТБ|MB|МБ|PB|ПБ))", re.IGNORECASE)
-
-
-@dataclass
-class ParsedProductName:
-    """Structured product name data."""
-    raw: str = ""
-    cleaned: str = ""
-    brand: str = ""
-    model: str = ""
-    capacity: str = ""
-    interface: str = ""
-    color: str = ""
-    form_factor: str = ""
-
-
-def _clean_name(name: str) -> str:
-    """Clean product name."""
-    return re.sub(r"\s+", " ", name.strip())
-
-
-def parse_product_name(name: str) -> ParsedProductName:
-    """Parse product name into components."""
-    parsed = ParsedProductName(raw=name, cleaned=_clean_name(name))
-    
-    # Extract brand
-    for brand in _KNOWN_BRANDS:
-        if parsed.cleaned.lower().startswith(brand.lower()):
-            parsed.brand = brand
-            rest = parsed.cleaned[len(brand):].strip()
-            parsed.model = rest
-            break
-    
-    # Extract capacity
-    cap_match = _CAPACITY_RE.search(parsed.cleaned)
-    if cap_match:
-        parsed.capacity = cap_match.group(1).strip()
-    
-    return parsed
+__all__ = ["generate_product_seo"]
 
 
 def generate_product_seo(product: dict) -> Dict[str, str]:
+    """Generate SEO metadata for a product.
+
+    :param product: dict with ``Name`` and, optionally, ``Brand``,
+        ``Category``, ``Attributes`` and ``InStock``.
+    :returns: ``{"seo_title", "meta_description", "focus_keyphrase"}`` — the
+        same keys the importers already consume.
     """
-    Generate SEO metadata for a product.
-    
-    Args:
-        product: Dict with at least "Name" key.
-    
-    Returns:
-        Dict with seo_title, meta_description, focus_keyphrase.
-    """
-    raw_name = product.get("Name", "")
-    if not raw_name:
-        return {
-            "seo_title": "",
-            "meta_description": "",
-            "focus_keyphrase": "",
-        }
-    
-    cleaned = _clean_name(raw_name)
-    parsed = parse_product_name(raw_name)
-    
-    # SEO title
-    seo_title = f"{cleaned} — купити в Україні | Gadgeto"
-    
-    # Meta description
-    meta_description = (
-        f"Купуйте {cleaned} в Gadgeto. "
-        f"Висока якість, швидка доставка по Україні, гарантія. "
-        f"Вигідні ціни на комп'ютерну техніку та аксесуари."
+    product = product or {}
+    name = product.get("Name") or ""
+    brand = product.get("Brand") or ""
+    category = product.get("Category") or ""
+    attributes = product.get("Attributes") or ()
+    in_stock = bool(product.get("InStock"))
+
+    return generate_product_metadata(
+        name=name,
+        brand=brand,
+        category_path=category,
+        attributes=tuple(attributes),
+        in_stock=in_stock,
     )
-    
-    # Focus keyphrase
-    # Use the explicitly-passed Brand value (e.g. from DC-Link name extraction)
-    # when parsed.brand is empty (DC-Link names start with product type, not brand).
-    focus_brand = parsed.brand or product.get("Brand", "")
-    kp_parts = []
-    if focus_brand:
-        kp_parts.append(focus_brand)
-    if parsed.model:
-        kp_parts.append(parsed.model)
-    elif cleaned:
-        kp_parts.append(cleaned)
-    focus_keyphrase = " ".join(kp_parts)
-    
-    return {
-        "seo_title": seo_title,
-        "meta_description": meta_description,
-        "focus_keyphrase": focus_keyphrase,
-    }
