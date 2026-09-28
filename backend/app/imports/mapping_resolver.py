@@ -9,11 +9,21 @@ There are NO global category mappings and NO category-name fallback at
 import time.  A supplier category either resolves through its own
 supplier-specific mapping or stays UNMAPPED.
 
-Attribute/value resolution priority (highest first):
+Attribute/value resolution priority (highest first) — ALL strictly within
+ONE supplier, because every attribute/value mapping is loaded for a single
+supplier code (see _load(): JOIN suppliers s ... WHERE s.code = %s):
+
     1. external-ID mapping (supplier attribute/value ID from the feed)
-    2. category-specific supplier mapping   (attribute_mappings.category_id = X)
-    3. supplier-specific mapping            (supplier_attributes.supplier_id = <sid>)
-    4. global mapping                       (supplier_attributes.supplier_id IS NULL)
+    2. category-specific mapping for THIS supplier
+       (attribute_mappings.category_id = X)
+    3. supplier-wide / default mapping for THIS supplier attribute
+       (attribute_mappings.category_id IS NULL)
+    4. otherwise: UNMAPPED
+
+There is NO "global" step and never a fallback to another supplier's mapping:
+`supplier_attributes.supplier_id` is NOT NULL with a foreign key, so a
+supplier-less (global) supplier attribute cannot exist.  `category_id IS NULL`
+means "this supplier attribute's default", never "shared across suppliers".
 
 External-ID resolution rules (per supplier capability):
   - Brain:       supplier_id + external_id   (category, attribute, value)

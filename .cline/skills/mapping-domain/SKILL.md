@@ -2,6 +2,123 @@
 
 Source of truth for Mapping-specific business rules.
 
+## Architectural Rule — Supplier Scoping (MANDATORY)
+
+> **Supplier attributes and supplier attribute mappings are ALWAYS supplier-scoped.
+> There are NO global supplier attributes and NO cross-supplier supplier mappings.**
+
+The word *"global"* may be used **only for an internal catalog attribute on our
+side** (e.g. internal attribute 650 `Країна-виробник`). It must never describe a
+supplier entity or a supplier mapping.
+
+### Supplier attributes
+
+- Every `supplier_attribute` belongs to **exactly one** supplier.
+  `supplier_attributes.supplier_id` is `NOT NULL` with a foreign key, so a
+  supplier-less ("global") supplier attribute **cannot exist** in the schema.
+- Identical supplier attribute names across suppliers are **independent
+  entities** and imply no shared identity.
+- Supplier attributes are never shared, inherited, or merged between suppliers.
+
+### Supplier mappings
+
+- Every mapping belongs **exclusively** to its supplier's attribute.
+- `category_id = NULL` means a **supplier-wide / default mapping for THAT
+  supplier attribute only**. It never means "global across suppliers".
+- The same internal attribute **may** be targeted by many independent mappings
+  from different suppliers. That is valid and expected — they stay separate rows.
+- Never create, reuse, or inherit a cross-supplier mapping.
+- `create_mapping` requires a `supplier_code`; a global/supplier-less mapping is
+  rejected (HTTP 422).
+
+```text
+Internal attribute:            Країна-виробник   (internal — may be shared as a TARGET)
+
+IT-Link     "Країна"        -> internal "Країна-виробник"    (mapping 1)
+DC-Link     "Країна"        -> internal "Країна-виробник"    (mapping 2)
+Yug         "country"       -> internal "Країна-виробник"    (mapping 3)
+ERC         "Країна"        -> internal "Країна-виробник"    (mapping 4)
+```
+
+Four **independent** supplier mappings that happen to share one internal
+target. ❌ Never collapse them into one shared supplier mapping.
+
+### Resolution precedence
+
+```text
+same supplier + exact external ID
+        ↓
+same supplier + exact category mapping
+        ↓
+same supplier + supplier-wide/default mapping (category_id IS NULL)
+        ↓
+unmapped
+```
+
+❌ **Never** `other supplier -> global supplier mapping`. A resolver must never
+fall back across a supplier boundary; an attribute that no mapping of the current
+supplier covers is **unmapped**, not borrowed from another supplier.
+
+### Attribute-value mappings
+
+`attribute_value_mappings` are supplier-scoped the same way, through ownership:
+`supplier_attribute_value_id` → `supplier_attribute_id` → `supplier_id`.
+External-ID value maps are keyed `(supplier_attribute_id, external_id)`, so two
+suppliers may use the same value external ID independently.
+
+## Uniqueness — Supplier Attribute Mappings
+
+For one `supplier_attribute_id`:
+
+| Scope | Rule | Enforced by (migration 058) |
+|---|---|---|
+| Supplier-wide / default (`category_id IS NULL`) | **at most one mapping** | `uq_am_supplier_attr_default` |
+| Category-specific | at most one per `(supplier_attribute_id, category_id)` | `uq_am_supplier_attr_category` |
+
+> A plain `UNIQUE (supplier_attribute_id, category_id)` is **insufficient**:
+> PostgreSQL treats `NULL != NULL`, so duplicate supplier-wide mappings can
+> coexist. Migration 058 replaces it with the two partial unique indexes above.
+
+Mapping identity is therefore:
+
+```text
+supplier scope  = REQUIRED (structural, via the supplier attribute)
+category scope  = OPTIONAL
+identity        = supplier_attribute_id + category_id
+```
+
+### Correct vs incorrect models
+
+```text
+✅ CORRECT — one supplier attribute per supplier, each independently mapped
+   supplier_attributes: (itlink, "Країна"), (dclink, "Країна"), (yug, "country")
+   attribute_mappings:  3 rows, each -> internal 650
+
+✅ CORRECT — one supplier attribute, default + one category override
+   sa 11532 "Матеріал"
+        category NULL   -> internal 527  Матеріал           (supplier-wide default)
+        category 42     -> internal 515  Матеріал поверхні   (override)
+        category 153    -> internal 516  Матеріал одягу     (override)
+
+❌ INCORRECT — two supplier-wide mappings for the SAME supplier attribute
+   sa 11532 "Матеріал" -> 527  AND  sa 11532 "Матеріал" -> 527
+   (exact duplicates; only the NULL!=NULL hole allowed this)
+
+❌ INCORRECT — same supplier attribute + same scope, DIFFERENT internal target
+   sa 11834 "Потужність" -> 174  AND  sa 11834 "Потужність" -> 627
+   (a real semantic conflict: requires an explicit domain decision,
+    never a silent pick and never a schema-level merge)
+
+❌ INCORRECT — reusing another supplier's mapping because the name matches
+   resolving dclink "Країна" from itlink's mapping row
+```
+
+### Regression contract
+
+`backend/tests/test_supplier_scoped_attribute_mappings.py` pins the supplier
+scope, the resolution precedence, the value scoping and the uniqueness rule.
+Entity-identity tests: `backend/tests/test_supplier_identity_id_first.py`.
+
 ## Contexts
 
 - Import Categories
@@ -67,6 +184,7 @@ name must never merge them, collide, or silently pick one.
   there is no name fallback for categories at all.
 - Attribute/value name fallback stays available only for suppliers listed in
   `NAME_FALLBACK_SUPPLIERS` and for feeds that provide no IDs.
+  It resolves **within the current supplier only** — never across suppliers.
 - Name uniqueness in `supplier_categories` / `supplier_attributes` /
   `supplier_attribute_values` is scoped to ID-less rows
   (`UNIQUE (...) WHERE external_id IS NULL`) — see migration 056.

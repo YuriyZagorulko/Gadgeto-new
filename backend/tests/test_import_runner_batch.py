@@ -13,6 +13,10 @@ Verifies the performance refactor without touching the database:
 * Counter semantics (import #117 audit scenarios): 4280 successes over
   5 batches (1000x4 + 280) must give failed=0/errors=0; single and
   multi-batch single-error cases must give failed=1/errors=1.
+* The category query in ``_refresh_seo_metadata`` must reference only real
+  ``categories`` columns — regression for commit 3125378, which ordered by a
+  non-existent ``udt_name`` and made EVERY product fail to persist for every
+  supplier (``column "udt_name" does not exist``).
 
 Uses fakes injected via monkeypatched psycopg2.connect in the
 app.imports.import_runner module (no DB required).
@@ -302,3 +306,46 @@ def test_legacy_single_product_still_commits(patched):
     assert status == "created"
     assert len(conns) == 1
     assert conns[0].commits == 1
+
+
+# --- regression: commit 3125378 ordered categories by a non-existent column ---
+class _RecordingCursor:
+    """Records executed SQL; returns dict rows for the categories lookup."""
+
+    def __init__(self, category_names):
+        self._category_names = list(category_names)
+        self.sql = []
+
+    def execute(self, sql, params=None):
+        self.sql.append(str(sql))
+
+    def fetchone(self):
+        return None
+
+    def fetchall(self):
+        return [{"name": n} for n in self._category_names]
+
+
+def test_category_query_orders_by_id_not_missing_udt_name():
+    """The SEO category lookup must only use real ``categories`` columns.
+
+    Commit 3125378 shipped ``ORDER BY COALESCE(udt_name, id)``. ``udt_name``
+    does not exist in ``categories``, so PostgreSQL raised
+    ``column "udt_name" does not exist`` for EVERY product of EVERY supplier:
+    the import reported thousands of failures and stored nothing. This pins the
+    query to ``ORDER BY id`` (ancestors have smaller ids, so the path still
+    comes back shallowest-first) and fails loudly if the bad column returns.
+    """
+    r = ImportRunner(supplier_id=1, supplier_code="dclink")
+    prod = _product("SEO-1", name="Кабель HDMI 2 м")
+    cur = _RecordingCursor(["Аудіо, фото, відео", "Кабелі"])
+
+    r._refresh_seo_metadata(cur, prod, [233, 64])
+
+    category_sql = [s for s in cur.sql if "FROM categories" in s]
+    assert len(category_sql) == 1, f"expected one categories lookup, got {category_sql}"
+    sql = category_sql[0]
+    assert "udt_name" not in sql, f"queries a column that does not exist: {sql}"
+    assert "ORDER BY id" in sql, f"category path must be ordered by id: {sql}"
+    # Sanity: SEO metadata was still produced from those names.
+    assert prod.seo_title, "SEO metadata was not produced"

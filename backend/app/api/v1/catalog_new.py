@@ -22,13 +22,16 @@ from app.services.product_url_alias import resolve_product_alias
 # deliberately NOT re-derived here (``stock_qty > 0`` would disagree with the
 # feeds, which treat a tracked-but-zero product as unavailable).
 #
-# Reused by the ``?in_stock=true`` filter and by storefront search, so the
-# "what is available" rule exists in exactly one place.
+# Reused by storefront search AND by the public catalog listing, so the
+# "what is available" rule exists in exactly one place. Both the ``COUNT(*)``
+# and the paged query share the same ``where``, so totals and pages always
+# describe the same available-only dataset.
 IN_STOCK_SQL = "p.stock_status = 'in_stock'"
 
-# In-stock-first rank. A sort tiebreaker, NOT a filter: browsing (category /
-# catalog) still shows out-of-stock products, which keep live URLs and must
-# stay reachable, while the ones a shopper can actually buy come first.
+# In-stock-first rank. Now a sort tiebreaker only — every storefront listing
+# is already availability-filtered (see IN_STOCK_SQL). It is kept so the order
+# is unchanged and so out-of-stock rows that still reach this query through
+# other paths sort last rather than first.
 STOCK_ORDER_SQL = "CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END"
 
 
@@ -355,15 +358,17 @@ def list_products(
     Availability
     ------------
     This endpoint serves both the catalog (category/browsing) and the search
-    page, so availability is scoped to the search context:
+    page, and only currently available products are ever returned:
 
-    * ``q`` present (search) — only currently available products are returned.
-      The condition is part of ``conditions``, so it applies to the ``COUNT(*)``
-      as well, before ``LIMIT``/``OFFSET``: ``total`` counts only buyable
-      products and no page is padded with unavailable ones.
-    * no ``q`` (browsing) — out-of-stock products are still listed, ranked
-      after in-stock ones, because they keep live product URLs. Their pages
-      and sitemap entries are unaffected by either branch.
+    * the condition is part of ``conditions``, so it applies to the ``COUNT(*)``
+      as well as the page query, and to both before ``LIMIT``/``OFFSET``;
+    * consequently ``total`` counts only buyable products, the pages partition
+      exactly that set, and no page is padded with unavailable rows;
+    * the predicate is the canonical ``IN_STOCK_SQL``; because stock lives on
+      the per-supplier product row, a product another supplier can fulfil is
+      still listed — only the unfulfillable row is dropped.
+    * product detail pages and sitemap entries are unaffected: an
+      out-of-stock product keeps its own live URL.
     """
     conditions = ["p.is_active = true", "p.is_visible = true"]
     params = []
@@ -378,9 +383,8 @@ def list_products(
         params.extend([like, like, like])
         # Search answers "what can I buy", not "what ever existed": a shopper
         # searching for a part cannot act on an unavailable one. Reuses the
-        # canonical predicate and is intentionally limited to the search
-        # context so category/catalog browsing keeps showing out-of-stock
-        # products (which remain reachable through their own URLs).
+        # canonical predicate. The availability term below is skipped when this
+        # branch already added it, so the WHERE never holds a duplicate.
         conditions.append(IN_STOCK_SQL)
 
     # Category-specific attribute filters: f<attribute_id>=value[,value...]
@@ -435,9 +439,27 @@ def list_products(
     if price_max is not None:
         conditions.append("p.price <= %s")
         params.append(price_max)
-    if in_stock and IN_STOCK_SQL not in conditions:
-        # Same canonical predicate the search branch uses; skipped when the
-        # search branch already added it, so the WHERE has no duplicate term.
+    # Availability is unconditional on this endpoint.
+    #
+    # This is the public storefront listing (`/api/v1/products`), used by catalog
+    # browsing *and* search, and it previously applied the availability predicate
+    # only when a keyword (`q`) was present. Plain category browsing therefore
+    # returned unavailable products — e.g. `/catalog/kompyutery?page=108` was
+    # 20/20 rows with the "Немає в наявності" badge.
+    #
+    # The rule is the existing canonical one, not a new definition: a product is
+    # available when its supplier feed/import row says `stock_status =
+    # 'in_stock'`. Stock is per supplier row (`products.supplier_id`), so a
+    # product one supplier cannot fulfil is still listed via any other supplier
+    # that has it in stock — nothing is hidden merely because one supplier is out.
+    #
+    # The predicate is added to `conditions` before the WHERE is built, and the
+    # same `where` feeds both the COUNT(*) and the paged query, so it is applied
+    # strictly before sorting/pagination and the total always matches the pages.
+    #
+    # `in_stock` is still accepted for API compatibility (the product page sends
+    # `in_stock=true` for related products) but no longer changes the result.
+    if IN_STOCK_SQL not in conditions:
         conditions.append(IN_STOCK_SQL)
 
     # Select-list alias of the in-stock-first rank; required because ORDER BY

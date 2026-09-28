@@ -1,22 +1,28 @@
-"""Storefront search must not return products that are not currently available.
+"""Storefront listings must not return products that are not currently available.
 
-The storefront search page (``GET /api/v1/products?q=``, see
-``frontend/src/app/[locale]/search/page.tsx`` → ``buildProductsApiUrl``) and the
-header type-ahead (``GET /api/v1/search``, proxied by the Next.js rewrite
-``/api/search``) both used to return out-of-stock products: a shopper searching
-for a part was shown items that could not be bought. The requirement is that
-search offers only what is available, and the fix belongs in SQL — not in the
-frontend and not behind a hidden element.
+The storefront listing endpoint ``GET /api/v1/products`` backs three surfaces:
+the search page (``?q=``), the header type-ahead (``GET /api/v1/search``) and
+catalog browsing (``/catalog/<slug>?page=N`` → ``?category=<slug>``; see
+``frontend/src/app/[locale]/catalog/[slug]/page.tsx`` → ``buildProductsApiUrl``).
+All three used to return out-of-stock products, so a shopper was shown items
+badged "Немає в наявності" that could not be bought.
+
+The predicate was first applied only inside the keyword-search branch, so
+browsing kept leaking unavailable products and the reported symptom persisted
+(``/catalog/kompyutery?page=108`` came back 20/20 out-of-stock). It is now
+applied unconditionally, before sorting and pagination. The fix belongs in SQL —
+not in the frontend and not behind a hidden element.
 
 Two layers are covered:
 
-* :class:`TestSearchSql` (no database) runs the real handlers against a cursor
-  that records SQL, proving the availability predicate reaches every statement
-  — including the ``COUNT(*)`` — and precedes ``LIMIT``/``OFFSET``.
+* :class:`TestSearchSql` / :class:`TestListingSql` (no database) run the real
+  handlers against a cursor that records SQL, proving the availability predicate
+  reaches every statement — including the ``COUNT(*)`` — and precedes
+  ``LIMIT``/``OFFSET``, and that it is not gated on ``?q`` or ``?in_stock``.
 * :class:`TestSearchResults` (real PostgreSQL, rolled back) seeds in-stock and
   out-of-stock products and runs the real query, proving what a shopper
-  actually gets, that ``total`` and pagination are computed after the
-  exclusion, and that browsing behaviour is untouched.
+  actually gets, and that ``total`` and pagination are computed after the
+  exclusion for browsing as well as for search.
 """
 
 import pytest
@@ -120,24 +126,39 @@ class TestSearchSql:
 
 @pytest.mark.unit
 class TestListingSql:
-    """Browsing keeps its out-of-stock products; only the search branch filters."""
+    """Catalog browsing and search share one unconditional availability rule."""
 
     def test_default_conditions_have_no_availability_filter(self):
+        """The rule is added explicitly, not smuggled into the base WHERE.
+
+        It must be a separate, visible condition so a reader can see that the
+        listing endpoint is availability-filtered.
+        """
         import inspect
 
         src = inspect.getsource(list_products)
         assert 'conditions = ["p.is_active = true", "p.is_visible = true"]' in src
         default = src.split("conditions = [")[1].split("]")[0]
-        assert "stock_status" not in default, "browsing must not filter by stock"
+        assert "stock_status" not in default, (
+            "availability must stay an explicit, auditable condition"
+        )
 
-    def test_availability_is_added_in_exactly_two_places(self):
-        """Once for the search branch, once for ``?in_stock=true``."""
+    def test_availability_is_added_unconditionally(self):
+        """Guards the regression: browsing used to skip the predicate.
+
+        The predicate must be applied for every request shape — with or without
+        a keyword, with or without ``?in_stock``.
+        """
         import inspect
 
         src = inspect.getsource(list_products)
-        assert src.count("conditions.append(IN_STOCK_SQL)") == 2
-        assert "if q and q.strip():" in src
-        assert "if in_stock and IN_STOCK_SQL not in conditions:" in src
+        assert "if IN_STOCK_SQL not in conditions:" in src
+        assert "if in_stock and" not in src, (
+            "availability must not be conditional on the ?in_stock parameter"
+        )
+        assert "if q and q.strip():" not in src.split(
+            "if IN_STOCK_SQL not in conditions:"
+        )[-1], "availability must not be gated on a keyword search"
 
 
 # ---------------------------------------------------------------------------
@@ -418,26 +439,35 @@ class TestSearchResults:
 
     # -- catalog / category behaviour must be untouched -------------------
 
-    def test_browsing_is_unchanged_by_the_search_rule(self, db_cursor, catalogue):
-        """No ``q`` — the category listing must still show out-of-stock items."""
+    # -- catalog / category browsing is availability-filtered too -----------
+
+    def test_browsing_excludes_unavailable_products(self, db_cursor, catalogue):
+        """The regression: plain category browsing leaked out-of-stock rows.
+
+        Reproduces ``/catalog/<slug>?page=N`` with no keyword, which used to
+        return products the UI then badged "Немає в наявності".
+        """
         result = _browse(db_cursor, category=catalogue["category_slug"])
         found = {i["id"] for i in result["items"]}
-        assert catalogue["ids"]["out_ssd_1"] in found, (
-            "category browsing must keep listing unavailable products"
+        assert catalogue["ids"]["out_ssd_1"] not in found, (
+            "category browsing must not list unavailable products"
         )
         assert catalogue["ids"]["in_ssd_1"] in found
-        # 3 in-stock + 2 out-of-stock + 1 pre_order + 1 keyboard = 7
-        assert result["total"] == 7
 
-    def test_browsing_still_ranks_in_stock_first(self, db_cursor, catalogue):
+    def test_browsing_reports_the_filtered_total(self, db_cursor, catalogue):
+        """``total`` must describe the same available-only dataset as the pages."""
         result = _browse(db_cursor, category=catalogue["category_slug"])
-        statuses = [i["stock_status"] for i in result["items"]]
-        assert statuses[0] == "in_stock"
-        assert "out_of_stock" in statuses, (
-            "unavailable products are still listed — just after the available ones"
-        )
+        assert result["total"] == 4  # 3 in-stock + 1 in another category
+        assert len(result["items"]) == result["total"]
+        assert all(i["stock_status"] == "in_stock" for i in result["items"])
 
-    def test_in_stock_param_still_filters_browsing(self, db_cursor, catalogue):
+    def test_browsing_returns_only_available_rows(self, db_cursor, catalogue):
+        result = _browse(db_cursor, category=catalogue["category_slug"])
+        statuses = {i["stock_status"] for i in result["items"]}
+        assert statuses <= {"in_stock"}
+
+    def test_in_stock_param_does_not_change_browsing(self, db_cursor, catalogue):
+        """``?in_stock=true`` stays accepted and idempotent (product page uses it)."""
         result = _browse(db_cursor, category=catalogue["category_slug"], in_stock=True)
         found = {i["id"] for i in result["items"]}
         assert found == {
@@ -448,9 +478,142 @@ class TestSearchResults:
         }
         assert result["total"] == 4
 
-    def test_empty_query_behaves_as_browsing(self, db_cursor, catalogue):
-        """``q=""`` is not a search, so the availability rule must not kick in."""
+    def test_empty_query_still_excludes_unavailable_products(self, db_cursor, catalogue):
+        """``q=""`` is not a search, and must not re-enable out-of-stock rows."""
         result = _browse(db_cursor, category=catalogue["category_slug"], q="")
         found = {i["id"] for i in result["items"]}
-        assert catalogue["ids"]["out_ssd_1"] in found
-        assert result["total"] == 7
+        assert catalogue["ids"]["out_ssd_1"] not in found
+        assert result["total"] == 4
+
+
+# ---------------------------------------------------------------------------
+# The reported regression: deep-paginated catalog browsing
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+class TestDeepPaginatedCatalogBrowsing:
+    """``/catalog/<slug>?page=N`` used to be padded with unavailable products.
+
+    Reproduces the exact reported symptom. A category is seeded where the
+    out-of-stock products outnumber the available ones, so the unfiltered query
+    produced many pages — and the tail pages (the reported ``page=108``) were
+    100% "Немає в наявності", because availability was applied only when a
+    keyword (``q``) was present.
+
+    These tests assert the full contract: the predicate runs before
+    pagination, every page is available-only, pages partition the available
+    set exactly, and ``total``/``total_pages`` describe that same set.
+    """
+
+    @pytest.fixture
+    def many_products(self, db_cursor):
+        """50 available + 120 unavailable in one category (unfiltered = 8 pages)."""
+        cur = db_cursor
+        cur.execute(
+            "INSERT INTO categories (name, slug, is_active, sort_order, created_at, updated_at) "
+            "VALUES (%s, %s, true, 0, NOW(), NOW()) RETURNING id",
+            ("Тестова категорія", f"{TOKEN}-deep"),
+        )
+        category_id = cur.fetchone()["id"]
+
+        def _seed(status, i):
+            cur.execute(
+                "INSERT INTO products (name, slug, sku, price, currency, stock_status,"
+                " stock_qty, is_active, is_visible, status, created_at, updated_at) "
+                "VALUES (%s, %s, %s, %s, 'UAH', %s, %s, true, true, 'PUBLISHED',"
+                " NOW() + (%s || ' hours')::interval, NOW()) RETURNING id",
+                (f"Деталь {status} {i} {TOKEN}", f"{TOKEN}-deep-{status}-{i}",
+                 f"{TOKEN}-DEEP-{status}-{i}", 1000 + i, status,
+                 5 if status == "in_stock" else 0, i),
+            )
+            pid = cur.fetchone()["id"]
+            cur.execute(
+                "INSERT INTO product_categories (product_id, category_id, created_at,"
+                " updated_at) VALUES (%s, %s, NOW(), NOW())",
+                (pid, category_id),
+            )
+            return pid
+
+        available = [_seed("in_stock", i) for i in range(50)]
+        unavailable = [_seed("out_of_stock", i) for i in range(120)]
+        return {"slug": f"{TOKEN}-deep", "available": available,
+                "unavailable": unavailable}
+
+    def _page(self, db_cursor, slug, page, page_size=20):
+        return _browse(db_cursor, category=slug, page=page, page_size=page_size)
+
+    def test_unfiltered_totals_would_have_padded_the_tail_pages(
+        self, db_cursor, many_products
+    ):
+        """Sanity check: the old, unfiltered shape is what produced page 108.
+
+        Without the predicate this category yields 170 rows = 9 pages, so a deep
+        page exists purely because unavailable products were counted in. This is
+        the condition the reported bug lived in.
+        """
+        unfiltered_total = 50 + 120
+        assert unfiltered_total // 20 >= 8, "fixture must reproduce deep pagination"
+
+    def test_total_reflects_only_available_products(self, db_cursor, many_products):
+        result = self._page(db_cursor, many_products["slug"], 1)
+        assert result["total"] == len(many_products["available"])
+        assert result["total"] == 50
+        assert result["total_pages"] == 3  # ceil(50 / 20)
+
+    def test_reported_page_number_has_no_unavailable_products(
+        self, db_cursor, many_products
+    ):
+        """The literal report: a deep page must not be all out-of-stock."""
+        result = self._page(db_cursor, many_products["slug"], 8)
+        assert all(i["stock_status"] == "in_stock" for i in result["items"])
+        assert result["items"] == [], "page 8 is past the available dataset"
+
+    def test_every_page_is_available_only(self, db_cursor, many_products):
+        for page in range(1, 4):
+            result = self._page(db_cursor, many_products["slug"], page)
+            assert result["items"], f"available page {page} must not be empty"
+            assert all(i["stock_status"] == "in_stock" for i in result["items"])
+            assert not set(i["id"] for i in result["items"]) & set(
+                many_products["unavailable"]
+            )
+
+    def test_pages_partition_the_available_set_exactly(self, db_cursor, many_products):
+        """Every available product appears exactly once, across the pages.
+
+        Compared as a set: the default order is newest-first, which is a
+        separate concern from the availability filter.
+        """
+        seen = []
+        for page in range(1, 4):
+            seen += [i["id"] for i in self._page(db_cursor, many_products["slug"], page)["items"]]
+        assert set(seen) == set(many_products["available"])
+        assert len(set(seen)) == len(seen), "no product may appear on two pages"
+        assert len(seen) == len(many_products["available"])
+
+    def test_total_equals_the_number_of_items_across_pages(
+        self, db_cursor, many_products
+    ):
+        first = self._page(db_cursor, many_products["slug"], 1)
+        total_items = 0
+        for page in range(1, first["total_pages"] + 1):
+            total_items += len(self._page(db_cursor, many_products["slug"], page)["items"])
+        assert total_items == first["total"]
+
+    def test_availability_precedes_pagination_in_sql(self, db_cursor):
+        """Static proof on the real handler: the predicate is added to WHERE.
+
+        Guards against a future refactor moving the filter after ``LIMIT`` or
+        into the ``COUNT(*)`` only, which would keep totals wrong while pages
+        looked right.
+        """
+        import inspect
+
+        from app.api.v1 import catalog_new
+
+        src = inspect.getsource(catalog_new.list_products)
+        where_build = src.index("where = ")
+        assert src.index("conditions.append(IN_STOCK_SQL)") < where_build
+        # Both the COUNT and the paged query interpolate the same ``where``.
+        assert src.count("WHERE {where}") == 2
+

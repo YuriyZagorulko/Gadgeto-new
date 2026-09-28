@@ -1,17 +1,25 @@
 """Alembic environment configuration.
 
 Import paths:
-  - On the host: alembic is run from the project root, where `backend/app/`
-    exists as a Python package, so the import is `backend.app.models.base`.
-  - Inside the container: `backend/app/` is mounted/copied as `/app/app/`
-    and the current directory is `/app`, so the import is `app.models.base`.
+  - On the host: alembic is run from the project root with
+    ``alembic -c migrations/alembic.ini <cmd>``.  The application package
+    lives in ``backend/app`` and its modules import each other with ABSOLUTE
+    ``app.*`` paths (151 modules), so ``backend/`` itself must be on
+    ``sys.path`` -- importing ``backend.app.models`` cannot work, because
+    ``backend/app/models/__init__.py`` immediately does ``from app.models...``.
+    ``_BACKEND_DIR`` below adds that entry, so the import is plain ``app.*``.
+  - Inside the container: ``backend/app`` is copied to ``/app/app`` and the
+    working directory is ``/app``, so ``/app`` is already on ``sys.path`` and
+    the same ``app.*`` import resolves unchanged.
 
-The try/except below handles both layouts so that the same env.py works
-for host-side tooling and Docker-based deployment.
+Both layouts therefore share one import path, and no ``PYTHONPATH`` has to be
+set by hand. The ``backend/`` entry is skipped when it does not exist (Docker).
 """
 
 import asyncio
+import sys
 from logging.config import fileConfig
+from pathlib import Path
 
 from alembic import context
 from sqlalchemy import pool
@@ -19,19 +27,17 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config, create_async_engine
 from sqlalchemy.pool import NullPool
 
-# Support both host (project root with backend/app/) and container (cwd /app with app/) layouts.
-try:
-    from backend.app.models.base import Base  # noqa: F811
-    from backend.app.core.config import Settings
-except ModuleNotFoundError:
-    from app.models.base import Base  # noqa: F401
-    from app.core.config import Settings
+# Make `import app...` work from the project root (no PYTHONPATH required).
+# migrations/env.py -> project root -> backend/ -> backend/app -> `app`.
+_BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
+if _BACKEND_DIR.is_dir() and str(_BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_DIR))
+
+from app.models.base import Base  # noqa: E402
+from app.core.config import Settings  # noqa: E402
 
 # Import all models so they register on Base.metadata
-try:
-    from backend.app.models import *  # noqa
-except ModuleNotFoundError:
-    from app.models import *  # noqa
+from app.models import *  # noqa: E402,F401,F403
 
 config = context.config
 if config.config_file_name is not None:

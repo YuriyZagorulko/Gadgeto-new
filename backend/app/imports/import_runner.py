@@ -813,7 +813,7 @@ class ImportRunner:
         if category_ids:
             cur.execute(
                 "SELECT name FROM categories WHERE id = ANY(%s) "
-                "ORDER BY COALESCE(udt_name, id)",
+                "ORDER BY id",
                 (list(category_ids),),
             )
             names = [r["name"] if isinstance(r, dict) else r[0] for r in cur.fetchall()]
