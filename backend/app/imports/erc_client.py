@@ -29,7 +29,15 @@ MAX_RETRY_DELAY = 60.0
 # are transport-level transient states.
 _RETRY_HTTP_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504})
 _RETRY_API_CODES = frozenset({101})
-_AUTH_API_CODES = frozenset({103, 104, 105, 106, 107})
+# 103 (no email/pass) and 104 (user not found) are *credential* rejections.
+_CREDENTIAL_API_CODES = frozenset({103, 104})
+# 105/106/107 are *authorization* rejections: the credentials are accepted but
+# the account/IP is not permitted to perform the requested operation.  The v1.40
+# error list documents 106 as a bad-IP rejection and 107 as "no access to this
+# operation", so these must not be reported as a wrong login.
+_ACCESS_API_CODES = frozenset({105, 106, 107})
+# Kept for backwards compatibility with existing importers/tests.
+_AUTH_API_CODES = _CREDENTIAL_API_CODES | _ACCESS_API_CODES
 
 
 class ERCError(RuntimeError):
@@ -41,7 +49,24 @@ class ERCConfigError(ERCError):
 
 
 class ERCAuthError(ERCError):
-    """Credentials, static-IP allow-list, or account access was rejected."""
+    """Credentials, static-IP allow-list, or account access was rejected.
+
+    Carries the documented ERC ``ErrorCode`` so the import job/report can
+    surface it (e.g. 107) without parsing the message text.
+    """
+
+    def __init__(self, message: str, error_code: Optional[int] = None):
+        super().__init__(message)
+        self.error_code = error_code
+
+
+class ERCAccessError(ERCAuthError):
+    """Credentials accepted, but the operation is not permitted for this account.
+
+    Raised for the documented access codes 105/106/107.  It stays a subclass of
+    :class:`ERCAuthError` so existing ``except ERCAuthError`` handling keeps
+    working, while callers that care about the distinction can catch it.
+    """
 
 
 class ERCAPIError(ERCError):
@@ -281,10 +306,17 @@ class ERCClient:
                     if code in _RETRY_API_CODES and attempt < self.max_attempts:
                         self._sleep(self._delay_for(attempt))
                         continue
-                    if code in _AUTH_API_CODES:
+                    if code in _ACCESS_API_CODES:
+                        raise ERCAccessError(
+                            f"ERC API: немає доступу до операції "
+                            f"(код {code}): {message}",
+                            error_code=code,
+                        )
+                    if code in _CREDENTIAL_API_CODES:
                         raise ERCAuthError(
-                            f"ERC API відхинила авторизацію/доступ "
-                            f"(код {code}): {message}"
+                            f"ERC API відхилила авторизацію "
+                            f"(код {code}): {message}",
+                            error_code=code,
                         )
                     raise ERCAPIError(
                         f"ERC API помилка {code}: {message}", error_code=code

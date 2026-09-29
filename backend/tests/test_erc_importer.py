@@ -16,7 +16,12 @@ import pytest
 
 from app.imports import erc as erc_module
 from app.imports.erc import ERCImporter, _images, _stock
-from app.imports.erc_client import ERCAPIError, ERCAuthError, ERCError
+from app.imports.erc_client import (
+    ERCAccessError,
+    ERCAPIError,
+    ERCAuthError,
+    ERCError,
+)
 
 
 class FakeERCClient:
@@ -155,6 +160,352 @@ def test_failed_run_never_reaches_the_product_deactivation_step(monkeypatch):
     assert "107" in result["error"]
     # The decisive assertion: no product may be deactivated by a failed read.
     assert finalized == []
+    assert result["success"] is False
+    assert "107" in result["error"]
+    # The decisive assertion: no product may be deactivated by a failed read.
+    assert finalized == []
+
+
+# ============ failure reporting: a failed run is never "completed" ==========
+# The reference-data endpoints (GetCategories / GetVendors) can reject the
+# request with a documented access code (107 "no access for this operation").
+# The job must end FAILED with the real ERC reason attached, and must never be
+# announced with the success wording "Імпорт завершено".
+
+ACCESS_107 = "У вас немає доступу для цієї операції. IP:146.158.30.138"
+
+
+class _JobRecorder:
+    """Captures the import_jobs UPDATE that carries the final job state."""
+
+    def __init__(self):
+        self.updates = []
+        self.logs = []
+
+    def cursor(self, *a, **k):
+        return self
+
+    def execute(self, sql, params=()):
+        if "UPDATE import_jobs SET status=" in sql:
+            self.updates.append((sql, params))
+        elif sql.startswith("INSERT INTO import_logs"):
+            self.logs.append(params[2] if len(params) > 2 else "")
+
+    def fetchone(self):
+        # (config_json, enabled) for the supplier lookup, tuple-indexed.
+        return [None, True]
+
+    def fetchall(self):
+        # MappingResolver reads its rules through fetchall; empty = no rules.
+        return []
+
+    def commit(self):
+        pass
+
+    def close(self):
+        pass
+
+    @property
+    def rowcount(self):
+        return 0
+
+    def _last(self):
+        assert self.updates, "no import_jobs status update was recorded"
+        return self.updates[-1]
+
+    def status_of_last_update(self):
+        """Status is a bound param in the summary path, a literal otherwise."""
+        sql, params = self._last()
+        if "stats_json" in sql:
+            return params[0]
+        marker = "status='"
+        start = sql.index(marker) + len(marker)
+        return sql[start:sql.index("'", start)]
+
+    def error_details_of_last_update(self):
+        """error_details_json payload, whichever query shape wrote it."""
+        sql, params = self._last()
+        if "error_details_json" not in sql:
+            return None
+        if "stats_json" in sql:
+            return params[-2]
+        return params[0]
+
+
+def _run_job(monkeypatch, importer_cls, job_id=1, persist=None, resolver=None):
+    """Run run_full_import against a recording, no-DB cursor.
+
+    ``persist`` optionally stubs ImportRunner persistence so a healthy run can
+    be exercised end-to-end without a database.  ``None`` (the default) leaves
+    persistence untouched, which is what the failure cases need: they must not
+    reach persistence at all.
+    """
+    import app.imports.importer_service as service
+    from app.imports import import_runner as runner_module
+
+    recorder = _JobRecorder()
+    finalized = []
+    monkeypatch.setattr(runner_module.ImportRunner, "finalize",
+                        lambda self: finalized.append(self))
+    monkeypatch.setattr(runner_module.ImportRunner, "initialize",
+                        lambda self: None)
+    monkeypatch.setattr(service, "SUPPLIERS",
+                        {"erc": {"name": "ERC", "importer": importer_cls}})
+    monkeypatch.setattr(service, "_start_heartbeat", lambda *a, **k: (None, None))
+    monkeypatch.setattr(service, "refresh_heartbeat", lambda *a, **k: None)
+    monkeypatch.setattr(service, "is_cancelled", lambda *a, **k: False)
+    monkeypatch.setattr(service, "_cleanup_supplier_temp_files", lambda *a, **k: None)
+    monkeypatch.setattr(service.psycopg2, "connect", lambda *a, **k: recorder)
+
+    if persist is not None:
+        def _persist_one(self, prod):
+            return persist(self, prod)
+
+        monkeypatch.setattr(runner_module.ImportRunner, "persist_product", _persist_one)
+        monkeypatch.setattr(runner_module.ImportRunner, "persist_batch",
+                            lambda self, products: [persist(self, p) for p in products])
+
+    if resolver is not None:
+        # run_full_import rebuilds the resolver from the mapping tables; pin it
+        # to the supplied double so the test never depends on mapping data.
+        import app.imports.mapping_resolver as mapping_resolver
+        monkeypatch.setattr(mapping_resolver, "MappingResolver",
+                            lambda *a, **k: resolver)
+
+    result = service.run_full_import("erc", job_id=job_id, supplier_id=4)
+    return result, recorder, finalized
+
+
+# ------------------------------ Case A -------------------------------------
+
+
+class _AccessDeniedOnReference(ERCImporter):
+    """GetCategories answers the documented access code 107."""
+
+    def __init__(self):
+        super().__init__(client=FakeERCClient())
+        self.client.get_categories = self._denied
+        self.client.get_vendors = self._denied
+
+    def _denied(self, *a, **k):
+        raise ERCAccessError(
+            f"ERC API: немає доступу до операції (код 107): {ACCESS_107}",
+            error_code=107)
+
+
+def test_reference_access_107_marks_the_job_failed(monkeypatch):
+    result, recorder, finalized = _run_job(monkeypatch, _AccessDeniedOnReference)
+
+    # The job is FAILED, never SUCCEEDED, and the caller's flag agrees.
+    assert recorder.status_of_last_update() == "FAILED"
+    assert result["success"] is False
+    # The real ERC reason is preserved, including the code and the IP.
+    assert "107" in result["error"]
+    assert ACCESS_107 in result["error"]
+    # No product is processed and no deactivation step runs.
+    assert finalized == []
+
+
+def test_failed_job_never_reports_the_success_wording(monkeypatch):
+    """Regression: a FAILED job must not say "Імпорт завершено"."""
+    _result, recorder, _finalized = _run_job(monkeypatch, _AccessDeniedOnReference)
+
+    logged = "\n".join(recorder.logs)
+    assert "Імпорт завершено" not in logged
+    assert "107" in logged
+
+
+def test_reference_failure_does_not_inflate_product_counters(monkeypatch):
+    """processed/created/updated stay 0; no fake product error is added."""
+    result, _recorder, _finalized = _run_job(monkeypatch, _AccessDeniedOnReference)
+
+    stats = result.get("stats")
+    if stats is not None:
+        assert stats["processed"] == 0
+        assert stats["created"] == 0
+        assert stats["updated"] == 0
+
+
+def test_107_is_an_access_error_not_a_credential_error():
+    """Code 107 must not be reported as a rejected login."""
+    from app.imports import erc_client as erc
+
+    assert 107 in erc._ACCESS_API_CODES
+    assert 107 not in erc._CREDENTIAL_API_CODES
+    # Still catchable as ERCAuthError for backwards compatibility.
+    assert issubclass(erc.ERCAccessError, erc.ERCAuthError)
+
+
+def test_client_reports_107_as_access_error_with_code():
+    """The real client surfaces 107 as ERCAccessError carrying the code."""
+    from app.imports import erc_client as erc
+
+    class _Resp:
+        status_code = 200
+        headers = {}
+
+        def json(self):
+            return {"IsError": True, "ErrorCode": 107,
+                    "ResultMessages": f"{ACCESS_107}"}
+
+    class _Sess:
+        def post(self, *a, **k):
+            return _Resp()
+
+    client = erc.ERCClient(base_url="https://erc.test", login="a@b.ua",
+                           password="x", session=_Sess(), request_interval=0)
+    with pytest.raises(erc.ERCAccessError) as excinfo:
+        client.get_categories()
+    assert excinfo.value.error_code == 107
+    assert "146.158.30.138" in str(excinfo.value)
+
+
+def test_vendor_access_107_is_not_degraded_to_a_warning():
+    """A 107 on GetVendors must abort too, not degrade like a soft failure."""
+    importer, _client = make_importer(
+        vendors_error=ERCAccessError("ERC API: немає доступу (код 107)",
+                                     error_code=107))
+    with pytest.raises(ERCAccessError):
+        importer.run("full")
+
+
+# ------------------------------ Case B -------------------------------------
+
+
+def test_successful_import_still_reports_completion(monkeypatch):
+    """Case B: a healthy run keeps its success wording and status."""
+
+    class _OkImporter(ERCImporter):
+        def __init__(self):
+            super().__init__(
+                client=FakeERCClient(
+                    categories=[{"ID": "00080001", "Name": "Клавіатури"}],
+                    vendors=[{"ID": "0520001", "Name": "2E"}],
+                    products=[make_item()],
+                ),
+                resolver=RecordingResolver({"00080001": "Клавіатури"}))
+
+        def sync_dictionaries(self, import_type="full"):
+            # Dictionary sync writes to supplier_categories; not what this test
+            # is about, and the service treats the stage as best-effort anyway.
+            return {"categories_synced": 0, "attributes_synced": 0,
+                    "values_synced": 0}
+
+    def _created(runner, prod):
+        """Stand in for a successful product write (no DB involved)."""
+        runner.created += 1
+        return ("created", 1)
+
+    result, recorder, _finalized = _run_job(
+        monkeypatch, _OkImporter, persist=_created,
+        resolver=RecordingResolver({"00080001": "Клавіатури"}))
+
+    assert recorder.status_of_last_update() == "SUCCEEDED"
+    assert result["success"] is True
+    assert any("Імпорт завершено" in line for line in recorder.logs)
+    assert result["stats"]["created"] == 1
+
+
+def test_failed_job_stores_the_erc_reason_in_error_details(monkeypatch):
+    """The admin report reads error_details_json -> error_message."""
+    _result, recorder, _finalized = _run_job(monkeypatch, _AccessDeniedOnReference)
+
+    details = recorder.error_details_of_last_update()
+    assert details is not None, "FAILED job must persist error_details_json"
+    assert "107" in details
+
+
+def test_reference_failure_does_not_inflate_product_counters(monkeypatch):
+    """processed/created/updated stay 0; no fake product error is added."""
+    result, _recorder, _finalized = _run_job(monkeypatch, _AccessDeniedOnReference)
+
+    stats = result.get("stats")
+    if stats is not None:
+        assert stats["processed"] == 0
+        assert stats["created"] == 0
+        assert stats["updated"] == 0
+
+
+# ---- the summary path (no exception raised) must not fake success ----------
+# The reference-API failure above propagates as an exception, but a run can
+# also reach the final summary with status FAILED (e.g. a snapshot where
+# nothing could be created). That branch previously always wrote
+# "Імпорт завершено. Створено: 0, Оновлено: 0" regardless of the status.
+
+
+def test_failure_reason_describes_a_nothing_created_snapshot():
+    """The 0/36211 shape must yield a reason, not a success message."""
+    import app.imports.importer_service as service
+
+    stats = {
+        "status": "FAILED", "total": 36211, "processed": 0, "created": 0,
+        "updated": 0, "skipped": 36211, "failed": 0, "feed_count": 36211,
+        "errors": [], "warnings": [],
+    }
+    reason = service._failure_reason(stats)
+    assert reason
+    assert "Імпорт завершено" not in reason
+    assert "Імпорт завершився помилкою" not in reason
+
+
+def test_failure_reason_keeps_the_supplier_api_message():
+    """When the supplier error is known, it is surfaced verbatim."""
+    import app.imports.importer_service as service
+
+    reason = service._failure_reason({
+        "status": "FAILED", "errors": [
+            {"stage": "dictionary",
+             "error": "ERC API: немає доступу до операції (код 107): У вас немає доступу."}
+        ],
+        "created": 0, "updated": 0, "failed": 0,
+    })
+    assert "107" in reason
+
+
+def test_all_products_skipped_marks_job_failed_not_completed(monkeypatch):
+    """The exact shape of the misleading report: 0/36211 with 0 created.
+
+    A snapshot that downloads fine but cannot create anything (here: every
+    category is unmapped) yields status FAILED from the shared status rules.
+    Before the fix this branch still logged "Імпорт завершено. Створено: 0,
+    Оновлено: 0", which is what the admin UI displayed.
+    """
+    class _SkippedImporter(ERCImporter):
+        def __init__(self):
+            super().__init__(
+                client=FakeERCClient(
+                    categories=[{"ID": "00080001", "Name": "Клавіатури"}],
+                    vendors=[{"ID": "0520001", "Name": "2E"}],
+                    products=[make_item()],
+                ),
+                # No mapping rules -> the product is skipped, never created.
+                resolver=RecordingResolver({}))
+
+        def sync_dictionaries(self, import_type="full"):
+            return {"categories_synced": 0, "attributes_synced": 0,
+                    "values_synced": 0}
+
+    result, recorder, _finalized = _run_job(
+        monkeypatch, _SkippedImporter, resolver=RecordingResolver({}))
+
+    # The shared status logic correctly calls this FAILED.
+    assert recorder.status_of_last_update() == "FAILED"
+    assert result["success"] is False
+
+    # ...and the job must not claim completion.
+    logged = "\n".join(recorder.logs)
+    assert "Імпорт завершено" not in logged
+    assert "Імпорт завершився помилкою" in logged
+
+    # No fake product error is invented to justify the failure.
+    stats = result["stats"]
+    assert stats["created"] == 0
+    assert stats["updated"] == 0
+    assert stats["failed"] == 0
+
+    # The reason reaches error_details_json for the report banner.
+    assert recorder.error_details_of_last_update() is not None
+
 
 
 # ======================= degraded / missing optional fields =================
@@ -959,3 +1310,78 @@ def test_legacy_callers_keep_the_name_backfill_behaviour(monkeypatch):
     update = next(sql for sql, _ in cursor.statements
                   if sql.startswith("UPDATE supplier_categories"))
     assert "parent_external_id" not in update
+
+
+# ------------------------------ Case C -------------------------------------
+
+
+def test_product_level_error_counting_is_unchanged(monkeypatch):
+    """Case C: a single bad product still counts as a product-level error.
+
+    Guards the distinction the failure-reporting fix must not blur: a run that
+    genuinely processed products keeps its normal per-product error accounting,
+    and only the *overall* status reflects the failure.
+    """
+    from app.imports.import_stats import COMPLETED, FAILED, ImportStats
+
+    stats = ImportStats()
+    stats.total = 2
+    stats.processed = 1
+    stats.failed = 1
+    stats.errors.append({"sku": "BAD-1", "stage": "normalize", "error": "boom"})
+
+    class _Runner:
+        created = 1
+        updated = 0
+        processed = 1
+        skipped = 0
+        failed = 1
+        warnings = []
+        errors = [{"sku": "BAD-1", "stage": "normalize", "error": "boom"}]
+
+        def get_brand_stats(self):
+            return None
+
+    merged = stats.merge_runner_stats(_Runner())
+    # Both the parser (stats) and the persistence layer (runner) contribute,
+    # so the totals are summed exactly as the shared contract always did.
+    assert merged["failed"] == 2
+    assert merged["created"] == 1
+    assert merged["status"] == FAILED
+
+    # And a clean run still reports COMPLETED.
+    clean = ImportStats()
+    clean.total = 1
+    clean.processed = 1
+
+    class _CleanRunner:
+        created = 1
+        updated = 0
+        processed = 1
+        skipped = 0
+        failed = 0
+        warnings = []
+        errors = []
+
+        def get_brand_stats(self):
+            return None
+
+    assert clean.merge_runner_stats(_CleanRunner())["status"] == COMPLETED
+
+
+def test_failure_reason_prefers_the_first_structured_error():
+    from app.imports.importer_service import _failure_reason
+
+    reason = _failure_reason({
+        "errors": [{"stage": "dictionary", "error": "ERC API: немає доступу (код 107)"}],
+        "created": 0, "updated": 0, "failed": 0,
+    })
+    assert "107" in reason
+
+
+def test_failure_reason_falls_back_when_no_structured_error():
+    from app.imports.importer_service import _failure_reason
+
+    reason = _failure_reason({"errors": [], "created": 0, "updated": 0, "failed": 0})
+    assert reason
+    assert "Імпорт завершився помилкою" not in reason

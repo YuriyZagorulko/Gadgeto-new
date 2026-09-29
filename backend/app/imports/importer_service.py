@@ -17,10 +17,41 @@ _STAGE_LABELS = {
     "products": "Обробка товарів",
     "finalizing": "Завершення",
     "completed": "Імпорт завершено",
+    "failed": "Імпорт завершився помилкою",
 }
 
 # Progress flush cadence (products) — lightweight, throttled DB updates.
 PROGRESS_EVERY = 20
+
+
+def _failure_reason(result_stats: dict) -> str:
+    """Build a short, human-readable cause for a FAILED import.
+
+    Prefers the first structured supplier/API error so the real reason (e.g.
+    ERC code 107 with the IP reported by the API) reaches the job log, the
+    progress message and ``error_details_json``. Falls back to the
+    "nothing was created" case that the shared status logic also flags.
+    Never invents a product-level error count.
+    """
+    errors = result_stats.get("errors") or []
+    for err in errors:
+        if isinstance(err, dict):
+            message = err.get("error") or err.get("message")
+        else:
+            message = err
+        message = " ".join(str(message or "").split())
+        if message:
+            return message
+
+    created = result_stats.get("created", 0) or 0
+    updated = result_stats.get("updated", 0) or 0
+    failed = result_stats.get("failed", 0) or 0
+    if failed:
+        return f"Помилок обробки товарів: {failed}"
+    if not created and not updated:
+        return ("Не створено жодного товару: усі позиції пропущено "
+                "(немає активного маппінгу категорій) або каталог порожній.")
+    return f"Створено: {created}, Оновлено: {updated}"
 
 
 class ImportCancelled(Exception):
@@ -403,11 +434,24 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         db_status = "SUCCEEDED"
         if result_stats["status"] == "FAILED":
             db_status = "FAILED"
-        progress_msg = f"Імпорт завершено. Створено: {result_stats['created']}, Оновлено: {result_stats['updated']}"
-        if result_stats["status"] == "COMPLETED_WITH_WARNINGS":
-            progress_msg += " (з попередженнями: невідображені дані)"
 
-        progress("completed", result_stats["total"], result_stats["processed"],
+        # A failed run must never be announced as a successful completion.  The
+        # admin UI renders progress.message verbatim, so emitting "Імпорт
+        # завершено" here made a failed job (e.g. supplier API error 107, or a
+        # snapshot where nothing could be created) look successful.  Surface the
+        # real reason instead.  Counters are NOT inflated: processed/created/
+        # updated/failed keep whatever actually happened.
+        failure_reason = _failure_reason(result_stats)
+        if db_status == "FAILED":
+            progress_msg = f"Імпорт завершився помилкою. {failure_reason}"
+            stage = "failed"
+        else:
+            progress_msg = f"Імпорт завершено. Створено: {result_stats['created']}, Оновлено: {result_stats['updated']}"
+            if result_stats["status"] == "COMPLETED_WITH_WARNINGS":
+                progress_msg += " (з попередженнями: невідображені дані)"
+            stage = "completed"
+
+        progress(stage, result_stats["total"], result_stats["processed"],
                  result_stats["created"], result_stats["updated"],
                  result_stats["skipped"], result_stats["failed"],
                  progress_msg,
@@ -415,23 +459,31 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
                  warning_count=len(result_stats["warnings"]))
         _log(conn, job_id, db_status, progress_msg)
 
+        # Persist the real cause so the report can show it via error_message.
+        error_details = (
+            {"error": progress_msg} if db_status == "FAILED" else None
+        )
+
         cur = conn.cursor()
         cur.execute(
             "UPDATE import_jobs SET status=%s, finished_at=NOW(),"
             " updated_at=NOW(), heartbeat_at=NOW(), last_activity_at=NOW(),"
             " stats_json=%s, total_count=%s, processed_count=%s, created_count=%s,"
             " updated_count=%s, skipped_count=%s, failed_count=%s,"
-            " error_count=%s, warning_count=%s WHERE id=%s",
+            " error_count=%s, warning_count=%s, error_details_json=%s"
+            " WHERE id=%s",
             (db_status, json.dumps(result_stats, ensure_ascii=False),
              result_stats["total"], result_stats["processed"],
              result_stats["created"], result_stats["updated"],
              result_stats["skipped"], result_stats["failed"],
-             len(result_stats["errors"]), len(result_stats["warnings"]), job_id),
+             len(result_stats["errors"]), len(result_stats["warnings"]),
+             json.dumps(error_details, ensure_ascii=False) if error_details else None,
+             job_id),
         )
         conn.commit()
         cur.close()
 
-        return {"success": True, "supplier": supplier_code,
+        return {"success": db_status == "SUCCEEDED", "supplier": supplier_code,
                 "import_type": import_type, "stats": result_stats}
 
     except ImportCancelled:

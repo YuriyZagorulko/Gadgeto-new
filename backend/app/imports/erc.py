@@ -31,7 +31,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 from urllib.parse import urljoin
 
-from app.imports.erc_client import ERCClient, ERCError
+from app.imports.erc_client import ERCAuthError, ERCClient, ERCError
 from app.imports.import_stats import ImportStats as SharedImportStats
 from app.imports.pricing_service import (
     calculate_old_price,
@@ -275,9 +275,21 @@ class ERCImporter:
         return self.client
 
     def _load_reference(self, client: ERCClient) -> tuple[list[dict], dict[str, str]]:
+        """Fetch the reference dictionaries both endpoints need.
+
+        Authorization failures (documented codes 105/106/107 — e.g. "no access
+        for this operation") are NOT degradable: they mean the account may not
+        read the catalogue at all, so they must propagate to the job layer and
+        fail the import instead of silently degrading to a warning.  Ordinary
+        endpoint failures for the optional vendor dictionary still degrade.
+        """
         categories = client.get_categories(lang=DEFAULT_LANG)
         try:
             vendors = client.get_vendors(lang=DEFAULT_LANG)
+        except ERCAuthError:
+            # An access/auth rejection is not degradable: the account may not
+            # read the catalogue, so it must abort the run (like get_categories).
+            raise
         except ERCError as exc:
             self.stats.warnings.append(f"Не вдалося отримати список вендорів ERC: {exc}")
             vendors = []
