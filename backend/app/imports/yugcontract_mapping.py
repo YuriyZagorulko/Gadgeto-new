@@ -32,6 +32,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from app.imports.yugcontract_content import decode_html_entities
 from app.imports.yugcontract_mapping_data import (
     MappingDataError,
     YugAttributeDecision,
@@ -407,8 +408,23 @@ def is_malformed_measurement(param_id: str, value: str) -> bool:
 
 
 def normalize_value_for_mapping(attribute_name: str, value: str) -> str:
-    """Canonicalise a value inside its OWN attribute (yes/no synonyms only)."""
-    v = (value or "").strip()
+    """Canonicalise a value inside its OWN attribute.
+
+    Two steps, in this order:
+
+    1. ``html.unescape`` — the YUGCONTRACT feed leaks numeric entities into
+       values, so ``"39.2 &#215; 14.4"`` is stored as ``"39.2 × 14.4"``.  The
+       internal catalog holds decoded Unicode; without this step the raw
+       entity text was persisted and later leaked into marketplace exports,
+       which (unlike the Google channel) do not decode entities.  The step is
+       shared with :func:`normalize_content_value` so there is a single
+       implementation, but its extra whitespace/unit repairs are deliberately
+       NOT applied here: those are description-level semantics and would
+       change matching against already-stored attribute values.
+    2. Yes/No synonyms -> the single internal spelling ("Так" / "Ні"),
+       unchanged from before.
+    """
+    v = decode_html_entities(value or "").strip()
     if not v:
         return ""
     low = v.lower()

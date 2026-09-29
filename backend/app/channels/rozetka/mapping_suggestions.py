@@ -85,7 +85,12 @@ def _suggest_attributes(cur, channel_id: int, internal_attr_id: int,
     query = "SELECT external_id, name FROM channel_external_attributes WHERE channel_id = %s"
     params = [channel_id]
     if ext_cat_id:
-        query += " AND (category_external_id = %s OR is_global = 1)"
+        # Rozetka characteristics are ALWAYS category-scoped:
+        # ``channel_external_attributes.category_external_id`` is NOT NULL, so
+        # there is no global-attribute concept to fall back on.  The previous
+        # "OR is_global = 1" branch referenced a column that does not exist and
+        # raised UndefinedColumn at runtime.
+        query += " AND category_external_id = %s"
         params.append(ext_cat_id)
     cur.execute(query, params)
     for row in cur.fetchall():

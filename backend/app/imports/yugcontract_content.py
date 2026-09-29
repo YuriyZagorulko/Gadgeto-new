@@ -96,6 +96,23 @@ def _fix_unit_tokens(value: str) -> str:
     return _UNIT_TOKEN_RE.sub(_sub, value)
 
 
+def decode_html_entities(text: str) -> str:
+    """Decode the HTML entities the YUGCONTRACT feed leaks into values.
+
+    The feed ships numeric entities such as ``&#215;`` (``x``), ``&#8211;``
+    (``-``), ``&#8230;`` (``...``) and ``&#65374;`` (``:``) inside ordinary
+    text.  The internal catalog stores decoded Unicode, so every value must be
+    unescaped exactly once before it is compared or persisted.
+
+    Kept separate from :func:`normalize_content_value` on purpose: that
+    function additionally collapses whitespace and repairs unit homoglyphs,
+    which are correct for free-text descriptions but would change matching
+    against already-stored attribute values.  Reusing only this step keeps a
+    single implementation of the unescape without dragging in extra semantics.
+    """
+    return html.unescape(text) if text else text
+
+
 def normalize_content_value(raw: object) -> str:
     """Conservative, deterministic normalization of one YUGCONTRACT value.
 
@@ -118,7 +135,7 @@ def normalize_content_value(raw: object) -> str:
     if not text:
         return ""
 
-    text = html.unescape(text)
+    text = decode_html_entities(text)
     text = _NEWLINE_RE.sub("\n", text)
     text = "\n".join(_HSPACE_RE.sub(" ", line).strip() for line in text.split("\n"))
     text = _fix_unit_tokens(text)

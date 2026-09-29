@@ -142,6 +142,92 @@ class TestValueSemantics:
         for raw in ("microSDXC", "128 ГБ", "Black", "UHS-I (U1), 10"):
             assert normalize_value_for_mapping("X", raw) == raw
 
+
+class TestHtmlEntityDecoding:
+    """The YUGCONTRACT feed leaks numeric HTML entities into values.
+
+    Without decoding, raw entity text was persisted into ``attribute_values``
+    and later leaked into marketplace exports (only the Google channel decodes
+    entities).  The internal catalog stores decoded Unicode.
+    """
+
+    def test_multiplication_sign(self):
+        assert normalize_value_for_mapping(
+            "X", "39.2 &#215; 14.4") == "39.2 × 14.4"
+
+    def test_ellipsis(self):
+        assert normalize_value_for_mapping(
+            "X", "2200 (1170&#8230;2950)") == "2200 (1170…2950)"
+
+    def test_en_dash(self):
+        assert normalize_value_for_mapping("X", "foo &#8211; bar") == "foo – bar"
+
+    def test_fullwidth_tilde(self):
+        """&#65374; is U+FF5E FULLWIDTH TILDE, not a colon."""
+        assert normalize_value_for_mapping("X", "20&#65374;20") == "20\uff5e20"
+
+    def test_named_and_mixed_entities(self):
+        assert normalize_value_for_mapping(
+            "X", "10&nbsp;ГБ") == "10\xa0ГБ"
+        assert normalize_value_for_mapping(
+            "X", "2200 (1170&#8230;.2950)") == "2200 (1170….2950)"
+
+    def test_decoding_happens_before_yes_no_check(self):
+        """An encoded synonym still collapses to the single internal spelling."""
+        assert normalize_value_for_mapping("X", "&#1058;&#1072;&#1082;") == "Так"
+        assert normalize_value_for_mapping("X", "&#1053;&#1110;") == "Ні"
+
+    def test_values_without_entities_are_unchanged(self):
+        for raw in ("microSDXC", "128 ГБ", "Black", "UHS-I (U1), 10", "LiFePO4"):
+            assert normalize_value_for_mapping("X", raw) == raw
+
+    def test_idempotent(self):
+        once = normalize_value_for_mapping("X", "39.2 &#215; 14.4")
+        assert normalize_value_for_mapping("X", once) == once
+
+    def test_yes_no_synonyms_still_collapse(self):
+        for raw in ("Є", "так", "Yes", "yes", "ТАК"):
+            assert normalize_value_for_mapping("X", raw) == "Так"
+        for raw in ("Немає", "ні", "No", "no", "НІ"):
+            assert normalize_value_for_mapping("X", raw) == "Ні"
+
+    def test_empty_and_none_handling_preserved(self):
+        assert normalize_value_for_mapping("X", "") == ""
+        assert normalize_value_for_mapping("X", None) == ""
+        assert normalize_value_for_mapping("X", "   ") == ""
+        # &#8203; decodes to a zero-width space: non-empty, preserved verbatim
+        assert normalize_value_for_mapping("X", "&#8203;") == "\u200b"
+
+    def test_whitespace_behavior_preserved(self):
+        """Only the outer strip is applied; inner spacing is left alone."""
+        assert normalize_value_for_mapping("X", "  spaced  ") == "spaced"
+        assert normalize_value_for_mapping("X", "a  b") == "a  b"
+
+
+class TestDecodeHelperIsShared:
+    """``normalize_content_value`` must reuse the same unescape step."""
+
+    def test_content_normalizer_still_decodes(self):
+        from app.imports.yugcontract_content import (
+            decode_html_entities,
+            normalize_content_value,
+        )
+
+        assert decode_html_entities("39.2 &#215; 14.4") == "39.2 × 14.4"
+        assert decode_html_entities("") == ""
+        assert normalize_content_value("20 Гц &#8211; 20 кГц") == "20 Гц – 20 кГц"
+
+    def test_content_normalizer_keeps_its_own_semantics(self):
+        """Whitespace collapse / unit repair belong to content, not to mapping."""
+        from app.imports.yugcontract_content import normalize_content_value
+
+        assert normalize_content_value("a  b") == "a b"
+        assert normalize_content_value("1 Mб/с") == "1 МБ/с"
+        # ...but the mapping path must NOT inherit them.
+        assert normalize_value_for_mapping("X", "a  b") == "a  b"
+        assert normalize_value_for_mapping("X", "1 Mб/с") == "1 Mб/с"
+
+
     def test_kg_parameter_gets_an_explicit_unit(self):
         # #354 already stores "0.002 кг"; a bare "5" would be a second notation
         assert apply_value_unit("20528", "5") == "5 кг"
