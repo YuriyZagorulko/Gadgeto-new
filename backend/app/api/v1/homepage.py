@@ -3,6 +3,20 @@
 The storefront performs one SSR request to this endpoint.  Homepage merchandising
 is intentionally kept simple: admin-managed slides/recommended products plus
 algorithmic new arrivals, discounts, and active brands.
+
+Homepage image invariant
+------------------------
+Every product returned by this endpoint carries a REAL product image.  A
+product is eligible only when it has at least one non-suppressed
+``product_images`` row with a non-blank ``url`` — the same rule the catalog
+product API already uses.  The predicate is applied in SQL, in the same query
+that orders and limits the block, so the LIMIT counts ELIGIBLE products:
+eligibility is never evaluated after a candidate list has been truncated.
+
+This is scoped to homepage merchandising only.  A product without an image
+remains active, visible, searchable and present in the catalog; it is simply
+not merchandised on the homepage.  Image-less products are not made
+inactive, deleted, or noindexed by this rule.
 """
 
 from fastapi import APIRouter, Depends
@@ -46,6 +60,12 @@ def get_homepage(cur=Depends(get_cursor_dep)):
             WHERE p.id = ANY(%s)
               AND p.is_active = true
               AND p.is_visible = true
+              AND EXISTS (
+                    SELECT 1 FROM product_images i
+                    WHERE i.product_id = p.id
+                      AND i.is_suppressed = FALSE
+                      AND NULLIF(BTRIM(i.url), '') IS NOT NULL
+              )
         """, (recommended_ids,))
         rows = {r["id"]: dict(r) for r in cur.fetchall()}
         recommended = [rows[pid] for pid in recommended_ids if pid in rows]
@@ -62,6 +82,12 @@ def get_homepage(cur=Depends(get_cursor_dep)):
         WHERE p.is_active = true
           AND p.is_visible = true
           AND p.stock_status = 'in_stock'
+          AND EXISTS (
+                SELECT 1 FROM product_images i
+                WHERE i.product_id = p.id
+                  AND i.is_suppressed = FALSE
+                  AND NULLIF(BTRIM(i.url), '') IS NOT NULL
+          )
         ORDER BY p.created_at DESC
         LIMIT 12
     """)
@@ -86,6 +112,12 @@ def get_homepage(cur=Depends(get_cursor_dep)):
           AND p.is_visible = true
           AND p.price > 0
           AND p.old_price > p.price
+          AND EXISTS (
+                SELECT 1 FROM product_images i
+                WHERE i.product_id = p.id
+                  AND i.is_suppressed = FALSE
+                  AND NULLIF(BTRIM(i.url), '') IS NOT NULL
+          )
         ORDER BY discount_percent DESC, p.created_at DESC
         LIMIT 12
     """)
@@ -100,6 +132,12 @@ def get_homepage(cur=Depends(get_cursor_dep)):
           ON p.brand_id = b.id
          AND p.is_active = true
          AND p.is_visible = true
+         AND EXISTS (
+               SELECT 1 FROM product_images i
+               WHERE i.product_id = p.id
+                 AND i.is_suppressed = FALSE
+                 AND NULLIF(BTRIM(i.url), '') IS NOT NULL
+         )
         WHERE b.is_active = true
         GROUP BY b.id, b.name, b.slug, b.logo
         HAVING COUNT(p.id) > 0

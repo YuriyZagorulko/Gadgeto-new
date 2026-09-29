@@ -33,7 +33,7 @@ export default function HomepageCategorySidebar({
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="group flex items-center gap-2 rounded-xl px-2.5 py-1 text-[11px] font-medium leading-4 text-gray-700 transition hover:bg-blue-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="group flex items-center gap-2 rounded-xl px-2.5 py-1 text-[13px] font-medium leading-4 text-gray-700 transition hover:bg-blue-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 transition group-hover:bg-white/20 group-hover:text-white">
                     <CategoryIcon name={item.icon} className="h-3.5 w-3.5" />
@@ -55,13 +55,16 @@ export default function HomepageCategorySidebar({
         </div>
       </aside>
 
+      {/* Mobile/tablet pill row: the same 8 categories as the desktop sidebar.
+          The label size matches the sidebar (13px) so the menu reads identically
+          on every breakpoint; the row keeps its own horizontal scroll. */}
       <nav aria-label={mobileLabel} className="-mx-4 order-2 overflow-x-auto px-4 pb-1 lg:hidden">
         <ul className="flex min-w-max gap-2">
           {items.map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}
-                className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-2 text-[13px] font-semibold text-gray-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <CategoryIcon name={item.icon} className="h-3.5 w-3.5 text-blue-600" />
                 {item.label}

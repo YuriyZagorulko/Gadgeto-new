@@ -33,6 +33,12 @@ Key API facts (from the official API description):
   ``type`` (new/du/priceoff), plus optional ``ext_cols`` fields
   (``warranty``, ``country``, ``ukt``, ``weight``, ``volume``, ``line``,
   ``descr``, ``photo``, ``photo_b``, ``exclusive``).
+- Images: the feed publishes each product photo TWICE — ``photo`` is a
+  200x200 preview and ``photo_b`` the same photo at full size (``_b`` =
+  "big").  Both are parallel lists of the same photos in the same order, so
+  ``photo[i]`` is the low-quality rendition of ``photo_b[i]``.  Only the
+  full-size URL is imported; see ``_collect_images``.  This is a
+  YUGCONTRACT-only rule — the shared ImportRunner is unchanged.
 - Stock: ``status_region_[id]`` / ``status_sat_[id]`` values
   0 = немає, 1 = в наявності, 2 = у резерві, 3 = очікується, 4 = під запит;
   ``qty_*`` are human ranges ("10-50") and are NOT machine quantities.
@@ -237,27 +243,72 @@ def _is_in_stock(item: dict) -> bool:
     return any(status == _STOCK_STATUS_IN_STOCK for status in statuses)
 
 
-def _collect_images(item: dict) -> List[str]:
-    """Collect image URLs from ``photo`` / ``photo_b`` ext_cols.
+def _split_image_field(value: Any) -> List[str]:
+    """Normalize one image ext_col into an ordered, de-duplicated URL list.
 
-    The API may return a single URL, a comma-separated list or an array;
-    all shapes are tolerated, order preserved, duplicates removed.
+    The API may return a single URL, a comma-separated list or an array; all
+    three shapes are tolerated.  Order is the supplier's own feed order and is
+    preserved, because the shared ImportRunner maps it to ``sort_order`` and
+    uses the first entry to pick the primary image.
+
+    Duplicates are collapsed HERE, per field, so that ``_collect_images`` can
+    pair ``photo[i]`` with ``photo_b[i]`` by index: a repeated entry would
+    otherwise consume a slot and shift the pairing, leaking a preview.
     """
+    if not value:
+        return []
+    if isinstance(value, (list, tuple)):
+        parts: List[Any] = list(value)
+    elif isinstance(value, str):
+        parts = value.split(",")
+    else:
+        parts = []
     urls: List[str] = []
-    for key in ("photo", "photo_b"):
-        value = item.get(key)
-        if not value:
-            continue
-        if isinstance(value, (list, tuple)):
-            parts = list(value)
-        elif isinstance(value, str):
-            parts = value.split(",")
-        else:
-            parts = []
-        for part in parts:
-            url = str(part).strip()
-            if url and url.lower().startswith(("http://", "https://")) and url not in urls:
-                urls.append(url)
+    for part in parts:
+        url = str(part).strip()
+        if url and url.lower().startswith(("http://", "https://")) and url not in urls:
+            urls.append(url)
+    return urls
+
+
+def _collect_images(item: dict) -> List[str]:
+    """Collect importable image URLs, dropping the low-quality previews.
+
+    YUGCONTRACT publishes the SAME product photo TWICE in the price feed:
+    ``photo`` carries a 200x200 preview and ``photo_b`` the same photo at full
+    size (the ``_b`` suffix means "big").  Both files live in one
+    ``/fileslibrary/products/<dir>/`` folder and their numeric file IDs differ
+    by only 2-3.  Measured on the live feed, e.g. product id 6980968:
+
+        photo   -> .../products/1806746/3385671.JPG   200x200, 10 KB
+        photo_b -> .../products/1806746/3385668.JPG   1000x1022, 150 KB
+
+    Across the whole catalog every product carries exactly one preview and one
+    full-size URL, i.e. the two fields are parallel lists of the SAME photos in
+    the SAME order, so index *i* of ``photo`` is the low-quality rendition of
+    index *i* of ``photo_b``.
+
+    Importing both stored the picture twice, and because the preview is listed
+    first it also won ``sort_order`` 0 and ``is_primary`` — the product card
+    showed the same photo twice with the 200x200 copy selected by default.
+
+    Only the full-size rendition is kept.  A preview is dropped ONLY when its
+    full-size counterpart exists at the same index, so genuinely different
+    photos — and products that publish a preview with no full-size version —
+    are preserved.  This is a YUGCONTRACT-only rule: no other supplier is
+    affected, and the shared ImportRunner is untouched.
+    """
+    previews = _split_image_field(item.get("photo"))
+    full_size = _split_image_field(item.get("photo_b"))
+
+    urls: List[str] = []
+    for index in range(max(len(previews), len(full_size))):
+        # Prefer the full-size rendition of this photo; fall back to the
+        # preview only when the feed has no full-size counterpart here, so a
+        # lone preview is never silently turned into "no image".
+        candidate = full_size[index] if index < len(full_size) else previews[index]
+        if candidate not in urls:
+            urls.append(candidate)
     return urls
 
 
