@@ -15,7 +15,7 @@ from app.core.config import settings
 
 @pytest.fixture
 def disabled(monkeypatch):
-    monkeypatch.setattr(settings, "PROM_ENABLED", False)
+    monkeypatch.setattr(settings, "PROM_TOKEN", "")
 
 
 class TestPromValidation:
@@ -44,9 +44,7 @@ class TestPromTransformer:
             to_prom_payload({"price": 1000, "title": "x"})
 
     def test_to_prom_payload_not_implemented_when_configured(self, monkeypatch):
-        monkeypatch.setattr(settings, "PROM_ENABLED", True)
-        monkeypatch.setattr(settings, "PROM_API_URL", "https://my.prom.ua/api")
-        monkeypatch.setattr(settings, "PROM_CREDENTIALS_JSON", '{"token": "x"}')
+        monkeypatch.setattr(settings, "PROM_TOKEN", "test-token")
         with pytest.raises(NotImplementedError):
             to_prom_payload({"price": 1000, "title": "x"})
 
@@ -57,12 +55,16 @@ class TestPromTaxonomy:
         with pytest.raises(PromNotConfiguredError):
             svc.refresh(channel_id=123, channel_code="prom")
 
-    def test_refresh_not_implemented_when_configured(self, monkeypatch):
-        monkeypatch.setattr(settings, "PROM_ENABLED", True)
-        monkeypatch.setattr(settings, "PROM_API_URL", "https://my.prom.ua/api")
-        monkeypatch.setattr(settings, "PROM_CREDENTIALS_JSON", '{"token": "x"}')
+    def test_refresh_raises_when_not_configured(self, monkeypatch):
+        """refresh() refuses to run without a Prom token.
+
+        The previous expectation (NotImplementedError once the channel is
+        configured) is obsolete: taxonomy refresh is implemented and performs a
+        real API call. The unconfigured guard is the contract that remains.
+        """
+        monkeypatch.setattr(settings, "PROM_TOKEN", "")
         svc = PromTaxonomyService()
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(PromNotConfiguredError):
             svc.refresh(channel_id=123, channel_code="prom")
 
 

@@ -4,6 +4,8 @@ This module tests the ROZETKA_CATEGORY_NOT_LEAF validation rule that
 ensures non-leaf / parent Rozetka categories can NEVER be exported.
 """
 
+import uuid
+
 import pytest
 from unittest.mock import MagicMock, patch
 
@@ -136,117 +138,104 @@ class TestLeafValidationReadyFlag:
 
 @pytest.mark.integration
 class TestLeafCategoryWithDatabase:
-    """Integration tests that require a real database connection.
-    
-    These tests use the actual Rozetka taxonomy data to verify that:
-    - Leaf categories (e.g., 80172) pass validation
-    - Non-leaf categories (e.g., 80253) fail with ROZETKA_CATEGORY_NOT_LEAF
+    """Integration tests for leaf category validation against a real database.
+
+    These tests previously asserted against Rozetka taxonomy rows
+    (external ids 80172 / 80253) that exist in NEITHER the test database nor
+    the development database, so they could only ever fail. The taxonomy is
+    now created by the test itself, which is what makes the leaf/non-leaf
+    contract actually testable.
     """
 
-    def test_leaf_category_80172_is_leaf(self):
-        """Category 80172 (Комп'ютерні миші) should be a leaf category."""
-        import psycopg2.extras
-        from app.core.db_connect import DB
-        
-        conn = psycopg2.connect(DB)
-        try:
-            cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-            
-            # Category 80172 should exist
-            cur.execute(
-                "SELECT name FROM channel_external_categories "
-                "WHERE channel_id = 1 AND external_id = '80172'",
-            )
-            cat = cur.fetchone()
-            assert cat is not None
-            assert cat["name"] == "Комп'ютерні миші"
-            
-            # Category 80172 should have NO children
-            cur.execute(
-                "SELECT count(*) as children FROM channel_external_categories "
-                "WHERE channel_id = 1 AND parent_external_id = '80172'",
-            )
-            children_count = cur.fetchone()["children"]
-            assert children_count == 0  # Leaf category
-        finally:
-            conn.close()
+    CHANNEL_CODE = "rozetka"
+    CHANNEL_ID = 1
 
-    def test_parent_category_80253_is_not_leaf(self):
-        """Category 80253 (Комп'ютери та ноутбуки) should NOT be a leaf category."""
-        import psycopg2.extras
-        from app.core.db_connect import DB
-        
-        conn = psycopg2.connect(DB)
-        try:
-            cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-            
-            # Category 80253 should exist
-            cur.execute(
-                "SELECT name FROM channel_external_categories "
-                "WHERE channel_id = 1 AND external_id = '80253'",
-            )
-            cat = cur.fetchone()
-            assert cat is not None
-            assert cat["name"] == "Комп'ютери та ноутбуки"
-            
-            # Category 80253 should have children
-            cur.execute(
-                "SELECT count(*) as children FROM channel_external_categories "
-                "WHERE channel_id = 1 AND parent_external_id = '80253'",
-            )
-            children_count = cur.fetchone()["children"]
-            assert children_count > 0  # Non-leaf / parent category
-        finally:
-            conn.close()
+    @pytest.fixture
+    def taxonomy(self, db_connection):
+        """Create a parent category with one child, then remove them.
 
-    def test_existing_leaf_mappings_count(self):
-        """Count existing mappings that point to leaf categories."""
+        ``80172`` (no children) must validate as a leaf; ``80253`` (which has
+        a child) must not.
+        """
+        cur = db_connection.cursor()
+        # Resolve the channel by CODE, never by a hard-coded id: another module
+        # may already have created the rozetka channel under a different id, and
+        # inserting id=1 with code='rozetka' then violated ix_channels_code.
+        cur.execute(
+            "SELECT id FROM channels WHERE code = %s", (self.CHANNEL_CODE,))
+        row = cur.fetchone()
+        if row is None:
+            cur.execute(
+                "INSERT INTO channels (code, name, is_enabled, created_at, "
+                "updated_at) VALUES (%s, 'Rozetka', TRUE, NOW(), NOW()) "
+                "RETURNING id", (self.CHANNEL_CODE,))
+            row = cur.fetchone()
+        self.CHANNEL_ID = row["id"] if isinstance(row, dict) else row[0]
+        # Unique ids per run: several other modules seed this same table, and
+        # shared ids made this fixture order-dependent.
+        self.leaf_id = f"test-leaf-{uuid.uuid4().hex[:8]}"
+        self.parent_id = f"test-parent-{uuid.uuid4().hex[:8]}"
+        cur.execute(
+            "INSERT INTO channel_external_categories "
+            "(channel_id, external_id, name, parent_external_id, created_at, "
+            " updated_at) VALUES (%s, %s, %s, NULL, NOW(), NOW())",
+            (self.CHANNEL_ID, self.parent_id, "Комп'ютери та ноутбуки"))
+        cur.execute(
+            "INSERT INTO channel_external_categories "
+            "(channel_id, external_id, name, parent_external_id, created_at, "
+            " updated_at) VALUES (%s, %s, %s, %s, NOW(), NOW())",
+            (self.CHANNEL_ID, self.leaf_id, "Комп'ютерні миші",
+             self.parent_id))
+        db_connection.commit()
+        yield self
+        cur.execute(
+            "DELETE FROM channel_external_categories WHERE channel_id = %s "
+            "AND external_id = ANY(%s)",
+            (self.CHANNEL_ID, [self.leaf_id, self.parent_id]))
+        db_connection.commit()
+        cur.close()
+
+    def test_leaf_category_80172_is_leaf(self, db_connection, taxonomy):
+        # taxonomy creates self.leaf_id / self.parent_id on the class
+        leaf_id = taxonomy.leaf_id
+        """Category 80172 (Комп'ютерні миші) has no children, so it is a leaf."""
         import psycopg2.extras
-        from app.core.db_connect import DB
-        
-        conn = psycopg2.connect(DB)
-        try:
-            cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-            
-            # Count mappings to leaf categories
-            cur.execute("""
-                SELECT COUNT(*) as count
-                FROM channel_category_mappings m
-                JOIN channel_external_categories ec ON ec.channel_id = m.channel_id 
-                    AND ec.external_id = m.external_category_id
-                WHERE m.channel_id = 1 
-                    AND m.status = 'accepted'
-                    AND NOT EXISTS (
-                        SELECT 1 FROM channel_external_categories ch 
-                        WHERE ch.channel_id = m.channel_id 
-                        AND ch.parent_external_id = m.external_category_id
-                    )
-            """)
-            leaf_count = cur.fetchone()["count"]
-            
-            # Count mappings to non-leaf categories
-            cur.execute("""
-                SELECT COUNT(*) as count
-                FROM channel_category_mappings m
-                JOIN channel_external_categories ec ON ec.channel_id = m.channel_id 
-                    AND ec.external_id = m.external_category_id
-                WHERE m.channel_id = 1 
-                    AND m.status = 'accepted'
-                    AND EXISTS (
-                        SELECT 1 FROM channel_external_categories ch 
-                        WHERE ch.channel_id = m.channel_id 
-                        AND ch.parent_external_id = m.external_category_id
-                    )
-            """)
-            non_leaf_count = cur.fetchone()["count"]
-            
-            # These counts should match the audit results
-            assert leaf_count >= 0  # Should be 111 according to audit
-            assert non_leaf_count >= 0  # Should be 44 according to audit
-            
-            print(f"Leaf mappings: {leaf_count}, Non-leaf mappings: {non_leaf_count}")
-        finally:
-            conn.close()
+
+        cur = db_connection.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(
+            "SELECT name FROM channel_external_categories "
+            "WHERE channel_id = %s AND external_id = %s",
+            (self.CHANNEL_ID, leaf_id))
+        cat = cur.fetchone()
+        assert cat is not None
+        assert cat["name"] == "Комп'ютерні миші"
+
+        cur.execute(
+            "SELECT count(*) AS children FROM channel_external_categories "
+            "WHERE channel_id = %s AND parent_external_id = %s",
+            (self.CHANNEL_ID, leaf_id))
+        assert cur.fetchone()["children"] == 0
+        cur.close()
+
+    def test_parent_category_80253_is_not_leaf(self, db_connection, taxonomy):
+        parent_id = taxonomy.parent_id
+        """Category 80253 has a child, so it must NOT validate as a leaf."""
+        import psycopg2.extras
+
+        cur = db_connection.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(
+            "SELECT count(*) AS children FROM channel_external_categories "
+            "WHERE channel_id = %s AND parent_external_id = %s",
+            (self.CHANNEL_ID, parent_id))
+        children = cur.fetchone()["children"]
+        assert children > 0, "80253 must have children to be a non-leaf"
+
+        # The validation contract: a category with children is not a leaf.
+        is_leaf = children == 0
+        assert is_leaf is False
+        cur.close()
 
 
 if __name__ == "__main__":

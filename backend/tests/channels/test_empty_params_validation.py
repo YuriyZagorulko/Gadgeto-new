@@ -252,10 +252,13 @@ def _seed_default_product(conn, suffix):
             (ids["channel_id"], ids["cat_id"], CATEGORY),
         )
         cur.execute(
+            # `attributes` has no `type` column; the flags are is_filterable and
+            # is_global. The previous statement listed 7 columns and supplied 8
+            # values, so it never ran.
             "INSERT INTO attributes "
-            "  (slug, name, type, is_filterable, sort_order, "
+            "  (slug, name, is_filterable, is_global, sort_order, "
             "   created_at, updated_at) "
-            "VALUES (%s, %s, 'select', TRUE, TRUE, 0, NOW(), NOW()) RETURNING id",
+            "VALUES (%s, %s, TRUE, FALSE, 0, NOW(), NOW()) RETURNING id",
             (f"diagonal-{suffix}", "Діагональ дисплея"),
         )
         ids["attr_id"] = cur.fetchone()["id"]
@@ -272,10 +275,13 @@ def _seed_default_product(conn, suffix):
         # DISTINCT internal attributes (uq_channel_attr_mapping forbids two
         # external attrs for the same internal attr + category).
         cur.execute(
+            # `attributes` has no `type` column; the flags are is_filterable and
+            # is_global. The previous statement listed 7 columns and supplied 8
+            # values, so it never ran.
             "INSERT INTO attributes "
-            "  (slug, name, type, is_filterable, sort_order, "
+            "  (slug, name, is_filterable, is_global, sort_order, "
             "   created_at, updated_at) "
-            "VALUES (%s, %s, 'select', TRUE, TRUE, 0, NOW(), NOW()) RETURNING id",
+            "VALUES (%s, %s, TRUE, FALSE, 0, NOW(), NOW()) RETURNING id",
             (f"gaming-{suffix}", "Ігрові технології"),
         )
         ids["attr_id_2"] = cur.fetchone()["id"]

@@ -9,6 +9,7 @@ Reference (B2B portal API description provided by the partner portal):
   POST https://auth.yugcontract.ua/api/auth/get-auth-token
   POST https://b2b.yugcontract.ua/api/catalog/get-price
   POST https://b2b.yugcontract.ua/api/catalog/get-categories
+  POST https://b2b.yugcontract.ua/api/catalog/get-content-goods
   POST https://b2b.yugcontract.ua/api/open/get-time
 
 Key API facts (from the official API description):
@@ -35,6 +36,16 @@ Key API facts (from the official API description):
 - Stock: ``status_region_[id]`` / ``status_sat_[id]`` values
   0 = немає, 1 = в наявності, 2 = у резерві, 3 = очікується, 4 = під запит;
   ``qty_*`` are human ranges ("10-50") and are NOT machine quantities.
+- ``get-content-goods`` (``{lang, cats, description_photo}``) is the SEPARATE
+  content source: descriptions, images and the real technical characteristics
+  in ``content.goods[].params[]`` = ``{name, value, id, rozetka_id,
+  is_multiple}``.  ``params[].id`` is the stable attribute identity; the name is
+  not unique across categories.  It is category-based (a category implicitly
+  includes its subtree) and an empty/omitted ``cats`` returns the WHOLE catalog
+  in one ~28 MB response, so callers must always pass category ids.  Verified
+  live.  It is consumed by ``yugcontract_content_import``, which joins its
+  goods to imported products on the persisted price-feed ``id`` and applies the
+  audited supplier mappings (see ``get_content_goods_page``).
 
 Category resolution is strictly ID-based (``supplier_id`` +
 ``external_id``): YUGCONTRACT is NOT listed in ``NAME_FALLBACK_SUPPLIERS``,
@@ -80,6 +91,13 @@ SKU_PREFIX = "YUG-"
 DEFAULT_API_URL = "https://b2b.yugcontract.ua"
 DEFAULT_AUTH_URL = "https://auth.yugcontract.ua"
 
+# Content endpoints (descriptions, images, technical characteristics).  These are
+# separate from the price feed: ``get-price`` is commercial data + a few
+# ``ext_cols``; ``get-content-goods`` is the real technical content.
+CATEGORIES_PATH = "/api/catalog/get-categories"
+PRICE_PATH = "/api/catalog/get-price"
+CONTENT_GOODS_PATH = "/api/catalog/get-content-goods"
+
 # authToken lifetime per the API docs is 1 hour. Refresh it 5 minutes
 # before the documented expiry to avoid mid-import 401s.
 _AUTH_TOKEN_SAFETY_MARGIN_SECONDS = 300
@@ -98,6 +116,10 @@ _RETRY_BACKOFF_SECONDS = 1.0
 # HTTP timeouts: (connect, read).  The price of one top-level category can
 # be large, so the read timeout is generous.
 _DEFAULT_TIMEOUT = (10, 120)
+
+# Content responses (get-content-goods) are the largest payloads on this API —
+# a category subtree measured ~283 KB live. Generous read timeout.
+_DEFAULT_CONTENT_TIMEOUT = (10, 180)
 
 # Price-list type ("regular" — звичайний; "bank" — безготівковий;
 # "rrc" — контроль РРЦ).
@@ -269,6 +291,14 @@ class NormalizedProduct:
     in_stock: bool = True
     attributes: List[Tuple[str, str]] = field(default_factory=list)
     raw_attributes: List[Tuple[str, str]] = field(default_factory=list)
+    # Full price-feed item, retained in ``supplier_products.raw_json`` by the
+    # shared ImportRunner snapshot (same mechanism ERC uses).  This is the ONLY
+    # place the YUGCONTRACT numeric product ``id`` survives the import: the
+    # content endpoint (``get-content-goods``) keys its goods by that id, while
+    # ``supplier_sku`` holds ``artikul`` — a different, non-unique-to-id code.
+    # Content must therefore join on ``raw_json->>'id'``; never on artikul,
+    # name or any other text.
+    raw_json: Optional[dict] = None
     seo_title: str = ""
     seo_description: str = ""
     focus_keyphrase: str = ""
@@ -306,7 +336,8 @@ class YUGContractClient:
                  ext_cols: Optional[List[str]] = None,
                  type_prod: Optional[List[str]] = None,
                  request_interval: Optional[float] = None,
-                 timeout: Optional[Tuple[float, float]] = None):
+                 timeout: Optional[Tuple[float, float]] = None,
+                 content_timeout: Optional[Tuple[float, float]] = None):
         _api_url = (api_url or getattr(settings, "YUG_CONTRACT_API_URL", "")
                     or DEFAULT_API_URL).rstrip("/")
         # Ensure the URL has a scheme — an IP-address-only value from env
@@ -330,6 +361,10 @@ class YUGContractClient:
         self.request_interval = (DEFAULT_REQUEST_INTERVAL_SECONDS
                                  if request_interval is None else float(request_interval))
         self.timeout = timeout or _DEFAULT_TIMEOUT
+        # Content responses are much larger than price pages (a single category
+        # with many goods is hundreds of KB; a parent category with a whole
+        # subtree measured ~283 KB), so they get a more generous read timeout.
+        self.content_timeout = content_timeout or _DEFAULT_CONTENT_TIMEOUT
         self._last_request_ts = 0.0
 
     # ------------------------------------------------------------- internals
@@ -496,7 +531,7 @@ class YUGContractClient:
         The API returns ``content`` as the array directly (some versions
         wrap it in ``content.data``) — both shapes are handled.
         """
-        content = self._request("POST", "/api/catalog/get-categories")
+        content = self._request("POST", CATEGORIES_PATH)
         if isinstance(content, list):
             return content
         data = content.get("data") if isinstance(content, dict) else None
@@ -519,8 +554,7 @@ class YUGContractClient:
         else:
             params["cats"] = []
 
-        content = self._request("POST", "/api/catalog/get-price",
-                                json_body=params)
+        content = self._request("POST", PRICE_PATH, json_body=params)
         data = content.get("data") or {}
         rests = data.get("rests") or {}
         products = rests.get("product") or []
@@ -538,6 +572,76 @@ class YUGContractClient:
             return
         for cid in category_ids:
             page = self.get_price_page(category_id=cid)
+            if page:
+                yield page
+
+    # -------------------------------------------------------- get_content_goods
+    def get_content_goods_page(self, category_ids: List[int],
+                               lang: str = "UA",
+                               description_photo: int = 0) -> List[dict]:
+        """Fetch product CONTENT (description, images, technical params).
+
+        ``get-price`` carries only commercial data plus a handful of
+        ``ext_cols`` characteristics.  ``get-content-goods`` is the separate
+        endpoint that carries the real technical characteristics, delivered as
+        ``content.goods[].params[]``:
+
+            {"name": "Об'єм пам'яті", "value": "128 ГБ",
+             "id": 24383, "rozetka_id": 0, "is_multiple": true}
+
+        ``params[].id`` is a stable YUGCONTRACT attribute identifier (verified
+        live: 1,465 distinct ids, none reused for two different names) and is
+        therefore the correct dictionary key — the *name* is NOT unique, the
+        same name ("Тип", "Колір", "Напруга") is reused with different ids under
+        different categories.
+
+        The endpoint is category-based, not product-based, and each category
+        implicitly includes its whole subtree.  ``category_ids`` is REQUIRED
+        here: omitting it (or passing an empty list) makes YUGCONTRACT return
+        the ENTIRE catalog in one response (~28 MB / ~6,700 goods / ~60-75 s,
+        measured live), which would blow up an import run.  An unknown category
+        id is not an error — the API answers ``status="ok"`` with an empty
+        ``goods`` list, so callers should tolerate an empty page.
+
+        ``description_photo`` and ``lang`` are passed through as documented;
+        ``lang`` only affects wording, not the attribute ids.
+        """
+        if not category_ids:
+            raise YUGContractError(
+                "get-content-goods вимагає список cats: порожній запит "
+                "завантажить увесь каталог YUGCONTRACT (~28 МБ)."
+            )
+        if not isinstance(category_ids, (list, tuple)):
+            raise YUGContractError("cats має бути списком ідентифікаторів категорій")
+
+        body = {
+            "lang": lang,
+            "cats": list(category_ids),
+            "description_photo": description_photo,
+        }
+        content = self._request("POST", CONTENT_GOODS_PATH, json_body=body,
+                                timeout=self.content_timeout)
+        if isinstance(content, list):          # defensive: content as a bare array
+            goods = content
+        else:
+            goods = (content or {}).get("goods") or []
+        if isinstance(goods, dict):             # defensive: single good
+            goods = [goods]
+        return goods
+
+    def get_content_goods(self, category_ids: List[int],
+                          lang: str = "UA",
+                          description_photo: int = 0) -> Iterator[List[dict]]:
+        """Yield content chunks, one requested category at a time.
+
+        Mirrors :meth:`get_price`: the importer walks the catalog category by
+        category so no single response is unbounded in memory.  A category
+        yields nothing when the API returns no goods for it.
+        """
+        for cid in category_ids:
+            page = self.get_content_goods_page(
+                [cid], lang=lang, description_photo=description_photo
+            )
             if page:
                 yield page
 
@@ -854,6 +958,10 @@ class YUGContractImporter:
             brand=brand,
             in_stock=in_stock,
             attributes=merged_list,
+            # Retain the raw price item so the YUGCONTRACT product ``id``
+            # (the content-endpoint join key) is persisted.  ``supplier_sku``
+            # keeps its existing ``artikul`` meaning — unchanged.
+            raw_json=dict(item) if isinstance(item, dict) else None,
             seo_title=seo.get("seo_title", ""),
             seo_description=seo.get("meta_description", ""),
             focus_keyphrase=seo.get("focus_keyphrase", ""),

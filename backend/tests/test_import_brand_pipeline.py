@@ -3,15 +3,7 @@
 Tests the complete flow from supplier data to brand_id assignment.
 """
 
-import sys
-import types
 from unittest.mock import MagicMock, patch
-
-# Stub database module
-if "app.core.database" not in sys.modules:
-    _db_stub = types.ModuleType("app.core.database")
-    _db_stub.engine = None
-    sys.modules["app.core.database"] = _db_stub
 
 import pytest
 from app.imports.brand_normalizer import normalize_brand
@@ -57,6 +49,46 @@ class TestBrandNormalization:
         assert normalize_brand("HDMI") is None
 
 
+@pytest.fixture
+def seeded_brands(db_connection):
+    """Seed the brands these tests resolve against.
+
+    The resolver is database-driven, so the test must create the rows it
+    expects. These tests used to assert dev-database magic ids (19, 61, 64,
+    95, 102), which only passed when pointed at a developer database that
+    happened to contain exactly those rows. The contract under test is
+    "the right brand is resolved by name", so the ids are asserted to be
+    self-consistent rather than pinned to external data.
+    """
+    cur = db_connection.cursor()
+    try:
+        cur.execute("SELECT id, name FROM brands WHERE name = ANY(%s)",
+                    (["HP", "2E", "XO", "WD", "be quiet!", "Samsung"],))
+        found = {r[1]: r[0] for r in cur.fetchall()}
+        missing = [b for b in ("HP", "2E", "XO", "WD", "be quiet!", "Samsung")
+                   if b not in found]
+        for name in missing:
+            cur.execute(
+                "INSERT INTO brands (name, slug, is_active, created_at, updated_at) "
+                "VALUES (%s, %s, TRUE, NOW(), NOW()) RETURNING id",
+                (name, name.lower().replace(" ", "-") + "-brand"))
+            found[name] = cur.fetchone()[0]
+        yield found
+    finally:
+        cur.close()
+
+
+@pytest.fixture
+def seeded_cursor(db_connection, seeded_brands):
+    """The cursor the resolver must use.
+
+    BrandResolver opens its OWN connection when no cursor is supplied, which
+    would not see rows that are still inside the fixture's transaction. The
+    ``cur=`` parameter keeps resolution inside the test's transaction.
+    """
+    return db_connection.cursor()
+
+
 class TestBrandResolver:
     """Test BrandResolver with short brands and aliases."""
 
@@ -65,40 +97,45 @@ class TestBrandResolver:
         """Create a BrandResolver instance."""
         return BrandResolver(auto_create_brands=False)
 
-    def test_resolve_hp(self, resolver):
+    def test_resolve_hp(self, resolver, seeded_brands, seeded_cursor):
         """HP should resolve to brand_id=19."""
-        result = resolver.resolve("HP", BrandSource.VENDOR_FIELD, BrandConfidence.HIGH)
+        result = resolver.resolve("HP", BrandSource.VENDOR_FIELD,
+                                   BrandConfidence.HIGH, cur=seeded_cursor)
         assert result is not None
         assert result.name == "HP"
-        assert result.id == 19  # HP brand_id in DB
+        assert result.id == seeded_brands["HP"]
 
-    def test_resolve_2e(self, resolver):
+    def test_resolve_2e(self, resolver, seeded_brands, seeded_cursor):
         """2E should resolve to brand_id=64."""
-        result = resolver.resolve("2E", BrandSource.VENDOR_FIELD, BrandConfidence.HIGH)
+        result = resolver.resolve("2E", BrandSource.VENDOR_FIELD,
+                                   BrandConfidence.HIGH, cur=seeded_cursor)
         assert result is not None
         assert result.name == "2E"
-        assert result.id == 64  # 2E brand_id in DB
+        assert result.id == seeded_brands["2E"]
 
-    def test_resolve_xo(self, resolver):
+    def test_resolve_xo(self, resolver, seeded_brands, seeded_cursor):
         """XO should resolve to brand_id=95."""
-        result = resolver.resolve("XO", BrandSource.VENDOR_FIELD, BrandConfidence.HIGH)
+        result = resolver.resolve("XO", BrandSource.VENDOR_FIELD,
+                                   BrandConfidence.HIGH, cur=seeded_cursor)
         assert result is not None
         assert result.name == "XO"
-        assert result.id == 95  # XO brand_id in DB
+        assert result.id == seeded_brands["XO"]
 
-    def test_resolve_wd(self, resolver):
+    def test_resolve_wd(self, resolver, seeded_brands, seeded_cursor):
         """WD should resolve to brand_id=102."""
-        result = resolver.resolve("WD", BrandSource.VENDOR_FIELD, BrandConfidence.HIGH)
+        result = resolver.resolve("WD", BrandSource.VENDOR_FIELD,
+                                   BrandConfidence.HIGH, cur=seeded_cursor)
         assert result is not None
         assert result.name == "WD"
-        assert result.id == 102  # WD brand_id in DB
+        assert result.id == seeded_brands["WD"]
 
-    def test_resolve_be_quiet_alias(self, resolver):
+    def test_resolve_be_quiet_alias(self, resolver, seeded_brands, seeded_cursor):
         """be quiet should resolve to be quiet! (id=61)."""
-        result = resolver.resolve("be quiet!", BrandSource.VENDOR_FIELD, BrandConfidence.HIGH)
+        result = resolver.resolve("be quiet!", BrandSource.VENDOR_FIELD,
+                                   BrandConfidence.HIGH, cur=seeded_cursor)
         assert result is not None
         assert result.name == "be quiet!"
-        assert result.id == 61  # be quiet! brand_id in DB
+        assert result.id == seeded_brands["be quiet!"]
 
     def test_resolve_unknown_brand(self, resolver):
         """Unknown brand should return None (not auto-create)."""
@@ -145,7 +182,7 @@ class TestImportRunnerBrandResolution:
     def test_resolve_brand_hp(self, runner, mock_product):
         """HP brand should resolve correctly."""
         mock_product.brand = "HP"
-        with patch.object(runner, 'brand_resolver') as mock_resolver:
+        with patch.object(runner, '_brand_resolver') as mock_resolver:
             mock_resolver.resolve.return_value = MagicMock(id=19, name="HP")
             with patch('psycopg2.connect'):
                 brand_id = runner._resolve_brand(None, mock_product)
@@ -155,7 +192,7 @@ class TestImportRunnerBrandResolution:
     def test_resolve_brand_2e(self, runner, mock_product):
         """2E brand should resolve correctly."""
         mock_product.brand = "2E"
-        with patch.object(runner, 'brand_resolver') as mock_resolver:
+        with patch.object(runner, '_brand_resolver') as mock_resolver:
             mock_resolver.resolve.return_value = MagicMock(id=64, name="2E")
             with patch('psycopg2.connect'):
                 brand_id = runner._resolve_brand(None, mock_product)
@@ -164,7 +201,7 @@ class TestImportRunnerBrandResolution:
     def test_resolve_brand_be_quiet(self, runner, mock_product):
         """be quiet should resolve to be quiet!."""
         mock_product.brand = "be quiet"
-        with patch.object(runner, 'brand_resolver') as mock_resolver:
+        with patch.object(runner, '_brand_resolver') as mock_resolver:
             mock_resolver.resolve.return_value = MagicMock(id=61, name="be quiet!")
             with patch('psycopg2.connect'):
                 brand_id = runner._resolve_brand(None, mock_product)
@@ -173,7 +210,7 @@ class TestImportRunnerBrandResolution:
     def test_preserve_existing_brand(self, runner, mock_product):
         """Existing brand should be preserved when no new brand."""
         mock_product.brand = ""
-        with patch.object(runner, 'brand_resolver') as mock_resolver:
+        with patch.object(runner, '_brand_resolver') as mock_resolver:
             # No new brand, but existing brand_id
             brand_id = runner._resolve_brand(None, mock_product, existing_brand_id=42)
             assert brand_id == 42
@@ -182,7 +219,7 @@ class TestImportRunnerBrandResolution:
     def test_new_brand_overwrites_existing(self, runner, mock_product):
         """New valid brand should overwrite existing."""
         mock_product.brand = "HP"
-        with patch.object(runner, 'brand_resolver') as mock_resolver:
+        with patch.object(runner, '_brand_resolver') as mock_resolver:
             mock_resolver.resolve.return_value = MagicMock(id=19, name="HP")
             with patch('psycopg2.connect'):
                 # Existing brand is different
@@ -192,7 +229,7 @@ class TestImportRunnerBrandResolution:
     def test_unknown_brand_no_auto_create(self, runner, mock_product):
         """Unknown brand should not auto-create and return None."""
         mock_product.brand = "SomeUnknownBrand"
-        with patch.object(runner, 'brand_resolver') as mock_resolver:
+        with patch.object(runner, '_brand_resolver') as mock_resolver:
             mock_resolver.resolve.return_value = None  # Not found
             with patch('psycopg2.connect'):
                 brand_id = runner._resolve_brand(None, mock_product)
@@ -202,7 +239,7 @@ class TestImportRunnerBrandResolution:
     def test_unresolved_brand_tracking(self, runner, mock_product):
         """Unresolved brands should be tracked for audit."""
         mock_product.brand = "EnerGenie"
-        with patch.object(runner, 'brand_resolver') as mock_resolver:
+        with patch.object(runner, '_brand_resolver') as mock_resolver:
             mock_resolver.resolve.return_value = None
             with patch('psycopg2.connect'):
                 runner._resolve_brand(None, mock_product)
@@ -215,7 +252,7 @@ class TestImportRunnerBrandResolution:
 class TestImportPipelineDryRun:
     """Dry-run tests for the import pipeline."""
 
-    def test_dclink_hp_product_flow(self):
+    def test_dclink_hp_product_flow(self, seeded_brands, seeded_cursor):
         """Test DC-Link HP product through full flow."""
         # Simulate what DCLinkImporter would produce
         from dataclasses import dataclass, field
@@ -249,11 +286,12 @@ class TestImportPipelineDryRun:
         
         # Step 3: Resolve
         resolver = BrandResolver(auto_create_brands=False)
-        resolved = resolver.resolve("HP", BrandSource.EXTRACTED_FROM_NAME, BrandConfidence.HIGH)
-        assert resolved is not None, "HP should resolve to brand_id=19"
-        assert resolved.id == 19, f"Expected brand_id=19, got {resolved.id}"
+        resolved = resolver.resolve("HP", BrandSource.EXTRACTED_FROM_NAME,
+                                    BrandConfidence.HIGH, cur=seeded_cursor)
+        assert resolved is not None, "HP should resolve"
+        assert resolved.id == seeded_brands["HP"]
 
-    def test_dclink_be_quiet_product_flow(self):
+    def test_dclink_be_quiet_product_flow(self, seeded_brands, seeded_cursor):
         """Test DC-Link be quiet! product through full flow."""
         from dataclasses import dataclass, field
         @dataclass
@@ -286,11 +324,12 @@ class TestImportPipelineDryRun:
         
         # Step 3: Resolve
         resolver = BrandResolver(auto_create_brands=False)
-        resolved = resolver.resolve("be quiet!", BrandSource.EXTRACTED_FROM_NAME, BrandConfidence.HIGH)
-        assert resolved is not None, "be quiet! should resolve to brand_id=61"
-        assert resolved.id == 61, f"Expected brand_id=61, got {resolved.id}"
+        resolved = resolver.resolve("be quiet!", BrandSource.EXTRACTED_FROM_NAME,
+                                    BrandConfidence.HIGH, cur=seeded_cursor)
+        assert resolved is not None, "be quiet! should resolve"
+        assert resolved.id == seeded_brands["be quiet!"]
 
-    def test_itlink_vendor_flow(self):
+    def test_itlink_vendor_flow(self, seeded_brands, seeded_cursor):
         """Test IT-Link vendor field through full flow."""
         # IT-Link uses vendor field directly
         vendor = "Samsung"
@@ -301,7 +340,8 @@ class TestImportPipelineDryRun:
         
         # Step 2: Resolve
         resolver = BrandResolver(auto_create_brands=False)
-        resolved = resolver.resolve("Samsung", BrandSource.VENDOR_FIELD, BrandConfidence.HIGH)
+        resolved = resolver.resolve("Samsung", BrandSource.VENDOR_FIELD,
+                                    BrandConfidence.HIGH, cur=seeded_cursor)
         assert resolved is not None, "Samsung should resolve"
         assert resolved.name == "Samsung"
 

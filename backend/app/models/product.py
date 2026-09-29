@@ -1,5 +1,5 @@
 from enum import Enum
-from sqlalchemy import Boolean, Column, DateTime, Enum as SAEnum, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, Enum as SAEnum, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 from app.models.base import Base
 
@@ -86,7 +86,21 @@ class ProductAttribute(Base):
     product = relationship("Product", back_populates="attributes")
     attribute = relationship("Attribute", back_populates="product_attributes")
     attribute_value = relationship("AttributeValue", back_populates="product_attributes")
-    __table_args__ = (UniqueConstraint('product_id', 'attribute_id', name='uq_product_attribute'),)
+    # Identity is (product, attribute, value): a product may hold SEVERAL
+    # distinct values for one attribute (e.g. a phone with a 200 Mп main and a
+    # 10 Мп auxiliary camera, both -> "Роздільна здатність катери, Мп"), while
+    # the same value can never be stored twice.  Two partial indexes are used
+    # rather than one UNIQUE because attribute_value_id is nullable and
+    # PostgreSQL treats NULLs as distinct in a plain UNIQUE constraint.
+    # See migration 059.
+    __table_args__ = (
+        Index("uq_pa_product_attr_value", "product_id", "attribute_id",
+              "attribute_value_id", unique=True,
+              postgresql_where=text("attribute_value_id IS NOT NULL")),
+        Index("uq_pa_product_attr_text", "product_id", "attribute_id",
+              unique=True,
+              postgresql_where=text("attribute_value_id IS NULL")),
+    )
 
 
 class ReviewStatus(str, Enum):

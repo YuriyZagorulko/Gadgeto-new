@@ -551,13 +551,24 @@ class TestCaseKBrandChangeDetection:
         from app.core.db_connect import DB
         from app.channels.mapping_resolver import ChannelMappingResolver
 
+        # The hashing contract needs a product id that exists, not real
+        # catalogue data. The test database holds none by default, so a product
+        # is created here and removed afterwards instead of skipping.
+        import uuid as _uuid
+
         conn = psycopg2.connect(DB)
+        conn.autocommit = True
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-        cur.execute("SELECT id FROM products LIMIT 1")
-        row = cur.fetchone()
+        slug = f"T_HASH-{_uuid.uuid4().hex[:8]}"
+        cur.execute(
+            "INSERT INTO products (name, slug, price, currency, stock_qty, "
+            "status, is_active, is_visible, created_at, updated_at) "
+            "VALUES ('T_HASH', %s, 100, 'UAH', 1, 'PUBLISHED', true, true, "
+            "NOW(), NOW()) RETURNING id", (slug,))
+        seeded_id = cur.fetchone()["id"]
+        cur.close()
         conn.close()
-        if not row:
-            pytest.skip("No products in DB")
+        row = {"id": seeded_id}
 
         resolver = ChannelMappingResolver(channel_id=1, channel_code='rozetka')
         product = {"id": 1, "brand": {"id": 1, "name": "TestBrand"}}
@@ -575,6 +586,13 @@ class TestCaseKBrandChangeDetection:
             "Content hash with producer_id=1980 must differ from hash "
             "with producer_id=0"
         )
+        # Remove the product this test created so later tests stay isolated.
+        _c = psycopg2.connect(DB)
+        _c.autocommit = True
+        _cur = _c.cursor()
+        _cur.execute("DELETE FROM products WHERE id = %s", (seeded_id,))
+        _cur.close()
+        _c.close()
 
 
 class TestCaseLProducerResolution:

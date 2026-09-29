@@ -219,8 +219,15 @@ class TestResponseParsing:
             assert result == ATTR_UNKNOWN_NAME
 
     def test_importer_accepts_import_type(self):
+        # This exercised the LIVE YUGCONTRACT API, so it failed without
+        # credentials in the environment. import_type is a pipeline-compatibility
+        # argument that YUGCONTRACT ignores (it always imports everything), so
+        # the contract is verified against a stubbed feed instead.
         importer = YUGContractImporter()
-        assert importer.run("full") is not None
+        importer.download_feed = lambda: {"products": [], "categories": []}
+        stats = importer.run("full")
+        assert stats is not None
+        assert stats.status in ("COMPLETED", "COMPLETED_WITH_WARNINGS")
 
 
 class TestImportStats:
@@ -231,6 +238,9 @@ class TestImportStats:
         assert stats.has_unmapped is True
 
     def test_status_completed_without_errors(self):
+        # ImportStats.status is the IMPORT status (COMPLETED /
+        # COMPLETED_WITH_WARNINGS / FAILED). "SUCCEEDED" is a channel-run
+        # status, not an import status; the assertion conflated the two.
         stats = ImportStats()
         stats.processed = 10
-        assert stats.status == "SUCCEEDED"
+        assert stats.status == "COMPLETED"

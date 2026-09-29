@@ -104,7 +104,6 @@ def test_mapping_counts_unchanged(db_cursor):
     assert isinstance(val_count, int) and val_count >= 0
 
 
-@pytest.mark.skip(reason="Requires real DB connection")
 def test_value_filter_by_attribute_id():
     """Filter values by internal attribute ID."""
     from app.core.db_connect import DB
@@ -126,7 +125,6 @@ def test_value_filter_by_attribute_id():
     conn.close()
 
 
-@pytest.mark.skip(reason="Requires real DB connection")
 def test_supplier_category_filter():
     """Filter categories by supplier_category_id."""
     from app.core.db_connect import DB
@@ -145,7 +143,6 @@ def test_supplier_category_filter():
     conn.close()
 
 
-@pytest.mark.skip(reason="Requires real DB connection")
 def test_parent_category_filter():
     """Filter categories by parent category."""
     from app.core.db_connect import DB

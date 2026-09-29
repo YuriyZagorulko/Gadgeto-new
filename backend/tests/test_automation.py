@@ -563,8 +563,12 @@ class TestAutomationSelection:
         assert "UPDATE suppliers" in sql
         assert "enabled" in sql
         assert params[0] == ["itlink"]
-        # both system supplier codes are in scope
-        assert set(params[1]) == {"itlink", "dclink"}
+        # Every registered system supplier is in scope. The assertion used to
+        # hard-code {"itlink", "dclink"}, which broke when Brain, ERC and
+        # YUGCONTRACT were added; it now follows the registry.
+        from app.imports.registry import SUPPLIERS as _SYSTEM_SUPPLIERS
+
+        assert set(params[1]) == set(_SYSTEM_SUPPLIERS)
 
     def test_set_suppliers_enabled_ignores_unknown(self, test_settings):
         from app.tasks import state

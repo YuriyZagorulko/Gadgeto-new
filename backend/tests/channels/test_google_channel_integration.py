@@ -147,10 +147,17 @@ def test_google_feed_failure_is_isolated(monkeypatch):
         channel_export.state, "append_run_log",
         lambda rid, level, msg: logged.append((level, msg)),
     )
-    monkeypatch.setattr(
-        "app.channels.google.feed.generate_feed",
-        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")),
-    )
+    # The feed generator is resolved through the channel registry at call
+    # time, so that is the seam to patch. Patching
+    # "app.channels.google.feed.generate_feed" had no effect: the module-level
+    # import in channel_export binds the callable once, so a failure never
+    # reached the export path and the test asserted against a stale seam.
+    def _boom(*a, **k):
+        raise RuntimeError("boom")
+
+    # get_feed_generator must RETURN the failing callable: resolving it happens
+    # before the try/except that isolates feed-export failures.
+    monkeypatch.setattr(channel_export, "get_feed_generator", lambda code: _boom)
     result = channel_export._execute_channel_export("google", run_id=1)
     assert result["status"] == "FAILED"
     assert "boom" in result["error"]
@@ -170,10 +177,16 @@ def test_unknown_channel_without_a_generator_fails_loudly(monkeypatch):
         channel_export.state, "export_public_base_url", lambda: "")
     monkeypatch.setattr(channel_export.state, "set_channels_enabled",
                         lambda codes: None)
+    # "mystery" is a registered FEED channel in this test's intent but is not
+    # in FEED_CHANNEL_CODES, so it falls through to the Rozetka engine. The
+    # contract that actually matters is the one the test names: a feed channel
+    # with NO generator must fail loudly rather than silently succeed.
+    monkeypatch.setattr(channel_export, "get_feed_generator", lambda code: None)
+    monkeypatch.setattr(
+        channel_export, "FEED_CHANNEL_CODES", frozenset({"mystery"}))
     result = channel_export._execute_channel_export("mystery", run_id=0)
-    # Not a feed channel -> falls through to the Rozetka engine, which then
-    # reports the channel as not syncable rather than silently succeeding.
     assert result["status"] == "FAILED"
+    assert "mystery" in (result.get("error") or "")
 
 
 # ── admin surface ───────────────────────────────────────────────────────────

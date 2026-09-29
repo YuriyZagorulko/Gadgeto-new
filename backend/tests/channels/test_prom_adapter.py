@@ -12,9 +12,7 @@ from app.core.config import settings
 
 @pytest.fixture
 def configured(monkeypatch):
-    monkeypatch.setattr(settings, "PROM_ENABLED", True)
-    monkeypatch.setattr(settings, "PROM_API_URL", "https://my.prom.ua/api")
-    monkeypatch.setattr(settings, "PROM_CREDENTIALS_JSON", '{"token": "x"}')
+    monkeypatch.setattr(settings, "PROM_TOKEN", "test-token")
 
 
 class TestPromAdapter:
@@ -25,12 +23,12 @@ class TestPromAdapter:
         assert PromAdapter.channel_code == "prom"
 
     def test_constructor_requires_configuration(self, monkeypatch):
-        monkeypatch.setattr(settings, "PROM_ENABLED", False)
+        monkeypatch.setattr(settings, "PROM_TOKEN", "")
         with pytest.raises(PromNotConfiguredError):
             PromAdapter()
 
     def test_can_build_skeleton_without_credentials(self, monkeypatch):
-        monkeypatch.setattr(settings, "PROM_ENABLED", False)
+        monkeypatch.setattr(settings, "PROM_TOKEN", "")
         adapter = PromAdapter(require_configured=False)
         assert adapter.channel_code == "prom"
 
@@ -41,25 +39,25 @@ class TestPromAdapter:
             assert hasattr(adapter, m)
 
     def test_push_raises_when_not_configured(self, monkeypatch):
-        monkeypatch.setattr(settings, "PROM_ENABLED", False)
+        monkeypatch.setattr(settings, "PROM_TOKEN", "")
         adapter = PromAdapter(require_configured=False)
         with pytest.raises(PromNotConfiguredError):
             adapter.push_product({"operation": "create", "payload": {}})
 
     def test_update_price_stock_raises_when_not_configured(self, monkeypatch):
-        monkeypatch.setattr(settings, "PROM_ENABLED", False)
+        monkeypatch.setattr(settings, "PROM_TOKEN", "")
         adapter = PromAdapter(require_configured=False)
         with pytest.raises(PromNotConfiguredError):
             adapter.update_price_stock({})
 
     def test_unpublish_raises_when_not_configured(self, monkeypatch):
-        monkeypatch.setattr(settings, "PROM_ENABLED", False)
+        monkeypatch.setattr(settings, "PROM_TOKEN", "")
         adapter = PromAdapter(require_configured=False)
         with pytest.raises(PromNotConfiguredError):
             adapter.unpublish({})
 
     def test_fetch_listing_status_raises_when_not_configured(self, monkeypatch):
-        monkeypatch.setattr(settings, "PROM_ENABLED", False)
+        monkeypatch.setattr(settings, "PROM_TOKEN", "")
         adapter = PromAdapter(require_configured=False)
         with pytest.raises(PromNotConfiguredError):
             adapter.fetch_listing_status({})
@@ -100,7 +98,7 @@ class TestGetAdapter:
         assert isinstance(adapter, RozetkaAdapter)
 
     def test_prom_raises_lookup_error_when_not_configured(self, monkeypatch):
-        monkeypatch.setattr(settings, "PROM_ENABLED", False)
+        monkeypatch.setattr(settings, "PROM_TOKEN", "")
         with pytest.raises(LookupError):
             get_adapter("prom")
 

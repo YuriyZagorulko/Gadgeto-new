@@ -207,13 +207,22 @@ class TestGetAdapter:
         assert adapter.channel_code == "rozetka"
 
     def test_unknown_channel_raises(self):
+        """Only codes with no registered adapter raise LookupError.
+
+        "prom" used to be listed here because it had no adapter; it is now a
+        real feed channel, so it resolves to PromAdapter and must NOT raise.
+        """
         import pytest
+        from app.channels.base import RozetkaAdapter
+        from app.channels.prom.api import PromAdapter
+
         with pytest.raises(LookupError):
             get_adapter("nonexistent")
         with pytest.raises(LookupError):
-            get_adapter("prom")
-        with pytest.raises(LookupError):
             get_adapter("amazon")
+        # Registered feed channels resolve instead of raising.
+        assert isinstance(get_adapter("prom"), PromAdapter)
+        assert isinstance(get_adapter("rozetka"), RozetkaAdapter)
 class TestBulkResolveMaps:
     """Tests for RozetkaAdapter.resolve_from_bulk_maps() — pure dict lookup, no HTTP."""
 

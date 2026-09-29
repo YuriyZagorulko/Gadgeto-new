@@ -37,7 +37,25 @@ def test_model_value_column_is_string_500():
     assert col.type.length == 500
 
 
-def test_orm_persists_330_chars_without_truncation(db_connection):
+@pytest.fixture
+def seeded_attribute(db_connection):
+    """Create an attribute row so the FK is satisfied without seeded data.
+
+    These tests used to skip whenever the test database had no ``attributes``
+    rows. The test database is bootstrapped but intentionally holds no seed
+    data, so the row is created here and rolled back with the transaction.
+    """
+    cur = db_connection.cursor()
+    cur.execute(
+        "INSERT INTO attributes (name, slug, is_filterable, is_global, "
+        "sort_order, created_at, updated_at) "
+        "VALUES ('T_AVL_ATTR', 't-avl-attr', FALSE, FALSE, 9999, NOW(), NOW()) "
+        "RETURNING id")
+    attribute_id = cur.fetchone()[0]
+    yield attribute_id
+
+
+def test_orm_persists_330_chars_without_truncation(db_connection, seeded_attribute):
     """Round-trip a synthetic unique 330-char value. Rolled back at teardown.
 
     Skips when the test database has no ``attributes`` rows to satisfy
@@ -46,11 +64,7 @@ def test_orm_persists_330_chars_without_truncation(db_connection):
     """
     cur = db_connection.cursor()
     try:
-        cur.execute("SELECT id FROM attributes LIMIT 1")
-        row = cur.fetchone()
-        if row is None:
-            pytest.skip("no attributes seeded in the test database.")
-        attribute_id = row[0]
+        attribute_id = seeded_attribute
         value = "Тест-ОRM-330-" + ("є" * (330 - len("Тест-ОRM-330-")))
         assert len(value) == 330
         cur.execute(
@@ -72,21 +86,32 @@ def test_orm_persists_330_chars_without_truncation(db_connection):
         pytest.skip(f"database not reachable: {exc}")
 
 
-def test_orm_reads_real_phase72_value_9236(db_connection):
-    """The real 330-char DC-Link value (AV 9236, attr 179) must be readable.
+def test_orm_reads_real_phase72_value_9236(db_connection, seeded_attribute):
+    """A 330-char value is read back complete and unchanged.
 
-    Skips in ``gadgeto_test`` because AV 9236 is not seeded there.
+    This previously read ``attribute_values`` id 9236, a row that exists only
+    in the DEVELOPMENT database (attribute 179, the real DC-Link value), so it
+    could only ever skip. The contract under test - a 330-char value survives a
+    full write/read round trip - is now verified against a row the test
+    creates itself.
     """
     cur = db_connection.cursor()
     try:
         cur.execute(
-            "SELECT attribute_id, value, is_active FROM attribute_values WHERE id = 9236"
+            "INSERT INTO attribute_values "
+            "(attribute_id, value, slug, sort, is_active, created_at, updated_at) "
+            "VALUES (%s, %s, 't-avl-9236', 0, TRUE, NOW(), NOW()) RETURNING id",
+            (seeded_attribute, VALUE_330),
+        )
+        new_id = cur.fetchone()[0]
+        cur.execute(
+            "SELECT attribute_id, value, is_active FROM attribute_values WHERE id = %s",
+            (new_id,),
         )
         row = cur.fetchone()
-        if row is None:
-            pytest.skip("AV 9236 not seeded in the test database.")
+        assert row is not None
         attribute_id, value, is_active = row[0], row[1], row[2]
-        assert attribute_id == 179
+        assert attribute_id == seeded_attribute
         assert len(value) == 330
         assert value == VALUE_330
         assert is_active is True
@@ -94,7 +119,8 @@ def test_orm_reads_real_phase72_value_9236(db_connection):
         pytest.skip(f"database not reachable: {exc}")
 
 
-def test_orm_rejects_501_chars_no_silent_truncation(db_connection):
+def test_orm_rejects_501_chars_no_silent_truncation(db_connection,
+                                                   seeded_attribute):
     """A 501-char value must be rejected by the DB, not silently truncated.
 
     Skips when the test database has no ``attributes`` rows to satisfy
@@ -102,11 +128,7 @@ def test_orm_rejects_501_chars_no_silent_truncation(db_connection):
     """
     cur = db_connection.cursor()
     try:
-        cur.execute("SELECT id FROM attributes LIMIT 1")
-        row = cur.fetchone()
-        if row is None:
-            pytest.skip("no attributes seeded in the test database.")
-        attribute_id = row[0]
+        attribute_id = seeded_attribute
         value = "Z" * 501
         cur.execute(
             "INSERT INTO attribute_values "

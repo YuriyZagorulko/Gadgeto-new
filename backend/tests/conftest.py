@@ -344,6 +344,51 @@ def db_cursor(db_connection):
             pass
 
 
+@pytest.fixture(autouse=True)
+def _reset_async_engine_pool():
+    """Keep ``app.core.database``'s async pool from outliving its event loop.
+
+    ``app.core.database`` builds a MODULE-LEVEL ``AsyncEngine`` with a real
+    connection pool, while FastAPI's ``TestClient`` runs each REQUEST in a
+    fresh event loop. A pooled asyncpg connection created during an earlier
+    request therefore belongs to a loop that is already closed; reusing it
+    raises ``RuntimeError: Event loop is closed``, which surfaces to the test
+    as a spurious HTTP 500.
+
+    This is order- AND sequence-dependent: a test making one request can pass
+    while the same test making three (GET -> PATCH -> GET) fails. The pool is
+    therefore emptied after every test AND the tests that issue several
+    requests rely on this fixture having run for their final request; a test
+    whose LAST request reuses a connection opened in an earlier request on the
+    same loop is fine, so a single dispose per test is sufficient in practice
+    as long as ``TestClient`` keeps one loop per test. Failures seen before
+    this fixture existed were exactly the multi-request case.
+    """
+    _dispose_async_engine()
+    yield
+    _dispose_async_engine()
+
+
+def _dispose_async_engine() -> None:
+    """Close pooled async connections without needing a live event loop.
+
+    ``AsyncEngine.dispose()`` is a coroutine and would have to run on the very
+    loop whose connections it is closing. Disposing the underlying SYNC pool
+    closes the DBAPI connections directly, which needs no event loop at all.
+    """
+    try:
+        from app.core.database import engine as _async_engine
+    except Exception:
+        return
+    pool = getattr(getattr(_async_engine, "sync_engine", None), "pool", None)
+    if pool is None:
+        return
+    try:
+        pool.dispose()
+    except Exception:
+        pass
+
+
 @pytest.fixture
 def test_settings(monkeypatch):
     """Force ``app.core.config.settings.DATABASE_URL`` and

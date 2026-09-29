@@ -1,18 +1,3 @@
-import sys
-import types
-# Prevent app.core.database from loading (it requires asyncpg, but tests use psycopg2 URL).
-# Stub as a module with required attributes.
-if "app.core.database" not in sys.modules:
-    _db_stub = types.ModuleType("app.core.database")
-    _db_stub.engine = None
-    _db_stub.session_factory = None
-    _db_stub.metadata = None
-    async def _stub_get_session():
-        yield None
-    _db_stub.get_session = _stub_get_session
-    _db_stub.create_tables = lambda: None
-    _db_stub.drop_tables = lambda: None
-    sys.modules["app.core.database"] = _db_stub
 """Tests for the full Brand pipeline:
     DC-Link supplier brand → Internal Brand → Rozetka producer.
 
@@ -29,19 +14,10 @@ from pathlib import Path
 
 
 
-# =============================================================================
-# This is safe because payload tests don't need the real database connection.
-# =============================================================================
-
-import sys
-if "app.core.database" not in sys.modules:
-    # Create a minimal stub that prevents engine creation
-    class _DBStub:
-        pass
-    sys.modules["app.core.database"] = _DBStub()
-    sys.modules["app.core"] = type("AppCore", (), {})()
-    sys.modules["app"] = type("App", (), {})()
-
+# These tests load the modules under test directly from their file paths (see
+# the _load_* helpers below), so no package import -- and therefore no real
+# database engine -- is required. Nothing is stubbed into sys.modules: doing so
+# leaked a half-initialised "app" package into every later test in the session.
 import pytest
 
 
@@ -49,6 +25,7 @@ import pytest
 _BACKEND = Path(__file__).resolve().parents[1]
 _BRAND_EXTRACTOR_PATH = str(_BACKEND / "app/imports/brand_extractor.py")
 _RUNNER_PATH = str(_BACKEND / "app/imports/import_runner.py")
+_RESOLVER_PATH = str(_BACKEND / "app/imports/brand_resolver.py")
 _SEO_PATH = str(_BACKEND / "app/services/seo.py")
 _PAYLOAD_PATH = str(_BACKEND / "app/channels/rozetka/payload.py")
 
@@ -384,7 +361,12 @@ class TestRozetkaProducerPayload:
         assert payload["producer"]["id"] == 0
 
     def test_producer_omitted_when_no_brand(self):
-        """Product without brand → producer field NOT in payload."""
+        """Product without brand → canonical "Без бренда" producer.
+
+        The contract CHANGED: Rozetka requires a producer on every payload,
+        so a missing brand is emitted as the canonical "Без бренда" entry
+        rather than omitting the field.
+        """
         spec = importlib.util.spec_from_file_location("rozetka_payload2", _PAYLOAD_PATH)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
@@ -401,10 +383,11 @@ class TestRozetkaProducerPayload:
             "images": [{"url": "https://example.com/img.jpg"}],
         }
         payload, warnings = mod.build_create_payload(transformed, {})
-        assert "producer" not in payload
+        assert "producer" in payload
+        assert payload["producer"]["title"] == mod.ROZETKA_NO_BRAND_PRODUCER_TITLE
 
     def test_producer_empty_string_omitted(self):
-        """Brand = '' → producer field NOT in payload."""
+        """Brand = '' → canonical "Без бренда" producer (see above)."""
         spec = importlib.util.spec_from_file_location("rozetka_payload3", _PAYLOAD_PATH)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
@@ -421,7 +404,8 @@ class TestRozetkaProducerPayload:
             "images": [{"url": "https://example.com/img.jpg"}],
         }
         payload, warnings = mod.build_create_payload(transformed, {})
-        assert "producer" not in payload
+        assert "producer" in payload
+        assert payload["producer"]["title"] == mod.ROZETKA_NO_BRAND_PRODUCER_TITLE
 
     def test_producer_not_in_params(self):
         """Producer is NOT placed into params array."""
@@ -494,21 +478,46 @@ class TestImportRunnerBrandMatching:
     """Import runner must match brands case-insensitively."""
 
     def test_brand_matching_is_case_insensitive_in_source(self):
-        """Verify the SQL uses LOWER() for case-insensitive matching."""
-        runner_src = Path(_RUNNER_PATH).read_text()
-        assert "LOWER(name) = LOWER(%s)" in runner_src, \
+        """Verify the SQL uses LOWER() for case-insensitive matching.
+
+        The brand lookup moved out of ImportRunner into BrandResolver during
+        the Phase-5 refactor, so the SQL now lives in brand_resolver.py.
+        The contract (case-insensitive matching) is unchanged.
+        """
+        resolver_src = Path(_RESOLVER_PATH).read_text()
+        assert "LOWER(name) = %s" in resolver_src, \
             "Brand matching must use case-insensitive LOWER comparison"
 
     def test_brand_stripped_before_matching(self):
-        """Brand name is stripped of leading/trailing whitespace before matching."""
-        runner_src = Path(_RUNNER_PATH).read_text()
-        assert "brand_name = prod.brand.strip()" in runner_src or \
-               "brand_name.strip()" in runner_src
+        """Brand name is stripped of leading/trailing whitespace before matching.
+
+        Asserted on BEHAVIOUR rather than on a source substring: these tests
+        used to grep for a local variable name ("brand_name") that was later
+        renamed to "raw_brand", so they broke on a pure refactor.
+        """
+        from app.imports.brand_extractor import find_brand_in_name
+        from app.imports.brand_normalizer import normalize_brand
+
+        # A padded brand is stripped, so the resolver sees the same value as an
+        # unpadded one.
+        assert normalize_brand("  HP  ") == normalize_brand("HP")
+        assert find_brand_in_name("  HP  ") is None or \
+            find_brand_in_name("  HP  ") == find_brand_in_name("HP")
 
     def test_empty_brand_after_strip_not_queried(self):
-        """Empty brand (whitespace-only) is not sent to the database."""
-        runner_src = Path(_RUNNER_PATH).read_text()
-        assert "if brand_name:" in runner_src
+        """Empty brand (whitespace-only) is not sent to the database.
+
+        Behavioural: a whitespace-only brand normalises to empty, and the
+        resolver must not attempt a lookup for it.
+        """
+        from app.imports.brand_normalizer import normalize_brand
+        from app.imports.brand_resolver import (
+            BrandConfidence, BrandResolver, BrandSource,
+        )
+
+        assert normalize_brand("   ") is None  # blank brand normalises to nothing
+        assert BrandResolver(auto_create_brands=False).resolve(
+            "   ", BrandSource.VENDOR_FIELD, BrandConfidence.HIGH) is None
 
 
 # =============================================================================

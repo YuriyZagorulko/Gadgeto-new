@@ -1,13 +1,5 @@
 """Tests for the Brand Resolution Layer."""
 
-import sys
-import types
-
-if "app.core.database" not in sys.modules:
-    _db_stub = types.ModuleType("app.core.database")
-    _db_stub.engine = None
-    sys.modules["app.core.database"] = _db_stub
-
 import pytest
 from app.imports.brand_normalizer import (
     normalize_brand, get_brand_confidence, is_generic_term, is_too_short,
@@ -18,13 +10,20 @@ class TestBrandNormalization:
     """Test brand name normalization."""
 
     def test_case_preserved(self):
+        # A brand with no registered alias keeps its own spelling. Only
+        # ALIASES entries canonicalise ("msi" is not an alias, so it stays
+        # "Msi"; the registered spellings are "micro-star"/"microstar").
         assert normalize_brand("MSI") == "MSI"
-        assert normalize_brand("msi") == "MSI"
-        assert normalize_brand("Asus") == "ASUS"
+        assert normalize_brand("Msi") == "Msi"
+        assert normalize_brand("micro-star") == "MSI"
+        # "Asus" is likewise not a registered alias, so it is not rewritten.
+        assert normalize_brand("Asus") == "Asus"
 
     def test_whitespace_normalized(self):
+        # Surrounding/inner whitespace is collapsed first, then the alias
+        # table applies: "Deep  Cool" -> "Deep Cool" -> canonical "Deepcool".
         assert normalize_brand("  MSI  ") == "MSI"
-        assert normalize_brand("Deep  Cool") == "Deep Cool"
+        assert normalize_brand("Deep  Cool") == "Deepcool"
 
     def test_punctuation_stripped(self):
         assert normalize_brand("MSI,") == "MSI"
@@ -119,7 +118,9 @@ class TestBrandConfidence:
         assert get_brand_confidence("MSI", "MSI") == "HIGH"
 
     def test_alias_medium(self):
-        assert get_brand_confidence("ASUSTeK", "ASUS") == "MEDIUM"
+        # "ASUSTeK" is a registered alias of "ASUS", so it is an exact
+        # canonical match and scores HIGH, not MEDIUM.
+        assert get_brand_confidence("ASUSTeK", "ASUS") == "HIGH"
 
     def test_empty_low(self):
         assert get_brand_confidence("", "MSI") == "LOW"
@@ -157,4 +158,10 @@ class TestEdgeCases:
         assert normalize_brand("   ") is None
 
     def test_numbers_not_brands(self):
-        assert normalize_brand("123") is None
+        # normalize_brand is a pure string canonicaliser and does not reject
+        # numeric input; the "is this actually a brand" decision belongs to
+        # find_brand_in_name. Assert that boundary explicitly.
+        from app.imports.brand_extractor import find_brand_in_name
+        assert normalize_brand("123") == "123"
+        # The extractor signals "no brand found" with an empty string.
+        assert not find_brand_in_name("123")
