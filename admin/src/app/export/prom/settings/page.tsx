@@ -8,6 +8,7 @@ import {
   PageHeader, Button, Select, Input, LoadingState, ErrorState, useToast, Badge,
 } from '@/components/ui';
 import PromPricingTab from '../components/PromPricingTab';
+import PromExportSelectionTab from '../components/PromExportSelectionTab';
 
 type Setting = { id: number; key: string; value: string | null; is_secret: boolean };
 type SettingsResp = { items: Setting[] };
@@ -124,103 +125,15 @@ export default function PromSettingsPage() {
   const [finalExportRunId, setFinalExportRunId] = useState<number | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
-  // Product table state
-  const [rows, setRows] = useState<ProductRow[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
-  const [tableLoading, setTableLoading] = useState(false);
-  const [tableError, setTableError] = useState('');
-  const [q, setQ] = useState('');
-  const [appliedQ, setAppliedQ] = useState('');
-  const [catFilter, setCatFilter] = useState('');
-  const [stockFilter, setStockFilter] = useState('');
-  const [supFilter, setSupFilter] = useState('');
-  const [sort, setSort] = useState('');
-  const [categories, setCategories] = useState<CatOpt[]>([]);
-  const [catLoaded, setCatLoaded] = useState(false);
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [supLoaded, setSupLoaded] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const [pageInput, setPageInput] = useState('');
 
-  const pages = Math.max(1, Math.ceil(total / perPage));
-  const from = total === 0 ? 0 : (page - 1) * perPage + 1;
-  const to = Math.min(page * perPage, total);
-
-  // Load suppliers
-  useEffect(() => {
-    if (supLoaded || tab !== 'products') return;
-    api.get<{ items: Supplier[] }>('/suppliers?per_page=100')
-      .then((d) => { setSuppliers(d.items || []); setSupLoaded(true); })
-      .catch(() => setSupLoaded(true));
-  }, [tab, supLoaded]);
-
-  // Load categories
-  useEffect(() => {
-    if (catLoaded || tab !== 'products') return;
-    api.get<{ items: CatOpt[] }>('/categories?per_page=500')
-      .then((d) => { setCategories(d.items); setCatLoaded(true); })
-      .catch(() => { setCatLoaded(true); });
-  }, [tab, catLoaded]);
-
-  // Load products
-  useEffect(() => {
-    if (tab !== 'products') return;
-    setTableLoading(true); setTableError('');
-    const params: Record<string, string | number | undefined> = { page, per_page: perPage };
-    if (appliedQ) params.q = appliedQ;
-    if (catFilter) params.category_id = Number(catFilter);
-    if (stockFilter) params.stock_status = stockFilter;
-    if (supFilter) params.supplier_id = Number(supFilter);
-    if (sort) params.sort = sort;
-    api.get<ProductsResp>('/export/channels/prom/products' + qs(params))
-      .then((d) => { setRows(d.items); setTotal(d.total); })
-      .catch((e) => setTableError(e.message || 'Помилка завантаження'))
-      .finally(() => setTableLoading(false));
-  }, [tab, page, perPage, appliedQ, catFilter, stockFilter, supFilter, sort]);
-
-  const visibleIds = rows.map((r) => r.id);
-  const allPageSelected = visibleIds.length > 0 && visibleIds.every((i) => selectedIds.has(i));
-  const somePageSelected = visibleIds.some((i) => selectedIds.has(i));
-
-  const toggleSelect = (id: number) => {
-    setSelectedIds((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  };
-  const toggleSelectAllPage = () => {
-    setSelectedIds((prev) => {
-      const n = new Set(prev);
-      if (allPageSelected) { for (const i of visibleIds) n.delete(i); }
-      else { for (const i of visibleIds) n.add(i); }
-      return n;
-    });
-  };
-
-  const toggleSort = (field: string) => {
-    setSort((prev) => {
-      if (prev === field) return field + '_desc';
-      if (prev === field + '_desc') return '';
-      return field;
-    });
-    setPage(1);
-  };
-
-  const resetFilters = () => {
-    setQ(''); setAppliedQ(''); setCatFilter(''); setStockFilter(''); setSupFilter(''); setSort(''); setPage(1);
-  };
-
-  const hasActiveFilters = !!(appliedQ || catFilter || stockFilter || supFilter || sort);
-  const selectionCount = selectedIds.size;
-
-  const executeExport = async (ids?: number[]) => {
+  const executeExport = async () => {
     setExportErr('');
     setExporting(true);
     try {
-      const body: any = ids
-        ? { selection: { all_matching_filters: false, product_ids: ids } }
-        : { selection: { all_matching_filters: true } };
+      // Prom is a FEED channel: the browser selection is ignored and the feed
+      // re-derives its product set from the saved export configuration.
       const data = await api.post<{ run_id: number; status: string; total: number }>(
-        '/export/channels/prom/export', body);
+        '/export/channels/prom/export', { selection: { all_matching_filters: true } });
       setExportRunId(data.run_id);
       setConfirmAll(false);
       toast.push('success', `Експорт запущено: ${data.total} товарів (run #${data.run_id})`);
@@ -327,16 +240,6 @@ export default function PromSettingsPage() {
   const processedProg = progress.processed || 0;
   const pct = totalProg > 0 ? Math.round((processedProg / totalProg) * 100) : 0;
 
-  const SortHeader = ({ field, label, className = '' }: { field: string; label: string; className?: string }) => {
-    const active = sort === field || sort === field + '_desc';
-    const dir = sort === field ? 'asc' : sort === field + '_desc' ? 'desc' : null;
-    return (
-      <th className={'p-2 text-left text-xs text-gray-500 uppercase cursor-pointer hover:text-gray-700 select-none ' + className} onClick={() => toggleSort(field)}>
-        {label} {dir ? (dir === 'asc' ? '↑' : '↓') : ''}
-      </th>
-    );
-  };
-
   return (
     <div>
       <PageHeader title="Налаштування Prom.ua" />
@@ -439,124 +342,7 @@ export default function PromSettingsPage() {
       )}
 
       {tab === 'products' && (
-        <div className="bg-white rounded-lg border border-gray-200 p-6">
-          <h2 className="text-base font-semibold text-gray-900 mb-4">Товари для вибіркового експорту</h2>
-
-          <div className="flex flex-wrap gap-3 items-end mb-4">
-            <div><label className="block text-xs text-gray-500 mb-1">Пошук</label>
-              <Input value={q} onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { setAppliedQ(q); setPage(1); } }}
-                placeholder="SKU / назва" className="w-48" /></div>
-            <div><label className="block text-xs text-gray-500 mb-1">Постачальник</label>
-              <Select value={supFilter} onChange={(e) => { setSupFilter(e.target.value); setPage(1); }}>
-                <option value="">Усі</option>
-                {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </Select></div>
-            <div><label className="block text-xs text-gray-500 mb-1">Категорія</label>
-              <SearchableCategorySelect value={catFilter} options={categories} onChange={(id) => { setCatFilter(id); setPage(1); }} />
-            </div>
-            <div><label className="block text-xs text-gray-500 mb-1">Наявність</label>
-              <Select value={stockFilter} onChange={(e) => { setStockFilter(e.target.value); setPage(1); }}>
-                <option value="">Всі</option>
-                <option value="in_stock">В наявності</option>
-                <option value="out_of_stock">Немає</option>
-              </Select></div>
-            {hasActiveFilters && <Button variant="ghost" size="sm" onClick={resetFilters}>Скинути фільтри</Button>}
-          </div>
-
-          <div className="flex items-center gap-3 py-2 border-b border-gray-200">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={allPageSelected}
-                ref={(el) => { if (el) el.indeterminate = !allPageSelected && somePageSelected; }}
-                onChange={toggleSelectAllPage} className="rounded border-gray-300" />
-              Вибрати всі на сторінці
-            </label>
-            <span className="text-sm text-gray-600">Вибрано: <strong>{selectionCount}</strong></span>
-            {selectionCount > 0 && (
-              <button onClick={() => setSelectedIds(new Set())} className="text-xs text-blue-600 hover:underline">Очистити</button>
-            )}
-          </div>
-
-          {tableLoading ? <LoadingState label="Завантаження..." /> :
-           tableError ? <ErrorState message={tableError} /> : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-xs text-gray-500 uppercase bg-gray-50">
-                  <tr>
-                    <th className="w-8 p-2"></th>
-                    <SortHeader field="name" label="Назва" />
-                    <SortHeader field="sku" label="SKU" />
-                    <SortHeader field="category" label="Категорія" />
-                    <SortHeader field="supplier" label="Постачальник" />
-                    <SortHeader field="price" label="Ціна" className="text-right" />
-                    <SortHeader field="stock" label="Наявність" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {rows.length === 0 ? (
-                    <tr><td colSpan={8} className="p-4 text-center text-gray-400">Немає товарів</td></tr>
-                  ) : rows.map((r) => (
-                    <tr key={r.id} className="hover:bg-gray-50">
-                      <td className="p-2"><input type="checkbox" checked={selectedIds.has(r.id)}
-                        onChange={() => toggleSelect(r.id)} className="rounded border-gray-300" /></td>
-                      <td className="p-2 max-w-xs truncate" title={r.name}>{r.name || '—'}</td>
-                      <td className="p-2 text-xs font-mono max-w-24 truncate" title={r.sku}>{r.sku || '—'}</td>
-                      <td className="p-2 text-xs max-w-36 truncate">{r.category_name || '—'}</td>
-                      <td className="p-2 text-xs">{r.supplier_name || '—'}</td>
-                      <td className="p-2 text-right text-xs font-mono">{formatPrice(r.price)}</td>
-                      <td className="p-2">
-                        {r.stock_status === 'in_stock' ? <Badge tone="green">В наявності</Badge> : <Badge tone="red">Немає</Badge>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
-            <div className="text-sm text-gray-600">Показано {from}–{to} із {total.toLocaleString('uk-UA')}</div>
-            <div className="flex items-center gap-2">
-              <label className="text-xs text-gray-500">Показувати:</label>
-              <Select value={String(perPage)} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }}
-                className="w-20 text-sm">
-                {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
-              </Select>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
-            <button onClick={() => setPage(1)} disabled={page <= 1}
-              className="px-2 py-1 text-xs rounded border border-gray-200 hover:bg-gray-50 disabled:opacity-40">‹ Перша</button>
-            <button onClick={() => setPage(Math.max(1, page - 1))} disabled={page <= 1}
-              className="px-2 py-1 text-xs rounded border border-gray-200 hover:bg-gray-50 disabled:opacity-40">Попередня</button>
-            <span className="text-sm text-gray-600 mx-2">Сторінка</span>
-            <input type="text" inputMode="numeric" value={pageInput}
-              onChange={(e) => setPageInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const p = Math.max(1, Math.min(pages, parseInt(pageInput, 10) || 1));
-                  setPage(p);
-                  setPageInput('');
-                }
-              }}
-              onFocus={() => setPageInput(String(page))}
-              className="w-16 text-center rounded border border-gray-200 px-2 py-1 text-sm"
-              placeholder={String(page)} />
-            <span className="text-sm text-gray-600">з {pages}</span>
-            <button onClick={() => setPage(Math.min(pages, page + 1))} disabled={page >= pages}
-              className="px-2 py-1 text-xs rounded border border-gray-200 hover:bg-gray-50 disabled:opacity-40">Наступна</button>
-            <button onClick={() => setPage(pages)} disabled={page >= pages}
-              className="px-2 py-1 text-xs rounded border border-gray-200 hover:bg-gray-50 disabled:opacity-40">Остання ›</button>
-          </div>
-
-          <div className="flex justify-end mt-4 pt-4 border-t border-gray-200">
-            <Button onClick={() => executeExport([...selectedIds])}
-              disabled={selectionCount === 0 || exporting || !!exportRunId}>
-              {exporting || exportRunId ? 'Експорт...' : `Експортувати обрані товари (${selectionCount})`}
-            </Button>
-          </div>
-        </div>
+        <PromExportSelectionTab />
       )}
 
       <ConfirmModal

@@ -22,6 +22,7 @@ usable image simply gets no ``<picture>`` at all.
 import logging
 import os as std_os
 from datetime import datetime
+from typing import Optional
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 import psycopg2
@@ -100,7 +101,14 @@ def _fetch_feed_data(cur, channel_id: int, resolver: ChannelMappingResolver):
     )
     categories = {row["external_id"]: row["name"] for row in cur.fetchall()}
 
-    return categories, fetch_exportable_products(cur, channel_id)
+    # Persisted export selection: max product count + selected internal
+    # categories. Resolved here so the feed publishes exactly the set the admin
+    # preview shows. ``select_product_ids`` uses the same gates and the same
+    # canonical ORDER BY p.id, so the preview cannot drift from the feed.
+    from app.channels.prom.export_selection import select_product_ids
+    selected_ids = set(select_product_ids(cur, channel_id))
+
+    return categories, fetch_exportable_products(cur, channel_id, selected_ids)
 
 
 # Ordering used everywhere the catalogue is asked "which image comes first?".
@@ -146,13 +154,20 @@ def load_exportable_images(cur, product_ids: list[int]) -> dict[int, list[str]]:
     return images
 
 
-def fetch_exportable_products(cur, channel_id: int) -> list[dict]:
+def fetch_exportable_products(cur, channel_id: int,
+                             restrict_to_ids: Optional[set] = None) -> list[dict]:
     """Single source of truth for Prom.ua export gates, stock and pricing.
 
     Shared by the YML feed builder (``_build_xml`` via ``_fetch_feed_data``)
     and the bulk price/stock API push (``app.channels.prom.sync``) so the two
     automation paths can never drift apart: identical export gates, identical
     canonical stock rule, identical commission-aware pricing.
+
+    ``restrict_to_ids`` applies the persisted export selection (max products +
+    selected internal categories) to the feed only. It is a post-query filter on
+    the canonical ordering, so it can never change which product WINS the
+    DISTINCT ON tie-break — only which of those canonical rows are published.
+    The per-category quotas are already resolved by the caller.
     """
     # Fetch exportable products.  A product can belong to several internal
     # categories (many-to-many via product_categories); if more than one of
@@ -168,29 +183,30 @@ def fetch_exportable_products(cur, channel_id: int) -> list[dict]:
     # ``stock_qty > 0`` silently produced an EMPTY feed.  Availability is
     # therefore expressed through ``final_stock_quantity`` (in_stock →
     # quantity, otherwise 0) exactly like the Rozetka export path.
+    #
+    # The gates are NOT restated here: ``ELIGIBLE_JOINS`` / ``ELIGIBLE_PREDICATE``
+    # are the single canonical rule shared with ``export_selection`` (category
+    # counts, preview and ``select_product_ids``), so the feed, the admin preview
+    # and the category table can never disagree about what is exportable.  Prom
+    # publishes only purchasable offers, so a published-but-out-of-stock product
+    # is excluded here too.
+    from app.channels.prom.export_selection import ELIGIBLE_JOINS, ELIGIBLE_PREDICATE
     cur.execute(
-        """SELECT DISTINCT ON (p.id)
+        f"""SELECT DISTINCT ON (p.id)
                   p.id, p.sku, p.name, p.price, p.stock_qty, p.stock_status,
                   p.status AS product_status,
                   p.brand_id, b.name AS brand_name,
                   ccm.external_category_id, cec.name AS category_name
-           FROM products p
-           JOIN product_categories pc ON pc.product_id = p.id
-           JOIN channel_category_mappings ccm
-             ON ccm.internal_category_id = pc.category_id
-            AND ccm.channel_id = %s
-            AND ccm.status = 'accepted'
-           JOIN channel_external_categories cec
-             ON cec.channel_id = ccm.channel_id
-            AND cec.external_id = ccm.external_category_id
+           {ELIGIBLE_JOINS}
            LEFT JOIN brands b ON b.id = p.brand_id
-           WHERE p.is_active = TRUE
-             AND p.is_visible = TRUE
-             AND p.price > 0
+           WHERE{ELIGIBLE_PREDICATE}
            ORDER BY p.id""",
-        (channel_id,),
+        {"channel_id": channel_id},
     )
     products = [dict(r) for r in cur.fetchall()]
+
+    if restrict_to_ids is not None:
+        products = [p for p in products if p["id"] in restrict_to_ids]
 
     # Real image urls for the whole batch in ONE query (see
     # ``load_exportable_images``).  ``image_urls`` is an additive key: the

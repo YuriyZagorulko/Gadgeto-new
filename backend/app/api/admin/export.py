@@ -100,6 +100,126 @@ def set_rozetka_supplier_selection(code: str, body: dict, user=Depends(require_a
 
 
 
+@router.get("/export/channels/{code}/export/category-selection")
+def get_category_selection(code: str, user=Depends(require_admin)):
+    """Persisted Prom.ua export selection: max product count + categories.
+
+    Mirrors ``supplier-selection``: same storage (channel_settings key/value),
+    same ordering semantics (the stored list order IS the export order).
+    """
+    from app.channels.prom.export_selection import build_preview, load_selection
+
+    conn, cur = admin_cursor()
+    try:
+        channel = _resolve_channel(cur, code)
+        selection = load_selection(cur, channel["id"])
+        preview = build_preview(cur, channel["id"])
+        return {
+            "ok": True,
+            "limit": selection["limit"],
+            "selected": selection["category_ids"],
+            "preview": preview,
+        }
+    finally:
+        conn.close()
+
+
+@router.put("/export/channels/{code}/export/category-selection")
+def set_category_selection(code: str, body: dict, user=Depends(require_admin)):
+    """Persist the export limit and the ordered list of internal categories.
+
+    Duplicate ids are collapsed; the stored order is preserved and is the
+    order in which categories consume the export limit.
+    """
+    from app.channels.prom.export_selection import (
+        DEFAULT_LIMIT, build_preview, save_selection,
+    )
+
+    conn, cur = admin_cursor()
+    try:
+        channel = _resolve_channel(cur, code)
+        limit = body.get("limit", DEFAULT_LIMIT)
+        selected = body.get("selected", [])
+        if not isinstance(selected, (list, tuple)):
+            raise HTTPException(
+                status_code=422, detail="selected має бути масивом ідентифікаторів категорій")
+        try:
+            save_selection(cur, channel["id"], limit, selected)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        conn.commit()
+        preview = build_preview(cur, channel["id"])
+        return {"ok": True, "preview": preview}
+    finally:
+        conn.close()
+
+
+@router.get("/export/channels/{code}/export/selection-preview")
+def get_selection_preview(code: str, user=Depends(require_admin)):
+    """Allocation preview shown on the settings tab.
+
+    Uses the exact export gates and the exact deterministic ordering, so the
+    per-category numbers match what the feed will write.
+    """
+    from app.channels.prom.export_selection import build_preview
+
+    conn, cur = admin_cursor()
+    try:
+        channel = _resolve_channel(cur, code)
+        return {"ok": True, **build_preview(cur, channel["id"])}
+    finally:
+        conn.close()
+
+
+@router.get("/export/channels/{code}/export/selection-categories")
+def list_selection_categories(
+    code: str,
+    search: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=200),
+    sort_direction: str = Query("desc", pattern="^(asc|desc)$"),
+    sort_by: str = Query("exportable", pattern="^(exportable|total)$"),
+    user=Depends(require_admin),
+):
+    """Searchable, globally sorted category picker for the export selection.
+
+    Counts and ordering come from ONE database query over the COMPLETE dataset;
+    pagination is applied only AFTER that aggregation.  So both counts are true
+    across the whole catalogue and sorting is global — never an artefact of
+    which products happen to be on the current preview page.
+
+    Two independent, non-duplicated counts per category:
+      ``product_count`` ("Товарів")      — export-eligible: published AND in
+        stock (``ELIGIBLE_PREDICATE``), i.e. exactly what the Prom feed can
+        publish before the limit.
+      ``total_count`` ("Всего товарів")  — informational only: all products
+        assigned to the category regardless of stock/publication/mapping. It
+        never influences which products are exported.
+
+    Neither count is capped by the global export limit.
+    """
+    from app.channels.prom.export_selection import (
+        list_categories_global, load_selection,
+    )
+
+    conn, cur = admin_cursor()
+    try:
+        channel = _resolve_channel(cur, code)
+        cid = channel["id"]
+        selection = load_selection(cur, cid)
+
+        data = list_categories_global(
+            cur, cid,
+            search=search or "",
+            selected_ids=selection["category_ids"],
+            page=page, page_size=page_size,
+            direction=sort_direction, sort_by=sort_by,
+        )
+        return {"ok": True, "selected": selection["category_ids"], **data}
+    finally:
+        conn.close()
+
+
 @router.get("/export/channels/{code}")
 def get_channel(code: str, user=Depends(require_admin)):
     conn, cur = admin_cursor()
