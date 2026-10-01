@@ -1,19 +1,33 @@
-"""YUGCONTRACT content -> ``product_attributes`` integration.
+"""Regression contract for the YUGCONTRACT attribute data-loss defects.
 
-Covers the four things that are easy to get silently wrong:
+Two independent defects made YUGCONTRACT products carry almost no mapped
+attributes, and both are pinned here so they cannot silently return.
 
-* the join identity (content ``goods[].id`` -> the persisted price-feed ``id``,
-  never ``artikul`` / name / any fuzzy match);
-* supplier isolation (a parameter id resolves only through YUGCONTRACT's own
-  mapping rows; no cross-supplier fallback, nothing is ever created);
-* source-value identity (the feed text is matched verbatim, never normalized
-  into a new supplier row);
-* failure safety (a failed category fetch must not wipe existing attributes).
+Defect 1 — the content feed was never applied
+---------------------------------------------
+YUGCONTRACT splits its data in two: ``get-price`` (commercial fields) and
+``get-content-goods`` (``goods[].params[]`` — the real technical
+characteristics).  ``import_content`` existed, was fully unit-tested, and
+resolved parameters correctly, but NOTHING in the runtime pipeline ever called
+it.  A YUG product could therefore only ever receive the six fixed price-feed
+fields, so a product whose supplier page lists a dozen characteristics ended up
+with one or two attributes in the catalog.
 
-The resolver is driven through small in-memory doubles, so these tests need no
-database and no credentials.  A real verified excerpt of a live response is used
-for the product fixture, so the expectations are anchored to the real wire
-format rather than an invented one.
+Defect 2 — the price feed resolved attributes by NAME only
+-----------------------------------------------------------
+The price feed has stable per-field ids (``warranty``, ``country``, ``weight``,
+``volume``, ``line``, ``type``), but the importer passed only the name.  Once
+the content dictionary is synced, several DISTINCT content supplier attributes
+reuse those same names (numeric ids 20528/22605/23440/33908 for "Вага, кг",
+46817 for "Країна-виробник", 28870/34898/41877 for "Серія").  A name owned by
+more than one supplier entity is ambiguous by design, so name resolution
+correctly returned UNKNOWN_NAME — and warranty/country/weight/line silently
+stopped importing.  The fix is ID-first resolution, which the mapping-domain
+identity rule already mandates.
+
+These tests are DB-free: they drive the real resolver and the real importer
+against small in-memory doubles, so they run in CI and pin the behaviour
+rather than the current data.
 """
 
 import os
@@ -21,9 +35,20 @@ import os
 import pytest
 
 BACKEND = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODULE = os.path.join(BACKEND, "app", "imports",
-                      "yugcontract_content_import.py")
 
+from app.imports.attribute_processor import (
+    ATTR_UNKNOWN_NAME,
+    process_attribute,
+    set_db_resolver,
+)
+from app.imports.import_stats import ImportStats
+from app.imports.importer_service import CONTENT_IMPORT_SUPPLIERS
+from app.imports.mapping_resolver import MappingResolver
+from app.imports.yugcontract import (
+    ATTRIBUTE_FIELDS,
+    YUGContractError,
+    YUGContractImporter,
+)
 from app.imports.yugcontract_content_import import (
     SUPPLIER_ID,
     ContentImportStats,
@@ -33,7 +58,82 @@ from app.imports.yugcontract_content_import import (
     resolve_good,
     write_product_content,
 )
-from app.imports.yugcontract import YUGContractError
+
+pytestmark = pytest.mark.unit
+MODULE = os.path.join(BACKEND, "app", "imports",
+                      "yugcontract_content_import.py")
+
+
+# --------------------------------------------------------------------------
+# The DEFENDER SoundBar Z11, verbatim from supplier_products.raw_json
+# (products.id = 130729, supplier_sku = 65311).  Using the real persisted
+# payload anchors the expectations to real data, not an invented fixture.
+# --------------------------------------------------------------------------
+DEFENDER_ITEM = {
+    "cat_top": "АКСЕСУАРНІ ГРУПИ", "cat_2l": "IT аксесуари",
+    "cat": "Акустика", "cat_id": 252, "cat_top_id": 388,
+    "brand": "DEFENDER", "id": "7191282", "artikul": "65311",
+    "barcode": "4745091891446",
+    "name": "IT/sp DEFENDER (65311) SoundBar Z11, 6 Вт, USB, білий",
+    "name_ukr": "Комп.Акустика DEFENDER (65311) SoundBar Z11, 6 Вт, USB, білий",
+    "type": "Новий", "price": 311, "price_scu": 311, "rrp": 358,
+    "status_code": 1, "qty_main": 3, "status_region_1": 1, "qty_region_1": 3,
+    "warranty": "6 місяців", "country": "China", "ukt": "8518220090",
+    "weight": 0.472, "weight_scu": 0.472, "volume": 0.002112,
+    "line": "SoundBar Z11",
+    "descr": "Кількість каналів: 2.0\r\nВихідна потужність (RMS): 6 Вт",
+    "photo": "https://b2b.yugcontract.ua/fileslibrary/products/1815719/3668492.jpg",
+    "photo_b": "https://b2b.yugcontract.ua/fileslibrary/products/1815719/3668489.jpg",
+    "exclusive": 0,
+}
+
+DEFENDER_CATEGORIES = [{"id": 252, "name": "Акустика", "parent_id": 484}]
+
+
+def _resolver_double(**overrides) -> MappingResolver:
+    """A MappingResolver built without touching the database."""
+    r = MappingResolver.__new__(MappingResolver)
+    r.supplier_code = "yugcontract"
+    r.attrs = {}
+    r.values = {}
+    r.cats = {}
+    r.attrs_by_ext = {}
+    r.values_by_ext = {}
+    r.cats_by_ext = {}
+    r._ambiguous_attrs = set()
+    r._ambiguous_values = set()
+    for key, value in overrides.items():
+        setattr(r, key, value)
+    return r
+
+
+def _content_resolver(attrs=None, values=None, by_category=None):
+    """Resolver double for the content (params[].id) path.
+
+    Uses the real ``YugContentResolver`` shape so ``resolve_good`` exercises
+    the production methods rather than a hand-rolled imitation.
+    """
+    r = YugContentResolver.__new__(YugContentResolver)
+    r.attr_by_ext = dict(attrs or {})
+    r.attr_by_ext_category = dict(by_category or {})
+    r.value_map = dict(values or {})
+    r.loaded = True
+    return r
+
+
+def _defender_product(resolver):
+    set_db_resolver(resolver)
+    try:
+        imp = YUGContractImporter.__new__(YUGContractImporter)
+        imp.stats = ImportStats()
+        imp.resolver = resolver
+        imp._seen_skus = set()
+        imp._internal_cat_cache = {}
+        return imp._normalize_item(
+            DEFENDER_ITEM, {252: "Акустика"}, DEFENDER_CATEGORIES)
+    finally:
+        set_db_resolver(None)
+
 
 # Real, verified product from the live feed (memory card, category 51).
 REAL_GOOD = {
@@ -444,3 +544,282 @@ class TestMultipleValuesPerAttribute:
         assert write_product_content(cur, 1, [(100, 1001, "V10")]) == 1
         assert sum(1 for s, _ in cur.statements
                    if s.startswith("INSERT")) == 1
+
+
+# ======================================================================
+# Defect 1 — the content pass must be part of the runtime pipeline
+# ======================================================================
+class TestContentImportIsWired:
+    """`import_content` existed and passed every unit test while no runtime
+    code path ever reached it.  These pin the wiring itself."""
+
+    def test_yugcontract_is_registered_for_a_content_pass(self):
+        assert "yugcontract" in CONTENT_IMPORT_SUPPLIERS
+
+    def test_registered_target_is_a_callable_orchestrator(self):
+        module_path, func_name = CONTENT_IMPORT_SUPPLIERS[
+            "yugcontract"].split(":")
+        module = __import__(f"app.imports.{module_path}", fromlist=[func_name])
+        assert callable(getattr(module, func_name))
+
+    def test_the_pipeline_actually_invokes_the_content_pass(self):
+        service = open(
+            os.path.join(BACKEND, "app", "imports", "importer_service.py"),
+            encoding="utf-8").read()
+        assert "content_stats = _run_content_import(" in service, \
+            "run_full_import must call the content pass"
+        # ...and only AFTER the price products are persisted, because the
+        # content join needs supplier_products.product_id to exist.
+        assert service.index("runner.finalize()") < \
+            service.index("content_stats = _run_content_import(")
+
+    def test_content_failure_cannot_fail_the_price_import(self):
+        """A content error is reported to import_logs, never raised."""
+        service = open(
+            os.path.join(BACKEND, "app", "imports", "importer_service.py"),
+            encoding="utf-8").read()
+        body = service.split("def _run_content_import", 1)[1]
+        body = body.split("\ndef ", 1)[0]
+        assert "except Exception" in body
+        assert "return None" in body
+
+
+# ======================================================================
+# Defect 2 — price-feed attributes must resolve ID-first
+# ======================================================================
+def _ambiguous_price_resolver(**attrs_by_ext):
+    """Reproduces the real post-content-sync resolver state.
+
+    'Вага, кг' is owned by four distinct content supplier attributes
+    (20528/22605/23440/33908) and 'Країна-виробник' by one (46817), so a name
+    lookup cannot pick one and MappingResolver marks the shared names
+    ambiguous — exactly as the live database does.
+    """
+    base = {
+        "warranty": {"internal_name": "Гарантія", "active": True,
+                     "sa_id": 1, "category_id": None},
+        "country": {"internal_name": "Країна-виробник", "active": True,
+                    "sa_id": 2, "category_id": None},
+    }
+    base.update(attrs_by_ext)
+    return _resolver_double(
+        attrs_by_ext=base,
+        # Internal category 69 "Комп'ютерні колонки" is the resolved target of
+        # supplier category 252 "Акустика" for this product in the live DB.
+        cats_by_ext={"252": {"internal_name": "Комп'ютерні колонки",
+                             "active": True, "category_id": 69}},
+        values={
+            ("Гарантійний термін", "6 місяців"): {
+                "value_name": "6 місяців", "active": True,
+                "sa_id": 1, "sav_id": 11},
+            # The live DB maps every country value (id 13954 = "China").
+            ("Країна-виробник", "China"): {
+                "value_name": "China", "active": True,
+                "sa_id": 2, "sav_id": 12},
+        },
+        _ambiguous_attrs={"Вага, кг", "Країна-виробник", "Серія"},
+    )
+
+
+class TestPriceFeedResolvesIdFirst:
+    def test_name_only_resolution_stays_unmapped(self):
+        """Pins WHY the bug happened: the name path is ambiguous by design."""
+        r = _ambiguous_price_resolver()
+        set_db_resolver(r)
+        try:
+            assert process_attribute("Країна-виробник", "China") is \
+                ATTR_UNKNOWN_NAME
+        finally:
+            set_db_resolver(None)
+
+    def test_external_id_resolves_despite_the_ambiguous_name(self):
+        r = _ambiguous_price_resolver()
+        set_db_resolver(r)
+        try:
+            assert process_attribute(
+                "Країна-виробник", "China",
+                supplier_attr_external_id="country",
+            ) == ("Країна-виробник", "China")
+        finally:
+            set_db_resolver(None)
+
+    def test_every_price_feed_field_carries_its_own_external_id(self):
+        """The feed field key IS the external_id — that identity must be used."""
+        assert set(ATTRIBUTE_FIELDS) == {
+            "warranty", "country", "weight", "volume", "line", "type"}
+
+
+class TestDefenderPriceAttributes:
+    def test_warranty_and_country_survive_the_ambiguous_names(self):
+        """End-to-end through the real importer on the real DEFENDER item.
+
+        'Країна-виробник' is exactly the attribute that silently broke: the
+        content feed publishes its own id 46817 under the same name.
+        """
+        mapped = dict(_defender_product(_ambiguous_price_resolver()).attributes)
+        assert mapped.get("Країна-виробник") == "China"
+        assert mapped.get("Гарантія") == "6 місяців"
+
+    def test_a_missing_mapping_does_not_break_the_other_attributes(self):
+        """One unmapped field must not discard its siblings."""
+        r = _ambiguous_price_resolver()
+        r.attrs_by_ext.pop("country")
+        mapped = dict(_defender_product(r).attributes)
+        assert mapped.get("Гарантія") == "6 місяців"
+        assert "Країна-виробник" not in mapped
+        assert "Вага" not in mapped
+
+
+# ======================================================================
+# Content resolution — the layer that already worked, kept honest
+# ======================================================================
+class TestContentAttributeResolution:
+    """A row needs BOTH a mapped attribute and a mapped value, so these use
+    'Колір'/'Чорний' — mapped in the live DB (param 628 -> internal 168)."""
+
+    def test_supplier_attribute_resolves_by_param_id(self):
+        r = _content_resolver(attrs={"628": 168},
+                              values={("628", "Чорний"): 5001})
+        out = resolve_good(r, {"id": "1", "params": [
+            {"id": 628, "name": "Колір", "value": "Чорний"}]}, product_id=9)
+        assert out.rows[0][0] == 168
+        assert out.params_unmapped == 0
+
+    def test_existing_internal_attribute_is_reused_not_duplicated(self):
+        """The resolver returns the existing id; it never creates one."""
+        r = _content_resolver(attrs={"628": 168},
+                              values={("628", "Чорний"): 5001})
+        out = resolve_good(r, {"id": "1", "params": [
+            {"id": 628, "name": "Колір", "value": "Чорний"}]}, product_id=9)
+        assert [row[0] for row in out.rows] == [168]
+
+    def test_category_specific_mapping_wins_over_supplier_wide(self):
+        r = _content_resolver(attrs={"628": 168},
+                              values={("628", "Чорний"): 5001},
+                              by_category={"628": {69: 999}})
+        scoped = resolve_good(r, {"id": "1", "params": [
+            {"id": 628, "name": "Колір", "value": "Чорний"}]},
+            product_id=9, internal_category_id=69)
+        default = resolve_good(r, {"id": "1", "params": [
+            {"id": 628, "name": "Колір", "value": "Чорний"}]},
+            product_id=9, internal_category_id=1234)
+        assert scoped.rows[0][0] == 999
+        assert default.rows[0][0] == 168
+
+    def test_category_specific_mapping_wins_even_over_the_default_value(self):
+        """Scoped attribute id and the value map stay independent."""
+        r = _content_resolver(attrs={"628": 168},
+                              values={("628", "Чорний"): 5001},
+                              by_category={"628": {69: 999}})
+        out = resolve_good(r, {"id": "1", "params": [
+            {"id": 628, "name": "Колір", "value": "Чорний"}]},
+            product_id=9, internal_category_id=69)
+        assert out.rows == [(999, 5001, "Чорний")]
+
+    def test_mapped_value_is_persisted_with_its_internal_id(self):
+        r = _content_resolver(attrs={"628": 168},
+                              values={("628", "Чорний"): 5001})
+        out = resolve_good(r, {"id": "1", "params": [
+            {"id": 628, "name": "Колір", "value": "Чорний"}]}, product_id=9)
+        assert out.rows[0][1] == 5001
+        assert out.rows[0][2] == "Чорний"
+
+    def test_multi_value_attribute_is_kept_as_one_value(self):
+        """'mini Jack 3.5 mm, USB' is ONE value, not two rows."""
+        r = _content_resolver(attrs={"37685": 173},
+                              values={("37685", "mini Jack 3.5 mm, USB"): 7})
+        out = resolve_good(r, {"id": "1", "params": [
+            {"id": 37685, "name": "Інтерфейс",
+             "value": "mini Jack 3.5 mm, USB", "is_multiple": True}]},
+            product_id=9)
+        assert len(out.rows) == 1
+        assert out.rows[0][2] == "mini Jack 3.5 mm, USB"
+
+    def test_one_unmapped_param_does_not_break_the_others(self):
+        r = _content_resolver(attrs={"628": 168},
+                              values={("628", "Чорний"): 5001})
+        out = resolve_good(r, {"id": "1", "params": [
+            {"id": 33591, "name": "Кількість каналів", "value": "2.0"},
+            {"id": 628, "name": "Колір", "value": "Чорний"},
+            {"id": 42736, "name": "Зовнішній підсилювач", "value": "Немає"},
+        ]}, product_id=9)
+        assert [row[0] for row in out.rows] == [168]
+        assert out.params_unmapped == 2
+
+
+# ======================================================================
+# Persistence safety — the content pass must not wipe the price feed
+# ======================================================================
+class TestContentPersistenceIsNonDestructive:
+    def test_write_never_deletes_the_whole_product(self):
+        """The content pass must not wipe the price-feed attributes.
+
+        A blanket DELETE would destroy 'Гарантія'/'Стан' — written by the price
+        feed into the same table — for every product the content feed does not
+        fully re-cover.
+        """
+        cur = RecordingCursor()
+        write_product_content(cur, 7, [(100, 1001, "Чорний"),
+                                       (200, 2001, "6 місяців")])
+        deletes = [s for s, _ in cur.statements if s.startswith("DELETE")]
+        assert len(deletes) == 1
+        assert "attribute_id = ANY" in deletes[0], \
+            "the refresh must be scoped to the attributes being written"
+
+    def test_scoped_refresh_targets_exactly_the_written_attributes(self):
+        cur = RecordingCursor()
+        write_product_content(cur, 7, [(100, 1001, "Чорний"),
+                                       (200, 2001, "6 місяців")])
+        _, params = [x for x in cur.statements if x[0].startswith("DELETE")][0]
+        assert params == (7, [100, 200])
+
+    def test_duplicate_attribute_ids_are_collapsed_in_the_refresh(self):
+        cur = RecordingCursor()
+        write_product_content(cur, 7, [(100, 1, "A"), (100, 2, "B")])
+        _, params = [x for x in cur.statements if x[0].startswith("DELETE")][0]
+        assert params[1] == [100]
+
+    def test_empty_resolution_deletes_nothing(self):
+        cur = RecordingCursor()
+        assert write_product_content(cur, 7, []) == 0
+        assert not any("DELETE" in s for s, _ in cur.statements)
+
+    def test_repeated_write_stays_idempotent_in_shape(self):
+        a, b = RecordingCursor(), RecordingCursor()
+        rows = [(100, 1001, "Чорний")]
+        write_product_content(a, 7, rows)
+        write_product_content(b, 7, rows)
+        assert [s for s, _ in a.statements] == [s for s, _ in b.statements]
+
+
+# ======================================================================
+# Other suppliers must be unaffected
+# ======================================================================
+class TestOtherSuppliersUnaffected:
+    def test_only_yugcontract_has_a_content_pass(self):
+        """The new pass is opt-in per supplier; no other importer is touched."""
+        assert list(CONTENT_IMPORT_SUPPLIERS) == ["yugcontract"]
+
+    def test_shared_resolver_is_untouched(self):
+        """The fix is importer-side; MappingResolver itself is unchanged."""
+        resolver_src = open(
+            os.path.join(BACKEND, "app", "imports", "mapping_resolver.py"),
+            encoding="utf-8").read()
+        assert 'NAME_FALLBACK_SUPPLIERS = frozenset({"dclink"})' in resolver_src
+
+    def test_dclink_and_itlink_still_resolve_by_name(self):
+        """Name-based resolution for ID-less suppliers must keep working."""
+        r = _resolver_double(
+            attrs={"Країна": {"internal_name": "Країна-виробник",
+                              "active": True, "sa_id": 1, "category_id": None}},
+            values={("Країна", "Україна"): {"value_name": "Україна",
+                                           "active": True, "sa_id": 1,
+                                           "sav_id": 1}},
+        )
+        set_db_resolver(r)
+        try:
+            assert process_attribute("Країна", "Україна") == \
+                ("Країна-виробник", "Україна")
+        finally:
+            set_db_resolver(None)
+

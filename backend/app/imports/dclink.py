@@ -43,17 +43,49 @@ PROTECTED_CORE_FIELDS = frozenset({
 })
 
 
-# Core warehouse IDs (from DC-Link API stocks endpoint)
-# 382 = Киев_Основной — main stock (in stock)
-# 67  = Харьков_Основной — main stock (in stock)
-# Other warehouses do NOT represent current physical availability:
-#   1000 = Ожидается (expected delivery)
-#   1001 = Под заказ (pre-order)
-#   12  = Харьков_КБТ (other)
-#   187 = Харьков_КБТ2 (other)
-#   203 = Trade In (other)
-#   396 = Стрый_Основной (other)
-MAIN_STOCK_WAREHOUSE_IDS = {382, 67}
+# ── DC-Link warehouse selection ─────────────────────────────────────────────
+# The ONLY DC-Link warehouse that may make a product in stock.
+#
+# Verified against the live DC-Link stock registry
+# (``GET https://cerebro.dclink.ua/stocks/{sid}``), which returns:
+#    12 = Харьков_КБТ                203 = Trade In
+#    67 = Харьков_Основной   ◀ ACTIVE 396 = Стрый_Основной
+#   187 = Харьков_КБТ2                404 = Корса_Киев          (Kyiv)
+#   526 = Хмельницкий_Основной        540 = Киев_Левый_Основной (Kyiv)
+#   1000 = Ожидается (expected)       1001 = Под заказ (pre-order)
+# plus the retired ``382 = Киев_Основной``, which DC-Link no longer
+# publishes and which no longer appears in any product payload.
+#
+# Gadgeto sells from Kharkiv only. Every other warehouse is excluded: both
+# Kyiv warehouses (404 Корса_Киев, 540 Киев_Левый_Основной, 382
+# Киев_Основной), Khmelnytskyi, Trade In, and the "expected" (1000) /
+# "pre-order" (1001) pseudo-warehouses. Stock in an excluded warehouse never
+# makes a product purchasable, and a product stocked ONLY in Kyiv is out of
+# stock.
+#
+# This is the single supplier-specific gate: every path that could turn a
+# product in stock — the ``available`` dict, its list form, and the
+# ``stocks`` fallback — filters through this allow-list, so no excluded
+# warehouse can re-enter availability on a later import.
+MAIN_STOCK_WAREHOUSE_IDS = frozenset({67})
+
+# DC-Link marks physical availability with a star run ('*'..'*****'), NOT a
+# numeric count. There is no per-warehouse quantity in the feed to sum or
+# pick from: availability is boolean and ``products.stock_qty`` stays 0.
+_STAR_PATTERN = re.compile(r'^\*+$')
+
+
+def _warehouse_id(raw) -> Optional[int]:
+    """Normalise a DC-Link warehouse identifier (int or numeric string)."""
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_active_warehouse(raw) -> bool:
+    """True when ``raw`` names a warehouse DC-Link stock may be sold from."""
+    return _warehouse_id(raw) in MAIN_STOCK_WAREHOUSE_IDS
 
 
 def _detect_in_stock(stocks, available=None) -> bool:
@@ -64,50 +96,44 @@ def _detect_in_stock(stocks, available=None) -> bool:
       available:     {warehouseID: availability} — primary availability indicator
       stocks_expected: {warehouseID: date} — upcoming deliveries
 
-    A product is considered in stock ONLY when at least one MAIN warehouse
-    (see MAIN_STOCK_WAREHOUSE_IDS) has a star-pattern value ('*'..'*****').
+    A product is in stock ONLY when the ACTIVE warehouse (67 =
+    Харьков_Основной — see ``MAIN_STOCK_WAREHOUSE_IDS``) carries the star
+    marker ('*'..'*****'). Availability reported by any other warehouse —
+    Kyiv above all — is ignored outright:
 
-    ``available`` determines stock status:
-      star pattern on warehouse 382 (Киев_Основной) or 67 (Харьков_Основной) → in stock
-      star pattern on other warehouses (1000, 1001, ...)                   → out of stock
-      empty list []                                                        → out of stock
-      absent/None                                                          → falls to stocks fallback below
+      star on 67 (Харьков_Основной)                        → in stock
+      star only on 382/404/540 (Kyiv), 526, 203, 1000, 1001 → out of stock
+      empty list []                                        → out of stock
+      absent/None                                           → stocks fallback
 
-    ``stocks`` contains warehouse IDs, NOT stock quantities.
-    The stocks fallback below is backward-compatibility only — it is NEVER
-    reached with current DC-Link API responses. It exists solely to preserve
-    behaviour for unit tests and hypothetical future API variants.
+    A present, non-empty ``available`` dict is authoritative for the whole
+    product: if the active warehouse is absent or blank inside it, the
+    product is out of stock and ``stocks`` is NOT consulted (that combination
+    is exactly "stock in Kyiv only"). Only an empty dict ``{}`` — which
+    carries no information at all — falls through to the ``stocks`` fallback,
+    and that fallback is filtered through the same allow-list so an
+    unqualified warehouse list can never resurrect excluded stock.
+
+    ``stocks`` holds warehouse IDs, not quantities.
     """
-    import re
-    _STAR_PATTERN = re.compile(r'^\*+$')
-
     if available is not None:
         if isinstance(available, dict):
-            has_any_value = False
-            for wid_str, val in available.items():
-                if val is not None and isinstance(val, str) and _STAR_PATTERN.match(val):
-                    try:
-                        wid = int(wid_str)
-                    except (ValueError, TypeError):
-                        continue
-                    if wid in MAIN_STOCK_WAREHOUSE_IDS:
+            # Non-empty dict = authoritative. Kharkiv decides, alone.
+            if available:
+                for wid_raw, val in available.items():
+                    if (isinstance(val, str) and _STAR_PATTERN.match(val)
+                            and _is_active_warehouse(wid_raw)):
                         return True
-                if val is not None and str(val).strip():
-                    has_any_value = True
-            # If dict has entries but none matched main warehouse: out of stock
-            if has_any_value:
                 return False
             # Empty dict {} falls through to stocks fallback (backward compat)
         elif isinstance(available, (list, tuple)):
-            return len(available) > 0
+            return any(_is_active_warehouse(w) for w in available)
 
     # ── Backward-compatibility fallback ─────────────────────────────────
-    # ``stocks`` values are warehouse IDs, NOT quantities.
-    # This fallback should NEVER trigger with current DC-Link data:
-    # every product response includes ``available``.
-    if not stocks:
-        return False
-    return any(isinstance(s, (int, float)) and s > 0 for s in stocks)
+    # ``stocks`` values are warehouse IDs, NOT quantities. They are still
+    # allow-listed, so a payload that omits ``available`` cannot promote a
+    # Kyiv / pre-order / expected warehouse into availability.
+    return any(_is_active_warehouse(s) for s in stocks or ())
 
 
 def _validate_attributes(raw_attributes, stats, sku, logger_prefix=""):

@@ -161,15 +161,29 @@ def test_upsert_images_urls_collected_before_execution():
 
 # ---------------------------------------------------------------------------
 # Stock detection tests
+#
+# Warehouse contract, verified against DC-Link's live ``/stocks/{sid}``
+# registry (which is what the constants below name):
+#   67  = Харьков_Основной   — the ONLY active warehouse
+#   382 = Киев_Основной       — retired Kyiv main (no longer published)
+#   404 = Корса_Киев          — Kyiv
+#   540 = Киев_Левый_Основной — Kyiv
+#   12/187 = Харьков_КБТ(2), 203 = Trade In, 396 = Стрый_Основной,
+#   526 = Хмельницкий_Основной, 1000 = Ожидается, 1001 = Под заказ
+# Gadgeto sells from Kharkiv only, so every other warehouse — Kyiv above all
+# — must be treated as out of stock.
 # ---------------------------------------------------------------------------
+
+DCLINK_KHARKIV = 67
+DCLINK_KYIV = (382, 404, 540)
+DCLINK_OTHER = (12, 187, 203, 396, 526, 1000, 1001)
 
 
 def test_detect_in_stock_true_for_positive_warehouse_ids():
-    """stocks=[382], [382, 1001] must all be in stock (fallback)."""
+    """Only Kharkiv (67) in the stocks fallback means in stock."""
     dclink = _load_module("dclink_stock", _DCLINK_PATH)
-    assert dclink._detect_in_stock([382]) is True
-    assert dclink._detect_in_stock([67]) is True
-    assert dclink._detect_in_stock([382, 1001]) is True
+    assert dclink._detect_in_stock([DCLINK_KHARKIV]) is True
+    assert dclink._detect_in_stock([DCLINK_KHARKIV, 1001]) is True
 
 
 def test_detect_in_stock_false_for_zero_empty_none():
@@ -196,14 +210,16 @@ def test_parse_products_in_stock_from_available():
 
     # Product with available dict — should be in stock regardless of stocks
     feed = [{"articul": "T1", "name": "Test 1",
-             "category_id": "11", "stocks": [382], "available": {"382": "*****"}}]
+             "category_id": "11", "stocks": [DCLINK_KHARKIV],
+             "available": {"67": "*****"}}]
     items = list(imp.parse_products(feed, {"11": "Тест"}))
     assert len(items) == 1
     assert items[0].in_stock is True
 
     # Product with available having star values — still in stock
     feed2 = [{"articul": "T2", "name": "Test 2",
-              "category_id": "11", "stocks": [382], "available": {"382": "*"}}]
+              "category_id": "11", "stocks": [DCLINK_KHARKIV],
+              "available": {"67": "*"}}]
     items2 = list(imp.parse_products(feed2, {"11": "Тест"}))
     assert items2[0].in_stock is True
 
@@ -213,16 +229,16 @@ def test_detect_in_stock_available_takes_priority():
     dclink = _load_module("dclink_priority", _DCLINK_PATH)
 
     # available present (non-empty) -> in stock, even without stocks
-    assert dclink._detect_in_stock([], {"382": "*"}) is True
-    assert dclink._detect_in_stock(None, {"382": "*****"}) is True
+    assert dclink._detect_in_stock([], {"67": "*"}) is True
+    assert dclink._detect_in_stock(None, {"67": "*****"}) is True
 
     # available present but empty -> fallback to stocks
-    assert dclink._detect_in_stock([382], {}) is True
+    assert dclink._detect_in_stock([DCLINK_KHARKIV], {}) is True
     assert dclink._detect_in_stock([], {}) is False
     assert dclink._detect_in_stock(None, {}) is False
 
     # available absent -> fallback to stocks (backward compat)
-    assert dclink._detect_in_stock([382]) is True
+    assert dclink._detect_in_stock([DCLINK_KHARKIV]) is True
     assert dclink._detect_in_stock([0]) is False
 def test_parse_products_marks_out_of_stock():
     """parse_products() must produce in_stock=False for stocks=[0]."""
@@ -266,11 +282,11 @@ def test_parse_products_marks_in_stock():
     imp.resolver = StubResolver()
 
     feed = [{"articul": "R80", "name": "Bloody R80",
-             "category_id": "11", "stocks": [382], "available": {"382": "*"}}]
+             "category_id": "11", "stocks": [DCLINK_KHARKIV], "available": {"67": "*"}}]
     items = list(imp.parse_products(feed, {"11": "Миші"}))
     assert len(items) == 1
     assert items[0].in_stock is True, \
-        "stocks=[1000] must be interpreted as in stock"
+        "available={'67': '*'} (Kharkiv) must be interpreted as in stock"
 
 
 def test_parse_products_no_name_fallback_for_unmapped():
@@ -298,50 +314,98 @@ def test_parse_products_no_name_fallback_for_unmapped():
     assert items == [], \
         "an unmapped category must never import through name matching"
     assert stats.skipped == 1
-def test_detect_in_stock_main_warehouse_only():
-    """Only main warehouses (382=Kyiv, 67=Kharkiv) determine in-stock."""
+def test_detect_in_stock_kharkiv_warehouse_only():
+    """Only Kharkiv (67) determines in-stock; Kyiv and the rest never do."""
     dclink = _load_module("dclink_star_only", _DCLINK_PATH)
 
-    # Main warehouse Kyiv (382) star -> in stock
-    assert dclink._detect_in_stock([382], {"382": "*"}) is True
-    assert dclink._detect_in_stock([382], {"382": "*****"}) is True
-    assert dclink._detect_in_stock([], {"382": "***"}) is True
+    # Active warehouse Kharkiv (67) star -> in stock
+    assert dclink._detect_in_stock([DCLINK_KHARKIV], {"67": "*"}) is True
+    assert dclink._detect_in_stock([DCLINK_KHARKIV], {"67": "*****"}) is True
+    assert dclink._detect_in_stock([], {"67": "***"}) is True
 
-    # Main warehouse Kharkiv (67) star -> in stock
-    assert dclink._detect_in_stock([67], {"67": "*"}) is True
-    assert dclink._detect_in_stock([67], {"67": "*****"}) is True
+    # Kyiv (382 retired main, 404 Корса_Киев, 540 Киев_Левый_Основной)
+    # -> out of stock even with the strongest star run
+    for kyiv in DCLINK_KYIV:
+        assert dclink._detect_in_stock([kyiv], {str(kyiv): "*****"}) is False
+        assert dclink._detect_in_stock([kyiv], {str(kyiv): "*"}) is False
 
-    # Both main warehouses -> in stock
+    # Every other non-Kharkiv warehouse -> out of stock even with stars
+    for other in DCLINK_OTHER:
+        assert dclink._detect_in_stock([other], {str(other): "*****"}) is False
+
+    # Kharkiv alongside a non-Kharkiv warehouse -> Kharkiv still decides
     assert dclink._detect_in_stock([382, 67], {"382": "*", "67": "**"}) is True
+    assert dclink._detect_in_stock([67, 1000], {"67": "***", "1000": "*"}) is True
+    assert dclink._detect_in_stock([540, 67, 1001], {"540": "*****", "67": "*",
+                                                          "1001": "*"}) is True
 
-    # Non-main warehouses -> out of stock even with stars
-    assert dclink._detect_in_stock([1000], {"1000": "*"}) is False
-    assert dclink._detect_in_stock([1000], {"1000": "*****"}) is False
-    assert dclink._detect_in_stock([1001], {"1001": "*"}) is False
-    assert dclink._detect_in_stock([1001], {"1001": "*****"}) is False
-    assert dclink._detect_in_stock([12], {"12": "*****"}) is False
-    assert dclink._detect_in_stock([187], {"187": "*****"}) is False
-    assert dclink._detect_in_stock([203], {"203": "*****"}) is False
-    assert dclink._detect_in_stock([396], {"396": "*****"}) is False
+    # No Kharkiv anywhere -> out of stock, however much Kyiv carries
+    assert dclink._detect_in_stock([382, 1001], {"382": "*****", "1001": "*"}) is False
 
-    # Main warehouse absent, non-main has star -> out of stock
+    # Active warehouse absent/blank while another warehouse has the star
+    # -> out of stock (this is the "stocked only in Kyiv" case)
+    assert dclink._detect_in_stock([382, 67], {"382": "", "67": ""}) is False
     assert dclink._detect_in_stock([382, 1001], {"382": "", "1001": "*****"}) is False
     assert dclink._detect_in_stock([67, 1000], {"67": "", "1000": "*****"}) is False
+    # Kharkiv blank but Kyiv stocked -> out of stock. The stocks list naming
+    # Kyiv must NOT be consulted once ``available`` answered authoritatively.
+    assert dclink._detect_in_stock([67, 382], {"67": "", "382": "*****"}) is False
 
-    # Main warehouse + non-main both have star -> in stock
-    assert dclink._detect_in_stock([382, 1001], {"382": "*****", "1001": "*****"}) is True
-    assert dclink._detect_in_stock([67, 1000], {"67": "***", "1000": "*"}) is True
-
-    # Numeric 0 value on main warehouse -> out of stock
-    assert dclink._detect_in_stock([382], {"382": 0}) is False
-
-    # Text values on main warehouse -> out of stock
-    assert dclink._detect_in_stock([382], {"382": "0"}) is False
-    assert dclink._detect_in_stock([382], {"382": "под заказ"}) is False
-    assert dclink._detect_in_stock([382], {"382": "очікується"}) is False
+    # Numeric / textual / empty values on the active warehouse -> out of stock
+    assert dclink._detect_in_stock([67], {"67": 0}) is False
+    assert dclink._detect_in_stock([67], {"67": "0"}) is False
+    assert dclink._detect_in_stock([67], {"67": "под заказ"}) is False
+    assert dclink._detect_in_stock([67], {"67": "очікується"}) is False
 
     # Empty list -> out of stock
+    assert dclink._detect_in_stock([DCLINK_KHARKIV], []) is False
     assert dclink._detect_in_stock([382], []) is False
+
+
+def test_detect_in_stock_kyiv_never_makes_a_product_in_stock():
+    """The whole Kyiv family is excluded, through every input shape.
+
+    Kyiv must never produce availability, whatever shape DC-Link sends the
+    warehouses in: the ``available`` dict, its list form, or the ``stocks``
+    fallback used when ``available`` is absent or an empty dict.
+    """
+    dclink = _load_module("dclink_kyiv_excluded", _DCLINK_PATH)
+
+    for kyiv in DCLINK_KYIV:
+        wid = str(kyiv)
+        # 1. available dict — sole, and mixed with other warehouses
+        assert dclink._detect_in_stock([kyiv], {wid: "*****"}) is False
+        assert dclink._detect_in_stock([kyiv, 1000], {wid: "*****", "1000": "*"}) is False
+        # 2. available as a list of warehouse IDs
+        assert dclink._detect_in_stock([kyiv], [kyiv]) is False
+        # 3. stocks fallback (available absent / empty dict)
+        assert dclink._detect_in_stock([kyiv], None) is False
+        assert dclink._detect_in_stock([kyiv], {}) is False
+
+    # Sanity: the same shapes for Kharkiv DO pass, so the assertions above
+    # are about the warehouse identity, not about the input shape.
+    assert dclink._detect_in_stock([DCLINK_KHARKIV], {"67": "*****"}) is True
+    assert dclink._detect_in_stock([DCLINK_KHARKIV], [DCLINK_KHARKIV]) is True
+    assert dclink._detect_in_stock([DCLINK_KHARKIV], None) is True
+    assert dclink._detect_in_stock([DCLINK_KHARKIV], {}) is True
+
+
+def test_detect_in_stock_does_not_sum_warehouses():
+    """Availability is boolean and warehouse-scoped — never a sum.
+
+    DC-Link's ``available`` carries a star run, not a count, so there is no
+    quantity to add up. The guard that matters is that a large Kyiv run plus
+    an empty Kharkiv entry stays out of stock: Kyiv volume must not leak into
+    availability by magnitude.
+    """
+    dclink = _load_module("dclink_no_sum", _DCLINK_PATH)
+
+    # Kyiv maxed out, Kharkiv empty -> still out of stock (no "10 + 0 = 10")
+    assert dclink._detect_in_stock([382, 67], {"382": "*****", "67": ""}) is False
+    # Kyiv maxed out, Kharkiv absent -> still out of stock
+    assert dclink._detect_in_stock([382], {"382": "*****"}) is False
+    # Kharkiv present, Kyiv empty -> in stock on Kharkiv alone
+    assert dclink._detect_in_stock([67, 382], {"67": "*", "382": ""}) is True
 
 
 def test_parse_products_pre_order_not_in_stock():
@@ -382,8 +446,183 @@ def test_parse_products_pre_order_not_in_stock():
 
 
 def test_detect_in_stock_ruijee_regression():
-    """Regression: Ruijee Reyee RG-ES05F must remain in stock.
-    available={"382": "*****"} is Kyiv main warehouse -> in stock."""
+    """Regression: a real DC-Link payload shape must still be read correctly.
+
+    Ruijee Reyee RG-ES05F arrived as ``available={"382": "*****"}``. Under the
+    old Kyiv-inclusive rule that meant "in stock"; DC-Link has since retired
+    warehouse 382, so the shape now describes a product stocked only outside
+    Kharkiv — which must be OUT of stock. The regression guarded here is the
+    parsing, not the verdict: the star run is still recognised, and it is the
+    warehouse identity that decides.
+    """
     dclink = _load_module("dclink_ruijee", _DCLINK_PATH)
-    assert dclink._detect_in_stock([382], {"382": "*****"}) is True
-    assert dclink._detect_in_stock([], {"382": "*****"}) is True
+
+    # Kyiv-only payload: recognised as a star run, but not sellable.
+    assert dclink._detect_in_stock([382], {"382": "*****"}) is False
+    assert dclink._detect_in_stock([], {"382": "*****"}) is False
+
+    # The same payload shape with the active warehouse is in stock — so the
+    # difference is genuinely the warehouse, not a broken star parser.
+    assert dclink._detect_in_stock([67], {"67": "*****"}) is True
+    assert dclink._detect_in_stock([], {"67": "*****"}) is True
+
+
+
+# ---------------------------------------------------------------------------
+# End-to-end: parse_products() verdicts for the four stock combinations
+# ---------------------------------------------------------------------------
+
+
+def _stocked_importer():
+    """A DCLinkImporter whose non-stock dependencies are stubbed out."""
+    dclink = _load_module("dclink_e2e_stock", _DCLINK_PATH)
+    imp = dclink.DCLinkImporter()
+    imp._pick_price = lambda item, category_path=None: 1000
+    imp._process_attributes = lambda raw, sku="", category_id=None: ([], [], [])
+
+    class StubResolver:
+        def resolve_category(self, external_id=None):
+            return "Тест Категорія" if external_id == "11" else None
+
+    imp.resolver = StubResolver()
+    return imp
+
+
+def _feed_item(**overrides):
+    item = {"articul": "STOCK-1", "name": "Stock Item", "category_id": "11"}
+    item.update(overrides)
+    return item
+
+
+def test_parse_products_case1_stock_in_both_uses_kharkiv_only():
+    """Kyiv + Kharkiv -> in stock on Kharkiv's star, Kyiv ignored entirely."""
+    imp = _stocked_importer()
+    feed = [_feed_item(stocks=[382, 67], available={"382": "*****", "67": "**"})]
+    (product,) = list(imp.parse_products(feed, {"11": "Тест"}))
+    assert product.in_stock is True
+
+    # Kyiv star count never influences the verdict: emptying Kharkiv while
+    # Kyiv is full flips it to False — Kyiv volume is not additive.
+    (both,) = list(imp.parse_products(
+        [_feed_item(stocks=[382, 67], available={"382": "*", "67": "*"})], {"11": "Тест"}))
+    (kyiv_only,) = list(imp.parse_products(
+        [_feed_item(stocks=[382, 67], available={"382": "*****", "67": ""})], {"11": "Тест"}))
+    assert both.in_stock is True
+    assert kyiv_only.in_stock is False
+
+
+def test_parse_products_case2_only_kyiv_is_out_of_stock():
+    """Stock only in Kyiv -> out of stock (the reported bug)."""
+    imp = _stocked_importer()
+    for kyiv in DCLINK_KYIV:
+        feed = [_feed_item(stocks=[kyiv], available={str(kyiv): "*****"})]
+        (product,) = list(imp.parse_products(feed, {"11": "Тест"}))
+        assert product.in_stock is False, f"warehouse {kyiv} (Kyiv) must not be sellable"
+
+
+def test_parse_products_case3_only_kharkiv_is_in_stock():
+    """Stock only in Kharkiv -> in stock."""
+    imp = _stocked_importer()
+    feed = [_feed_item(stocks=[DCLINK_KHARKIV], available={"67": "*"})]
+    (product,) = list(imp.parse_products(feed, {"11": "Тест"}))
+    assert product.in_stock is True
+
+
+def test_parse_products_case4_both_zero_is_out_of_stock():
+    """Neither warehouse stocked -> out of stock."""
+    imp = _stocked_importer()
+
+    # Empty available list (DC-Link's real out-of-stock shape)
+    (product,) = list(imp.parse_products(
+        [_feed_item(stocks=[0], available=[])], {"11": "Тест"}))
+    assert product.in_stock is False
+
+    # Explicitly blank/zero entries for both warehouses
+    (blanks,) = list(imp.parse_products(
+        [_feed_item(stocks=[382, 67], available={"382": "", "67": ""})], {"11": "Тест"}))
+    (zeros,) = list(imp.parse_products(
+        [_feed_item(stocks=[382, 67], available={"382": 0, "67": 0})], {"11": "Тест"}))
+    assert blanks.in_stock is False
+    assert zeros.in_stock is False
+
+
+def test_reimport_cannot_resurrect_kyiv_stock():
+    """A subsequent DC-Link import must not make Kyiv stock active again.
+
+    Kyiv is excluded at parse time, so ``NormalizedProduct.in_stock`` is False
+    for every Kyiv-only payload. The import runner turns that into
+    ``stock_status='out_of_stock'`` on every run, so re-importing the same
+    feed is stable and can never promote Kyiv.
+    """
+    imp = _stocked_importer()
+    kyiv_feed = [_feed_item(stocks=[382], available={"382": "*****"})]
+
+    first = [p.in_stock for p in imp.parse_products(kyiv_feed, {"11": "Тест"})]
+    second = [p.in_stock for p in imp.parse_products(kyiv_feed, {"11": "Тест"})]
+    third = [p.in_stock for p in imp.parse_products(kyiv_feed, {"11": "Тест"})]
+
+    assert first == second == third == [False]
+
+    # Even a feed advertising Kyiv in `stocks` with no `available` at all
+    # stays out of stock across repeated imports.
+    no_available = [_feed_item(stocks=[382, 404, 540])]
+    assert [p.in_stock for p in imp.parse_products(no_available, {"11": "Тест"})] == [False]
+
+
+def test_other_supplier_warehouse_behaviour_is_unchanged():
+    """The DC-Link warehouse allow-list must not leak into other suppliers.
+
+    BRAIN has its own stock rule — any positive quantity in any warehouse is
+    availability — and that must stay true, including for warehouse IDs that
+    DC-Link now treats as excluded.
+    """
+    dclink = _load_module("dclink_cross_supplier", _DCLINK_PATH)
+    brain_path = str(Path(__file__).resolve().parents[2] / "backend/app/imports/brain.py")
+    brain = _load_module("brain_cross_supplier", brain_path)
+
+    # DC-Link: warehouse 67 only.
+    assert dclink.MAIN_STOCK_WAREHOUSE_IDS == frozenset({67})
+
+    # BRAIN is unaffected: a positive quantity in ANY warehouse is in stock,
+    # including warehouses DC-Link now excludes.
+    brain_importer = brain.BrainImporter()
+    assert brain_importer._stock_qty_positive({"available": {"526": 3}}) is True
+    assert brain_importer._stock_qty_positive({"available": {"1000": 1}}) is True
+    assert brain_importer._stock_qty_positive({"available": {"67": 4}}) is True
+    assert brain_importer._stock_qty_positive({"available": {"67": 0}}) is False
+    assert brain_importer._stock_qty_positive({"stocks": [540]}) is True
+    assert brain_importer._stock_qty_positive({}) is False
+
+    # The allow-list stays DC-Link-local.
+    assert "MAIN_STOCK_WAREHOUSE_IDS" not in Path(brain_path).read_text()
+
+
+def test_canonical_in_stock_predicate_still_follows_stock_status():
+    """The canonical predicate is unchanged and remains the only gate.
+
+    Every consumer (storefront listing, Prom eligibility, Rozetka payload,
+    Google Merchant) reads ``products.stock_status``. Because the importer now
+    writes that column from a Kharkiv-only verdict, all of them agree without
+    any of them knowing about warehouses.
+    """
+    from app.api.v1.catalog_new import IN_STOCK_SQL
+    from app.channels.prom.export_selection import IN_STOCK_STATUS
+
+    assert IN_STOCK_SQL == "p.stock_status = 'in_stock'"
+    assert IN_STOCK_STATUS == "in_stock"
+
+    # The import runner's mapping is what connects the importer verdict to
+    # that column — one place, no per-consumer warehouse logic.
+    runner = Path(_RUNNER_PATH).read_text()
+    assert "stock_status = 'in_stock' if prod.in_stock else 'out_of_stock'" in runner
+
+    assert product.in_stock is False
+
+    # Explicitly blank/zero entries for both warehouses
+    (blanks,) = list(imp.parse_products(
+        [_feed_item(stocks=[382, 67], available={"382": "", "67": ""})], {"11": "Тест"}))
+    (zeros,) = list(imp.parse_products(
+        [_feed_item(stocks=[382, 67], available={"382": 0, "67": 0})], {"11": "Тест"}))
+    assert blanks.in_stock is False
+    assert zeros.in_stock is False
+

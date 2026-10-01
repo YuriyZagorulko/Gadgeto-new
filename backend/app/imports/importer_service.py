@@ -23,6 +23,95 @@ _STAGE_LABELS = {
 # Progress flush cadence (products) — lightweight, throttled DB updates.
 PROGRESS_EVERY = 20
 
+# Suppliers whose technical characteristics live in a SEPARATE content feed
+# that must be applied after the price products are persisted.  The content
+# import joins on the price-feed row (supplier_products.product_id), so it can
+# only run once the price import has written its products.  Keyed by supplier
+# code; an empty mapping means "price feed only, nothing extra to do".
+CONTENT_IMPORT_SUPPLIERS = {
+    "yugcontract": "yugcontract_content_import:import_content",
+}
+
+
+def _run_content_import(supplier_code: str, conn, job_id: int,
+                        progress=None) -> dict | None:
+    """Apply the supplier's technical-characteristics content feed.
+
+    Best-effort by design: the price products are ALREADY persisted when this
+    runs, so a content failure must never fail the import or roll back good
+    price data.  Errors are logged to ``import_logs`` and reported, never
+    swallowed silently.
+
+    Returns the content stats dict, or None when the supplier has no content
+    feed / the pass could not start.
+    """
+    target = CONTENT_IMPORT_SUPPLIERS.get(supplier_code)
+    if not target:
+        return None
+    module_path, func_name = target.split(":")
+    try:
+        import importlib
+
+        module = importlib.import_module(f"app.imports.{module_path}")
+        import_func = getattr(module, func_name)
+    except Exception as exc:
+        _log(conn, job_id, "ERROR",
+             f"Контент-імпорт {supplier_code}: модуль недоступний ({exc})")
+        return None
+
+    # The client is built by the supplier importer so the content pass reuses
+    # the SAME authenticated session/config as the price pass.
+    try:
+        from app.core.config import settings
+
+        if supplier_code == "yugcontract":
+            from app.imports.yugcontract import YUGContractClient
+
+            client = YUGContractClient(
+                api_url=settings.YUG_CONTRACT_API_URL,
+                auth_url=settings.YUG_CONTRACT_AUTH_URL,
+                user_key=settings.YUG_CONTRACT_KEY,
+                secret=settings.YUG_CONTRACT_SECRET,
+            )
+        else:
+            client = None
+    except Exception as exc:
+        _log(conn, job_id, "ERROR",
+             f"Контент-імпорт {supplier_code}: клієнт не створено ({exc})")
+        return None
+
+    def _on_progress(message: str) -> None:
+        # Keep the job alive: this pass can run for minutes over many
+        # categories and the heartbeat watchdog would otherwise kill the job.
+        try:
+            refresh_heartbeat(job_id)
+        except Exception:
+            pass
+        if progress:
+            try:
+                progress("finalizing", 0, 0, 0, 0, 0, 0, message)
+            except Exception:
+                pass
+
+    try:
+        _log(conn, job_id, "INFO",
+             f"Контент-імпорт {supplier_code}: завантаження технічних "
+             f"характеристик")
+        content_stats = import_func(client, progress=_on_progress)
+        as_dict = (content_stats.as_dict()
+                   if hasattr(content_stats, "as_dict") else dict(content_stats))
+        _log(conn, job_id, "INFO",
+             f"Контент-імпорт {supplier_code}: "
+             f"товарів оновлено {as_dict.get('products_updated', 0)}, "
+             f"атрибутів записано {as_dict.get('attributes_written', 0)}, "
+             f"без маппінгу {as_dict.get('params_unmapped', 0)}")
+        return as_dict
+    except Exception as exc:
+        _log(conn, job_id, "ERROR",
+             f"Контент-імпорт {supplier_code} не завершено: "
+             f"{type(exc).__name__}: {exc}")
+        return None
+
 
 def _failure_reason(result_stats: dict) -> str:
     """Build a short, human-readable cause for a FAILED import.
@@ -395,6 +484,26 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
             raise ImportCancelled()
 
         runner.finalize()
+
+        # ── Content pass: technical characteristics ─────────────────────────
+        # Runs AFTER the price products are persisted, because the content feed
+        # joins to them through supplier_products.product_id.  Best-effort: a
+        # failure here must never discard the price data already written.
+        content_stats = _run_content_import(
+            supplier_code, conn, job_id, progress=progress,
+        )
+        if content_stats:
+            stats.warnings.append(
+                f"Контент-імпорт: товарів оновлено "
+                f"{content_stats.get('products_updated', 0)}, атрибутів "
+                f"записано {content_stats.get('attributes_written', 0)}, "
+                f"без маппінгу {content_stats.get('params_unmapped', 0)}"
+            )
+        elif supplier_code in CONTENT_IMPORT_SUPPLIERS:
+            stats.warnings.append(
+                "Контент-імпорт не виконано — технічні характеристики "
+                "не оновлено (перегляньте журнал імпорту)"
+            )
 
         for w in runner.warnings:
             _log(conn, job_id, "WARNING", w)

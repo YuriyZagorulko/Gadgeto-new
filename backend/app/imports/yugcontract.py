@@ -145,6 +145,17 @@ DEFAULT_EXT_COLS = [
 # {feed_field: supplier_attribute_name}.  Values are mapped through the
 # shared attribute pipeline (DB-backed MappingResolver); unmapped names are
 # recorded in stats and skipped, exactly like the other importers.
+#
+# The mapping key (the price-feed field name) IS also the stable external_id of
+# the YUGCONTRACT supplier attribute, so it is passed to the resolver as
+# ``supplier_attr_external_id``.  Resolution is therefore ID-first, as required
+# by the mapping-domain identity rule.  Name-only resolution would break: the
+# content feed publishes several DIFFERENT supplier attributes that reuse these
+# same names (e.g. numeric ids 20528/22605/23440/33908 for "Вага, кг", 46817 for
+# "Країна-виробник", 28870/34898/41877 for "Серія").  A name shared by two
+# supplier entities is ambiguous by design, so once the content dictionary is
+# synced the name path returns UNKNOWN_NAME and warranty/country/weight/line
+# silently stop importing.
 ATTRIBUTE_FIELDS: Dict[str, str] = {
     "warranty": "Гарантійний термін",
     "country": "Країна-виробник",
@@ -972,16 +983,28 @@ class YUGContractImporter:
         images = _collect_images(item)
 
         # --- Attributes ------------------------------------------------------
-        raw_attrs = []
+        # The feed field key doubles as the supplier attribute external_id, so
+        # each entry carries it and resolves ID-first (see ATTRIBUTE_FIELDS).
+        raw_attrs_with_ids = []
         for feed_field, attr_name in ATTRIBUTE_FIELDS.items():
             value = item.get(feed_field)
             if value is not None and str(value).strip():
-                raw_attrs.append((attr_name, str(value).strip()))
+                raw_attrs_with_ids.append(
+                    (attr_name, str(value).strip(), feed_field)
+                )
 
-        raw_attrs = _validate_attributes(raw_attrs, self.stats, sku,
-                                         "YUGCONTRACT")
-        processed_attrs = self._process_attributes(raw_attrs, sku=sku,
-                                                   category_path=category_path)
+        raw_attrs = _validate_attributes(
+            [(name, value) for name, value, _ in raw_attrs_with_ids],
+            self.stats, sku, "YUGCONTRACT",
+        )
+        allowed = set(raw_attrs)
+        raw_attrs_with_ids = [
+            (name, value, ext) for name, value, ext in raw_attrs_with_ids
+            if (name, value) in allowed
+        ]
+        processed_attrs = self._process_attributes(
+            raw_attrs_with_ids, sku=sku, category_path=category_path
+        )
         merged_attrs = merge_attributes(processed_attrs)
         merged_list = list(merged_attrs.items())
 
@@ -1026,10 +1049,20 @@ class YUGContractImporter:
     ) -> List[Tuple[str, str]]:
         processed = []
         internal_cat_id = self._internal_category_id(category_path)
-        for attr_name, attr_value in raw_attributes:
+        for attr in raw_attributes:
+            # Accept both 2-tuples (name, value) and 3-tuples
+            # (name, value, supplier_attribute_external_id).  The price feed
+            # knows the external_id of every field it emits, so it is passed
+            # through to make resolution ID-first (see ATTRIBUTE_FIELDS).
+            if isinstance(attr, tuple) and len(attr) >= 3:
+                attr_name, attr_value, attr_ext_id = attr[:3]
+            else:
+                (attr_name, attr_value) = attr
+                attr_ext_id = None
             result = process_attribute(
                 attr_name, attr_value,
                 category_id=internal_cat_id,
+                supplier_attr_external_id=attr_ext_id or None,
             )
             if isinstance(result, tuple) and len(result) == 2:
                 processed.append(result)

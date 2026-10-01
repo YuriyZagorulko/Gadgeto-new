@@ -271,16 +271,30 @@ def write_product_content(cur, product_id: int,
                           *, replace: bool = True) -> int:
     """Write resolved rows to ``product_attributes`` for one product.
 
-    ``replace`` DELETEs the existing rows for this product first, mirroring the
-    shared runner's ``_upsert_attributes`` behaviour.  It is only ever called
-    for a product whose content response actually arrived: a failed or
-    incomplete fetch must never reach here, or it would wipe real data.
+    ``replace`` refreshes the attributes this pass is about to write, so a
+    re-import converges on the current feed instead of accumulating stale
+    duplicates.  The refresh is deliberately SCOPED to the attribute ids in
+    ``rows`` — it never issues a blanket ``DELETE ... WHERE product_id = ...``.
+
+    A blanket delete would be wrong here: the YUGCONTRACT price feed writes its
+    own rows into the same table (``Гарантія``/``Стан`` from the ``warranty`` and
+    ``type`` price fields) via ``ImportRunner._upsert_attributes``.  Wiping the
+    product on every content pass would destroy those price-feed attributes for
+    every product the content feed does not fully re-cover.  Scoping the delete
+    keeps the two feeds additive and keeps the pass idempotent.
+
+    A product with no resolved rows writes nothing and deletes nothing, so a
+    failed or empty content response can never wipe real data.
     """
     if not rows:
         return 0
     if replace:
+        attr_ids = sorted({int(attr_id) for attr_id, _, _ in rows})
         cur.execute(
-            "DELETE FROM product_attributes WHERE product_id=%s", (product_id,))
+            "DELETE FROM product_attributes WHERE product_id=%s"
+            " AND attribute_id = ANY(%s)",
+            (product_id, attr_ids),
+        )
     for attr_id, value_id, value_text in rows:
         cur.execute(
             """
