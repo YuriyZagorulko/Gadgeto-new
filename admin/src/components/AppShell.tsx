@@ -19,7 +19,18 @@ type NavItem = {
 };
 
 const navItems: NavItem[] = [
-  { href: '/dashboard', label: 'Панель керування', icon: '📊' },
+  {
+    // «Панель керування» is a parent section, not a page: it holds the
+    // original dashboard («Інформація») and the sales analytics
+    // («Статистика»). The group renderer below already highlights the parent
+    // when a child is active and auto-expands it on direct load/refresh.
+    label: 'Панель керування',
+    icon: '📊',
+    children: [
+      { href: '/dashboard/info', label: 'Інформація' },
+      { href: '/dashboard/analytics', label: 'Статистика' },
+    ],
+  },
   { href: '/products', label: 'Товари', icon: '📦' },
   { href: '/media', label: 'Медіа', icon: '🖼️' },
   {
@@ -105,6 +116,9 @@ const navItems: NavItem[] = [
 const LEGACY_LABELS: Record<string, string> = {
   '/imports': 'Імпорт — історія завдань',
   '/settings': 'Налаштування',
+  // /dashboard is now a redirect to /dashboard/info; if the header ever renders
+  // before the redirect resolves, keep showing the section name.
+  '/dashboard': 'Панель керування',
 };
 
 function isActivePath(href: string, pathname: string): boolean {

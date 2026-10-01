@@ -178,13 +178,13 @@ def checkout(req: CheckoutRequest, _db: tuple = Depends(get_connection_dep)):
     order_number = f"GDT-{secrets.token_hex(4).upper()}"
 
     cur.execute("""
-        INSERT INTO orders (number, user_id, buyer_name, email, phone, status, total_amount, subtotal_amount,
+        INSERT INTO orders (number, channel_code, user_id, buyer_name, email, phone, status, total_amount, subtotal_amount,
             shipping_amount, city_ref, warehouse_ref, warehouse_number, delivery_address, shipping_address_json,
             notes, payment_method, payment_status,
             first_source, first_medium, first_campaign, first_term, first_content, first_landing_page, first_gclid,
             last_source, last_medium, last_campaign, last_term, last_content, last_landing_page, last_gclid,
             created_at, updated_at)
-        VALUES (%s,%s,%s,%s,%s,'PENDING',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending',
+        VALUES (%s,'website',%s,%s,%s,%s,'PENDING',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending',
             %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,NOW(),NOW())
         RETURNING id
     """, (order_number, user["id"] if user else None, buyer_name, req.email, req.phone,

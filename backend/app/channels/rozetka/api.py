@@ -47,6 +47,22 @@ CODE_INVALID_CREDENTIALS = 5401
 CODE_ENTITY_NOT_FOUND = 1019
 CODE_MODEL_NOT_FOUND = 1404
 
+#: Query parameter that requests EVERY order type from ``GET /orders/search``.
+#:
+#: Rozetka exposes two similar-sounding parameters and confusing them is what
+#: hid our history:
+#:
+#:   ``type``   -- filter by ONE order type / status (a single selection)
+#:   ``types``  -- the collection selector; ``types=1`` means "all types"
+#:
+#: Omitting both is NOT the same as ``types=1``: verified live on 2026-09-30 the
+#: API then returns only the seller's OPEN orders.  The connected account holds
+#: 19 orders (2 open / 11 completed / 6 cancelled) and the default returned 2.
+#: The parameter is therefore always sent explicitly, and the singular ``type``
+#: is never sent alongside it.
+ORDER_TYPE_ALL_PARAM = "types"
+ORDER_TYPE_ALL_VALUE = 1
+
 
 class RozetkaApiError(Exception):
     """An error talking to the Rozetka Seller API.
@@ -470,3 +486,194 @@ class RozetkaApiClient:
         """GET /items/sell-statuses -- the documented status dictionary."""
         content = self._request("GET", "/items/sell-statuses") or {}
         return content.get("sellStatuses") or []
+
+    # - documented ORDER endpoints --------------------------------------
+    #
+    # Sourced from the official seller reference
+    # (https://api-seller.rozetka.com.ua/apidoc/, group "Orders"):
+    #
+    #   GET /orders/search          1.3 Пошук по замовленням
+    #   GET /orders/{id}            1.2 Деталі замовлення
+    #   GET /order-statuses/search  2   Пошук статусів
+    #
+    # NOTE: `/orders/search` paginates through the envelope's top-level `_meta`
+    # object (totalCount / pageCount / currentPage / perPage), which
+    # ``_check_envelope`` discards because it returns only `content`.  That is
+    # why the order methods below use ``_request_full`` instead of ``_request``.
+
+    def _request_full(self, method: str, path: str, *,
+                      params: dict | None = None) -> dict:
+        """Like :meth:`_request` but returns the WHOLE envelope.
+
+        The documented ``search`` endpoints carry their pagination block in a
+        top-level ``_meta`` sibling of ``content``; keeping the envelope intact
+        is what makes "fetch page N" possible at all.
+        """
+        attempt = 0
+        reauthenticated = False
+        last_exc: RozetkaApiError | None = None
+        while True:
+            try:
+                resp = self._http.request(
+                    method, f"{ROZETKA_API_URL}{path}",
+                    headers=self._headers(self._ensure_token()),
+                    params=params,
+                )
+                if resp.status_code in (401, 5401) and not reauthenticated:
+                    reauthenticated = True
+                    self._refresh_token()
+                    continue
+                resp.raise_for_status()
+                data = resp.json()
+                if not isinstance(data, dict) or "success" not in data:
+                    raise RozetkaApiError(
+                        f"Invalid response format from Rozetka for {method} {path}",
+                        error_type="server_5xx", retryable=True,
+                        status_code=resp.status_code)
+                if data.get("success"):
+                    return data
+                code = extract_api_code(data.get("errors"))
+                if code in (CODE_SESSION_EXPIRED, CODE_INVALID_CREDENTIALS) \
+                        and not reauthenticated:
+                    reauthenticated = True
+                    self._refresh_token()
+                    continue
+                if code in (CODE_ENTITY_NOT_FOUND, CODE_MODEL_NOT_FOUND):
+                    etype = "not_found"
+                elif code in (CODE_SESSION_EXPIRED, CODE_INVALID_CREDENTIALS):
+                    etype = "auth"
+                else:
+                    etype = "validation"
+                raise RozetkaApiError(
+                    envelope_message(
+                        data.get("errors"),
+                        "Rozetka returned error without description"),
+                    error_type=etype, retryable=False,
+                    status_code=resp.status_code, api_code=code,
+                    payload=data.get("errors"))
+            except RozetkaApiError as env_exc:
+                if (not reauthenticated and env_exc.error_type == "auth"
+                        and env_exc.api_code in (CODE_SESSION_EXPIRED,
+                                                 CODE_INVALID_CREDENTIALS)):
+                    reauthenticated = True
+                    self._refresh_token()
+                    continue
+                raise
+            except httpx.TimeoutException as exc:
+                last_exc = RozetkaApiError(
+                    f"Timeout request {method} {path}: {exc}",
+                    error_type="timeout", retryable=True)
+            except httpx.HTTPStatusError as exc:
+                status = exc.response.status_code
+                etype = ("rate_limit" if status == 429
+                         else "server_5xx" if status >= 500
+                         else "validation")
+                last_exc = RozetkaApiError(
+                    f"HTTP {status} from Rozetka on {method} {path}",
+                    error_type=etype, retryable=(etype != "validation"),
+                    status_code=status)
+            except httpx.RequestError as exc:
+                last_exc = RozetkaApiError(
+                    f"Network error {method} {path}: {exc}",
+                    error_type="network", retryable=True)
+            except ValueError as exc:
+                last_exc = RozetkaApiError(
+                    f"Invalid JSON from Rozetka on {method} {path}: {exc}",
+                    error_type="server_5xx", retryable=True)
+
+            if last_exc is None or not last_exc.retryable:
+                raise last_exc  # type: ignore[misc]
+            if attempt >= self._max_retries:
+                raise last_exc
+            attempt += 1
+            delay = self.BASE_RETRY_DELAY * (2 ** (attempt - 1))
+            delay += random.uniform(0, 0.3)
+            time.sleep(delay)
+
+    def search_orders(self, page: int = 1, created_from: str | None = None,
+                      created_to: str | None = None,
+                      status: int | None = None) -> tuple[list[dict], dict]:
+        """GET /orders/search -- one page of orders plus its ``_meta`` block.
+
+        ``created_from``/``created_to`` take the documented ``YYYY-MM-DD`` shape.
+        Sorting is left at the API's own default (``-id``, newest first).
+
+        ``types=1`` ("all orders") is sent EXPLICITLY.  Verified live on
+        2026-09-30: omitting it returns only the seller's OPEN orders, because
+        the API's implicit default is the open status group.  For the connected
+        seller account (19 orders: 2 open / 11 completed / 6 cancelled) the
+        default returned 2 rows and silently hid every completed sale and every
+        cancelled order, which is why historical orders "did not exist" for us.
+        Relying on an undocumented default is what caused the bug, so the
+        parameter is always sent.
+
+        Note the distinction that caused it: ``type`` filters by ONE
+        status/group, while ``types=1`` means "all types".  They are
+        contradictory, so only ``types`` is ever sent -- never both.
+
+        Returns ``(orders, meta)`` where ``meta`` is the documented
+        ``{totalCount, pageCount, currentPage, perPage}`` object.
+
+        NOTE: order lines are NOT returned for this account.  The rows carry
+        ``items_photos`` but no ``purchases``, and neither do
+        ``GET /orders/{id}``; ``/orders/{id}/purchases`` and ``/purchases/search``
+        both answer ``not_found``.  Orders are therefore imported with zero
+        items, and no line is ever reconstructed (see
+        :func:`~app.channels.rozetka.orders.normalize_rozetka_order`).
+        """
+        params: dict[str, Any] = {
+            "page": page,
+            ORDER_TYPE_ALL_PARAM: ORDER_TYPE_ALL_VALUE,
+        }
+        if created_from:
+            params["created_from"] = created_from
+        if created_to:
+            params["created_to"] = created_to
+        if status is not None:
+            params["status"] = status
+
+        envelope = self._request_full("GET", "/orders/search", params=params)
+        content = envelope.get("content") or {}
+        orders = [o for o in (content.get("orders") or []) if isinstance(o, dict)]
+        # `_meta` is nested INSIDE `content` on the real endpoint (verified
+        # live), not beside it. Reading it from the wrong level silently yields
+        # {}, which blinds pagination to pageCount/perPage.
+        meta = content.get("_meta") or envelope.get("_meta") or {}
+        return orders, meta if isinstance(meta, dict) else {}
+
+    def get_order_details(self, order_id: int) -> Optional[dict]:
+        """GET /orders/{id} -- one order (OrderModel), or ``None`` when absent.
+
+        The documented OrderModel carries order-level fields only (it has
+        ``items_photos``, not purchasable lines), so callers that need order
+        lines should page ``/orders/search`` instead of calling this per order.
+        """
+        try:
+            content = self._request("GET", f"/orders/{order_id}")
+        except RozetkaApiError as exc:
+            if exc.error_type == "not_found" or exc.api_code in (
+                    CODE_ENTITY_NOT_FOUND, CODE_MODEL_NOT_FOUND):
+                return None
+            raise
+        return content if isinstance(content, dict) else None
+
+    def get_order_statuses(self, status_group: int | None = None) -> list[dict]:
+        """GET /order-statuses/search -- the documented status dictionary.
+
+        Each row carries ``id``, ``name``/``name_uk``/``name_en`` and
+        ``status_group`` (1 - В обробці, 2 - Успішно завершені,
+        3 - Неуспішно завершені).
+        """
+        params: dict[str, Any] = {}
+        if status_group is not None:
+            params["status_group"] = status_group
+        content = self._request("GET", "/order-statuses/search", params=params) or {}
+        node = content.get("orderStatus")
+        if isinstance(node, dict):
+            rows = (node.get("statuses") or node.get("items")
+                    or node.get("list") or [])
+        elif isinstance(node, list):
+            rows = node
+        else:
+            rows = []
+        return [r for r in rows if isinstance(r, dict)]

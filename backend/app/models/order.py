@@ -13,9 +13,57 @@ class OrderStatus(str, Enum):
     CANCELLED = "cancelled"
     REFUNDED = "refunded"
 
+class OrderChannel(str, Enum):
+    """Canonical order-source discriminator (``orders.channel_code``).
+
+    Mirrors ``channels.code`` for the marketplace channels.  ``WEBSITE`` is the
+    Gadgeto storefront itself and is deliberately NOT a row in ``channels`` --
+    it is the absence of a marketplace, not a fourth marketplace.
+    """
+    WEBSITE = "website"
+    PROM = "prom"
+    ROZETKA = "rozetka"
+
+
+#: Internal statuses that represent a completed, countable sale.
+#:
+#: This is the SINGLE source of truth for "is this order revenue?" and is
+#: imported by the marketplace sync engines and (later) the analytics layer.
+#:
+#: It is derived from the existing application convention, not invented:
+#: ``app/api/admin/dashboard.py`` already computed revenue as
+#: ``status IN ('PAID','SHIPPED','DELIVERED')`` before any marketplace sync
+#: existed.  PENDING/PROCESSING are not money received, CANCELLED/REFUNDED are
+#: not a sale.
+SALE_STATUSES: tuple[str, ...] = (
+    OrderStatus.PAID.name,
+    OrderStatus.SHIPPED.name,
+    OrderStatus.DELIVERED.name,
+)
+
+#: Statuses that positively cancel or reverse a sale.
+NON_SALE_STATUSES: tuple[str, ...] = (
+    OrderStatus.CANCELLED.name,
+    OrderStatus.REFUNDED.name,
+)
+
+
 class Order(Base):
     __tablename__ = "orders"
     number = Column(String(50), unique=True, nullable=False)
+    # Marketplace id used for idempotent re-sync. NULL for website orders, which
+    # are the system of record for their own numbering.
+    external_order_id = Column(String(100), nullable=True)
+    channel_code = Column(
+        SAEnum(
+            OrderChannel,
+            name="orderchannel",
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        nullable=False,
+        default=OrderChannel.WEBSITE,
+        server_default="website",
+    )
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     buyer_name = Column(String(255), nullable=False)
     email = Column(String(255), nullable=False)
@@ -36,6 +84,11 @@ class Order(Base):
     notes = Column(Text, nullable=True)
     ip_address = Column(String(45), nullable=True)
     user_agent = Column(Text, nullable=True)
+    # Lifecycle instants, populated ONLY when a marketplace actually exposes the
+    # corresponding event. Never inferred from a status name -- see
+    # migrations/versions/061_orders_marketplace_source.py.
+    paid_at = Column(DateTime, nullable=True)
+    delivered_at = Column(DateTime, nullable=True)
     # Traffic-source attribution (first-touch + latest/session).
     # All nullable: missing attribution must never break order creation.
     first_source = Column(String(100), nullable=True)
@@ -64,8 +117,14 @@ class OrderItem(Base):
     product_name = Column(String(500), nullable=False)
     product_sku = Column(String(255), nullable=True)
     qty = Column(Integer, default=1, nullable=False)
+    # Historical sale price of ONE unit at the moment of sale, in kopiyky.
+    # This -- never products.price -- is the only valid basis for revenue.
     price = Column(Integer, nullable=False)
+    # Historical line total (qty * price, marketplace discounts included).
     total = Column(Integer, nullable=False)
+    # The marketplace's own product/listing id, kept even when the line could
+    # not be resolved to products.id so the item stays auditable/re-mappable.
+    external_product_id = Column(String(255), nullable=True)
     order = relationship("Order", back_populates="items")
     product = relationship("Product")
 

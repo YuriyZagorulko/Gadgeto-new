@@ -7,6 +7,8 @@ from . import prom_pricing
 from . import channels_prom
 from . import channels_google
 from . import automation, reviews, back_in_stock
+from . import analytics
+from . import orders_sync
 
 router = APIRouter(prefix="/admin")
 from . import product_editor
@@ -24,6 +26,8 @@ router.include_router(imports.router, prefix="", tags=["admin-imports"])
 router.include_router(orders.router, prefix="", tags=["admin-orders"])
 router.include_router(users.router, prefix="", tags=["admin-users"])
 router.include_router(dashboard.router, prefix="", tags=["admin-dashboard"])
+router.include_router(analytics.router, prefix="", tags=["admin-analytics"])
+router.include_router(orders_sync.router, prefix="", tags=["admin-orders-sync"])
 router.include_router(settings.router, prefix="", tags=["admin-settings"])
 router.include_router(media.router, prefix="", tags=["admin-media"])
 router.include_router(pricing.router, prefix="", tags=["admin-pricing"])

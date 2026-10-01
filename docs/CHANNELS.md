@@ -21,7 +21,184 @@ celery beat (hourly tick, gated by the admin interval)
 
 ---
 
-## Channel capability: adapter vs. feed
+## Inbound data: marketplace ORDER sync
+
+The pipeline above is **outbound** (catalogue → marketplace). Orders flow the
+other way and are deliberately **not** part of it: an order sync is a pull that
+grows without bound, so mixing it into the timed catalogue cycle would make the
+cycle's duration depend on marketplace history size.
+
+| Aspect | Value |
+|---|---|
+| Engine | `app/channels/orders_run.py` |
+| Persisted in | `sync_runs` with `run_type = 'ORDERS'` (one row per channel) |
+| Statuses | `QUEUED → RUNNING → SUCCEEDED / PARTIAL / FAILED` |
+| Scheduling | **Manual only.** Not in `build_beat_schedule()` — one schedule source only |
+| Celery task | `app.tasks.channel_orders.sync_marketplace_orders` (registered, not scheduled) |
+| Direct call | `sync_channel_orders(channel_code, user_id)` |
+| Progress | throttled writes into `sync_runs.progress_json` + rolling log (max 300) |
+| Busy guard | one QUEUED/RUNNING run per channel; a second attempt raises `OrderSyncRunBusy` |
+| Stale guard | a run with no heartbeat for `ORDERS_STALE_MINUTES` (default 5) is reconciled to `PARTIAL` |
+
+Both channels write through `app/channels/order_store.py`, so a marketplace
+order is shaped exactly like a website one:
+
+| Marketplace | Endpoints | Engine |
+|---|---|---|
+| Prom.ua | `GET /orders/list` (cursor `last_id`) | `app/channels/prom/orders.py` |
+| Rozetka | `GET /orders/search` (`_meta` pagination), `GET /order-statuses/search` | `app/channels/rozetka/orders.py` |
+
+### Order source and idempotency
+
+`orders.channel_code` (`website` | `prom` | `rozetka`) is the canonical
+discriminator — **not** the `number` prefix. Idempotency rests on the partial
+unique index `uq_orders_channel_external (channel_code, external_order_id)`, so:
+
+* a repeated sync updates the existing order in place, never duplicates it;
+* website orders have `external_order_id IS NULL`, which the index excludes, so
+  a marketplace sync can never overwrite one.
+
+### Status mapping
+
+`app/models/order.py` defines `SALE_STATUSES = ('PAID', 'SHIPPED', 'DELIVERED')`
+— the same set `app/api/admin/dashboard.py` already used for revenue.
+
+| Prom | → | Rozetka `status_group` | → |
+|---|---|---|---|
+| `paid` | `PAID` | `2` (Успішно завершені) | `DELIVERED` |
+| `delivered` | `DELIVERED` | `1` (В обробці) | `PROCESSING` |
+| `received` | `PROCESSING` | `3` (Неуспішно завершені) | `CANCELLED` |
+| `pending` / `draft` | `PENDING` | missing | `PENDING` (counted) |
+| `cancelled` / `canceled` | `CANCELLED` | | |
+
+An unrecognised external status is stored `PENDING`, counted in
+`unknown_statuses` and logged — never silently promoted to a sale.
+
+### Known limitations (deliberate, not oversights)
+
+* **Refunds / partial returns are not modelled.** `REFUNDED` exists in the enum
+  but nothing writes it, and there is no per-line return or refund-amount column.
+  Rozetka's `PurchaseModel.status = 2` ("item returned by the buyer") and its
+  `order.refund_status` are therefore NOT captured.
+* **`paid_at` / `delivered_at` stay NULL for both marketplaces.** Neither
+  documented model exposes a payment or delivery instant; Rozetka only offers
+  `last_update_status` (time of the *last* change), which is not the same thing.
+  Inferring them from status names would fabricate data.
+* **Prom statuses `returned` / `rejected` / `lost` are unmapped** — the official
+  reference was unreachable, so they are counted rather than guessed.
+* **Attribution is website-only.** A marketplace order is attributed to its
+  channel (`prom` / `rozetka`), never to Google Ads or any other acquisition
+  source, because the buyer never passed through the site.
+
+---
+
+## Sales analytics API (read-only)
+
+`backend/app/api/admin/analytics.py` serves the numbers the admin dashboard
+will draw. It is **read-only**: it never writes and never triggers a Prom/Rozetka
+sync. The manual `ORDERS` run infrastructure stays the only thing that imports
+orders.
+
+### Route prefix
+
+The endpoints live at **`/api/v1/admin/analytics/*`**, not at bare
+`/api/v1/analytics/*`. The admin Next.js app rewrites `/api/*` →
+`/api/v1/admin/*` (see `admin/next.config.js`), so any other mount point would
+be unreachable from the dashboard. Auth is the existing `require_admin`
+dependency, exactly like every other admin route.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /analytics/summary` | headline cards + per-channel breakdown |
+| `GET /analytics/sales-over-time` | chart buckets (`group=day\|week\|month`) |
+| `GET /analytics/channels` | per-channel sales + revenue share |
+| `GET /analytics/products/top-by-units` | best sellers by quantity |
+| `GET /analytics/products/top-by-revenue` | best sellers by money |
+| `GET /analytics/products` | full sortable/searchable/paginated grid |
+| `GET /analytics/acquisition` | website-only traffic sources |
+
+### Canonical semantics
+
+These are enforced in one place, `backend/app/services/analytics.py`, so
+`summary`, `channels` and `products` can never disagree.
+
+* **Sale** — `SALE_STATUSES = ("PAID", "SHIPPED", "DELIVERED")`, imported from
+  `app/models.order` and never redefined. `PENDING`, `PROCESSING`, `CANCELLED`
+  and `REFUNDED` contribute nothing.
+* **Revenue** — `SUM(order_items.total)`, the historical line total. **Never**
+  `products.price` (the current catalogue price, which a supplier import changes
+  retroactively) and never `orders.shipping_amount`. All amounts are integer
+  kopiyky.
+* **`average_order_value`** — `revenue / sale orders`, never revenue per item.
+  Returns `0` when there are no sales, so there is no division by zero.
+* **Date range** — `from` and `to` are both **inclusive**; a bare `to` date
+  covers that entire day. No server-local conversion is applied anywhere. With
+  neither bound the filter spans the **full** order history — there is no
+  existing default window, and inventing a 7/30/90-day default would silently
+  hide older sales.
+* **Channels** — `website | prom | rozetka`. All three are always returned,
+  including those with no sales, so the dashboard legend stays stable.
+
+### Aggregation approach
+
+Everything is aggregated in PostgreSQL — `date_trunc` + `GROUP BY`,
+`COUNT(DISTINCT o.id)`, and `FILTER (WHERE channel_code = ...)` for the
+per-channel product columns. No endpoint materialises per-order rows in Python
+and none runs a query per row. The product grid uses two queries
+(`COUNT` + page) and appends `product_id` as a stable `ORDER BY` tiebreaker, so
+equal sort values can never skip or repeat a row across pages. `sort` is
+validated against a whitelist, so no user input reaches the SQL text.
+
+`sales-over-time` zero-fills gaps only when **both** bounds are supplied and the
+span stays within `MAX_GAP_BUCKETS` (1500); otherwise it returns only real
+buckets.
+
+### Unmapped items
+
+A line whose product could not be resolved — or whose product was later deleted
+(the admin product delete nulls `order_items.product_id` on purpose so history
+survives) — gets no product row, but its units and revenue **remain counted** in
+`summary`, `channels` and `sales-over-time`. Only the product-level rows, which
+need an internal product to point at, exclude them. No money silently vanishes.
+
+### Attribution
+
+`/analytics/acquisition` is **website-only**. A Rozetka or Prom.ua buyer never
+passed through Gadgeto, so attributing their order to "Google Ads" or "Direct"
+would be a fabrication; those orders are reported separately under
+`marketplace`, attributed to their own channel. First-touch is used, and a NULL
+`first_source` is reported as `Unknown` — never as direct. Classification
+mirrors `frontend/src/lib/attribution.ts` `classify()`.
+
+### Analytics limitations (deliberate, not oversights)
+
+* **All figures are GROSS.** Refunds and returns are not modelled — see the
+  order-sync limitations above — so net revenue is not derivable from this
+  schema. This is the single most important caveat for the dashboard.
+* **A sale order with no items counts as an order** with 0 units and 0 revenue,
+  which lowers the average order value. That is the honest reading, not a bug.
+* **Marketplace revenue is zero until a sync actually runs.** The endpoints are
+  complete; the data arrives only when an `ORDERS` sync is executed. Do not
+  present a zero as "no sales on Rozetka" without saying the sync has not run.
+* **Time series are bucketed by `orders.created_at`**, because `paid_at` and
+  `delivered_at` are NULL for both marketplaces.
+* **Timestamp timezone caveat** — `orders.created_at` is
+  `timestamp without time zone`. Website orders are stamped with `NOW()`,
+  which PostgreSQL renders in the session `TimeZone` (`Europe/Kyiv`), while
+  marketplace orders are normalised to UTC by
+  `app.channels.order_store.to_naive_datetime`. The two therefore sit up to
+  3 hours (2 with DST) apart, so a marketplace order near midnight can be
+  bucketed into a neighbouring day. Fixing this would mean rewriting recorded
+  order timestamps, so it is reported rather than silently patched.
+* **No "customers" metric.** The schema has no reliable guest identity
+  (`user_id` is NULL for guest checkout), so an order is the only countable
+  unit; inventing a customer count would be guesswork.
+* **Channels are not ranked.** The endpoints return factual values only — no
+  "best channel" verdict and no implied comparison, since Rozetka/Prom
+  commissions are not modelled and a revenue split is not a profit split.
+
+---
+
 
 A **push** channel calls a marketplace API and therefore implements
 `ChannelAdapter` (`app/channels/base.py`): create, update price/stock,
