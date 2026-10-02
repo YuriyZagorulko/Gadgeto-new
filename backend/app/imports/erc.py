@@ -21,7 +21,12 @@ Documented catalogue semantics (v1.40, InfoType=6) that this module obeys:
   exact buckets are written to ``products.stock_qty``; the full breakdown is
   kept in ``products.warehouse`` for review.
 * The catalogue endpoint exposes no product-characteristics dictionary and no
-  product description, so no attributes and no descriptions are invented.
+  product description, so no attributes and no descriptions are invented HERE.
+  Characteristics, descriptions and photos come from the separate ERC Content
+  API (api.erc.ua) and are applied afterwards by
+  :mod:`app.imports.erc_content_import`, joined to this feed on the SKU.
+  ERC documents that the content service publishes neither stock nor dealer
+  prices, so this feed remains the only source of commercial data.
 """
 
 from __future__ import annotations

@@ -133,6 +133,15 @@ class Settings(BaseSettings):
     ERC_PASSWORD: str = Field(default="")
     ERC_API_URL: str = Field(default="https://connect.erc.ua")
 
+    # ERC Content API (api.erc.ua) — the separate product-content service that
+    # publishes technical characteristics, descriptions and photos.  It has its
+    # OWN account (ERC_CONTENT_LOGIN / ERC_CONTENT_PASSWORD): exchanging them
+    # for a short-lived X-AUTH-TOKEN via POST /v1/auth.  These credentials are
+    # deliberately NOT the connect.erc.ua Email/Pass above and are never logged.
+    ERC_CONTENT_LOGIN: str = Field(default="")
+    ERC_CONTENT_PASSWORD: str = Field(default="")
+    ERC_CONTENT_API_URL: str = Field(default="https://api.erc.ua")
+
     # YUGCONTRACT (yugcontract.ua) supplier API credentials.
     YUG_CONTRACT_KEY: str = Field(default="")
     YUG_CONTRACT_SECRET: str = Field(default="")

@@ -73,6 +73,10 @@ class MappingResolver:
     # (test helpers) keep working without these attributes being initialised.
     _ambiguous_attrs: frozenset = frozenset()
     _ambiguous_values: frozenset = frozenset()
+    # (supplier_attribute_id, normalised supplier value text) -> [value entries]
+    # Scoped index backing the ID-miss fallback in process_attribute.  Always
+    # replaced by a fresh dict in _load(), never mutated in place.
+    _values_by_sa_text: dict = {}
 
     def __init__(self, supplier_code: str):
         self.supplier_code = supplier_code
@@ -143,6 +147,7 @@ class MappingResolver:
                         self.attrs_by_ext[ext_id] = entry
 
             # -- values -----------------------------------------------------
+            self._values_by_sa_text = {}
             cur.execute(
                 """SELECT ha.id AS sa_id, ha.supplier_name AS holder,
                           ha.external_id AS holder_external_id,
@@ -182,6 +187,15 @@ class MappingResolver:
                         vk = (r["sa_id"], val_ext)
                         if vk not in self.values_by_ext:
                             self.values_by_ext[vk] = ventry
+
+                # Scoped text map: (sa_id, raw_value) -> entries of THIS
+                # supplier attribute only.  It is deliberately NOT keyed by
+                # supplier name, so a value can never borrow a mapping that
+                # belongs to a different supplier attribute (this is what keeps
+                # overloaded names such as ERC "Тип" safe).
+                self._values_by_sa_text.setdefault(
+                    (r["sa_id"], raw_val), []
+                ).append(ventry)
 
             # -- categories ------------------------------------------------
             # Strictly supplier-scoped: only mappings that belong to this
@@ -245,6 +259,29 @@ class MappingResolver:
         if entry is not None and entry["active"] and entry["internal_name"]:
             return entry["internal_name"]
         return None  # ID expected but no (active, resolved) mapping -> unmapped
+
+    def _scoped_value_entry(self, sa_id, value):
+        """Look up a value mapping INSIDE one supplier attribute.
+
+        Scope is ``(supplier_attribute_id, normalised supplier value text)``
+        and the text comparison is the same strip-only rule the name path
+        uses - no case folding, no unit/punctuation removal, no fuzzy or
+        substring matching.
+
+        Returns ``(entry, ambiguous)``:
+          * ``(entry, False)``  exactly one internal target -> use it
+          * ``(None,  False)``  nothing mapped in this scope
+          * ``(None,  True)``   two or more distinct targets -> never guess
+        """
+        if not sa_id:
+            return None, False
+        candidates = self._values_by_sa_text.get((sa_id, value)) or []
+        targets = {c["value_name"] for c in candidates}
+        if len(targets) == 1:
+            return candidates[0], False
+        if len(targets) > 1:
+            return None, True
+        return None, False
 
     def process_attribute(self, supplier_name: str, supplier_value: str,
                           category_id: int | None = None,
@@ -320,6 +357,15 @@ class MappingResolver:
             sa_id = entry.get("sa_id")
             if sa_id:
                 ventry = self.values_by_ext.get((sa_id, veid))
+            if ventry is None and sa_id:
+                # Scoped text fallback, still INSIDE this supplier attribute.
+                # A supplier value ID can be re-issued for the same meaning
+                # across categories (ERC publishes several value ids for one
+                # value text), so an ID miss must not discard a mapping that
+                # already exists for this exact supplier attribute.
+                ventry, ambiguous = self._scoped_value_entry(sa_id, value)
+                if ambiguous:
+                    return ATTR_UNKNOWN_VALUE
             if ventry is None and self.supplier_code not in NAME_FALLBACK_SUPPLIERS:
                 return ATTR_UNKNOWN_VALUE  # ID expected but no value mapping
             # NAME_FALLBACK_SUPPLIERS: an ID miss falls through to name-based
@@ -329,8 +375,27 @@ class MappingResolver:
         if ventry is None:
             key = (name, value)
             if key in self._ambiguous_values:
+                ventry = None
+                ambiguous_name = True
+            else:
+                ventry = self.values.get(key)
+                ambiguous_name = False
+        else:
+            ambiguous_name = False
+
+        # Priority 2b: scoped text fallback for suppliers that publish no value
+        # id at all (ERC TYPE_FLOAT/STRING/BOOLEAN), and for values whose
+        # supplier_name key is ambiguous.  Those could previously only use the
+        # supplier_name index, which is ambiguous whenever several same-named
+        # supplier attributes share the value text.  This runs even when the
+        # name key was ambiguous, because it is strictly narrower (one
+        # supplier_attribute_id) and re-checks ambiguity inside that scope, so
+        # it can never cross into a different attribute (ERC "Тип" targets 7
+        # internal attributes and stays safe).
+        if ventry is None:
+            ventry, ambiguous = self._scoped_value_entry(entry.get("sa_id"), value)
+            if ambiguous:
                 return ATTR_UNKNOWN_VALUE
-            ventry = self.values.get(key)
 
         if ventry is not None:
             if not ventry["active"]:

@@ -30,6 +30,10 @@ PROGRESS_EVERY = 20
 # code; an empty mapping means "price feed only, nothing extra to do".
 CONTENT_IMPORT_SUPPLIERS = {
     "yugcontract": "yugcontract_content_import:import_content",
+    # ERC: connect.erc.ua publishes no characteristics (and api.erc.ua no
+    # price/stock), so ERC needs BOTH feeds. The price importer stays the
+    # source of commercial data; this pass only adds characteristics.
+    "erc": "erc_content_import:import_content",
 }
 
 
@@ -73,6 +77,16 @@ def _run_content_import(supplier_code: str, conn, job_id: int,
                 user_key=settings.YUG_CONTRACT_KEY,
                 secret=settings.YUG_CONTRACT_SECRET,
             )
+        elif supplier_code == "erc":
+            # A SEPARATE account from ERC_LOGIN/ERC_PASSWORD: the content
+            # service is api.erc.ua and authenticates with a token exchange.
+            from app.imports.erc_content_client import ERCContentClient
+
+            client = ERCContentClient(
+                base_url=settings.ERC_CONTENT_API_URL,
+                login=settings.ERC_CONTENT_LOGIN,
+                password=settings.ERC_CONTENT_PASSWORD,
+            )
         else:
             client = None
     except Exception as exc:
@@ -100,11 +114,16 @@ def _run_content_import(supplier_code: str, conn, job_id: int,
         content_stats = import_func(client, progress=_on_progress)
         as_dict = (content_stats.as_dict()
                    if hasattr(content_stats, "as_dict") else dict(content_stats))
+        # Suppliers name this counter differently (yugcontract: params_unmapped,
+        # erc: attributes_unmapped) - report whichever the pass exposes.
+        unmapped = as_dict.get("params_unmapped")
+        if unmapped is None:
+            unmapped = as_dict.get("attributes_unmapped", 0)
         _log(conn, job_id, "INFO",
              f"Контент-імпорт {supplier_code}: "
              f"товарів оновлено {as_dict.get('products_updated', 0)}, "
              f"атрибутів записано {as_dict.get('attributes_written', 0)}, "
-             f"без маппінгу {as_dict.get('params_unmapped', 0)}")
+             f"без маппінгу {unmapped}")
         return as_dict
     except Exception as exc:
         _log(conn, job_id, "ERROR",
@@ -493,11 +512,14 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
             supplier_code, conn, job_id, progress=progress,
         )
         if content_stats:
+            _unmapped = content_stats.get("params_unmapped")
+            if _unmapped is None:
+                _unmapped = content_stats.get("attributes_unmapped", 0)
             stats.warnings.append(
                 f"Контент-імпорт: товарів оновлено "
                 f"{content_stats.get('products_updated', 0)}, атрибутів "
                 f"записано {content_stats.get('attributes_written', 0)}, "
-                f"без маппінгу {content_stats.get('params_unmapped', 0)}"
+                f"без маппінгу {_unmapped}"
             )
         elif supplier_code in CONTENT_IMPORT_SUPPLIERS:
             stats.warnings.append(

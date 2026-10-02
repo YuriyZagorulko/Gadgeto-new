@@ -796,9 +796,21 @@ class TestContentPersistenceIsNonDestructive:
 # Other suppliers must be unaffected
 # ======================================================================
 class TestOtherSuppliersUnaffected:
-    def test_only_yugcontract_has_a_content_pass(self):
-        """The new pass is opt-in per supplier; no other importer is touched."""
-        assert list(CONTENT_IMPORT_SUPPLIERS) == ["yugcontract"]
+    def test_content_pass_is_opt_in_per_supplier(self):
+        """The pass is opt-in: only suppliers that genuinely need a SECOND
+        content feed are listed; the rest of the importers stay untouched.
+
+        YUGCONTRACT (get-price + get-content-goods) and ERC
+        (connect.erc.ua price/stock + api.erc.ua characteristics) both publish
+        characteristics on a service separate from their price feed. Every other
+        supplier gets its characteristics from the same feed it imports prices
+        from, so it must NOT be registered here.
+        """
+        assert set(CONTENT_IMPORT_SUPPLIERS) == {"yugcontract", "erc"}
+
+    @pytest.mark.parametrize("code", ["itlink", "dclink", "brain"])
+    def test_single_feed_suppliers_have_no_content_pass(self, code):
+        assert code not in CONTENT_IMPORT_SUPPLIERS
 
     def test_shared_resolver_is_untouched(self):
         """The fix is importer-side; MappingResolver itself is unchanged."""

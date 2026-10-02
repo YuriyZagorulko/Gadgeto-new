@@ -155,6 +155,11 @@ services:
       - ERC_LOGIN=${ERC_LOGIN:-}
       - ERC_PASSWORD=${ERC_PASSWORD:-}
       - ERC_API_URL=${ERC_API_URL:-https://connect.erc.ua}
+      # ERC Content API (api.erc.ua) - characteristics/descriptions/photos.
+      # Separate account from ERC_LOGIN/ERC_PASSWORD; provides no price or stock.
+      - ERC_CONTENT_LOGIN=${ERC_CONTENT_LOGIN:-}
+      - ERC_CONTENT_PASSWORD=${ERC_CONTENT_PASSWORD:-}
+      - ERC_CONTENT_API_URL=${ERC_CONTENT_API_URL:-https://api.erc.ua}
     volumes:
       # Persistent uploaded media (survives container recreation / redeploys).
       - media_data:/app/media
