@@ -2,6 +2,7 @@
 import json
 import os
 import threading
+from typing import Optional
 import psycopg2
 
 from app.core.db_connect import DB
@@ -38,13 +39,18 @@ CONTENT_IMPORT_SUPPLIERS = {
 
 
 def _run_content_import(supplier_code: str, conn, job_id: int,
-                        progress=None) -> dict | None:
+                        progress=None,
+                        price_counters: Optional[dict] = None) -> dict | None:
     """Apply the supplier's technical-characteristics content feed.
 
     Best-effort by design: the price products are ALREADY persisted when this
     runs, so a content failure must never fail the import or roll back good
     price data.  Errors are logged to ``import_logs`` and reported, never
     swallowed silently.
+
+    ``price_counters`` are the finished price-pass counters.  They are echoed
+    back through every content-pass progress callback so the job row keeps
+    showing real cumulative numbers instead of dropping to zero.
 
     Returns the content stats dict, or None when the supplier has no content
     feed / the pass could not start.
@@ -94,6 +100,13 @@ def _run_content_import(supplier_code: str, conn, job_id: int,
              f"Контент-імпорт {supplier_code}: клієнт не створено ({exc})")
         return None
 
+    # Price-import counters, captured once so the content pass can report real
+    # cumulative progress instead of resetting the job to zero.  Before this,
+    # every content-pass progress callback wrote 0/0/0/0/0/0, which made a
+    # healthy 13-minute content pass look like a frozen job in the admin UI and
+    # in import_jobs (the counters literally read "processed 0" the whole time).
+    seen = dict(price_counters or {})
+
     def _on_progress(message: str) -> None:
         # Keep the job alive: this pass can run for minutes over many
         # categories and the heartbeat watchdog would otherwise kill the job.
@@ -103,7 +116,10 @@ def _run_content_import(supplier_code: str, conn, job_id: int,
             pass
         if progress:
             try:
-                progress("finalizing", 0, 0, 0, 0, 0, 0, message)
+                progress("finalizing",
+                         seen.get("total"), seen.get("processed"),
+                         seen.get("created"), seen.get("updated"),
+                         seen.get("skipped"), seen.get("failed"), message)
             except Exception:
                 pass
 
@@ -483,6 +499,15 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         for prod in normalized_products:
             if prod is None:
                 continue
+            # Record the SKU as SEEN IN THE FEED, independently of whether the
+            # product is later persisted, skipped (e.g. empty name) or fails.
+            # The availability absence set must be derived from the FEED, not
+            # from our own write results: a product the supplier still publishes
+            # must never be treated as disappeared just because we did not
+            # store it this run.
+            feed_sku = getattr(prod, "supplier_sku", None)
+            if feed_sku:
+                runner.seen_feed_skus.add(str(feed_sku))
             _pending.append(prod)
             runner.processed += 1
             _drain_pending()
@@ -502,7 +527,19 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         if _cancelled(job_id):
             raise ImportCancelled()
 
-        runner.finalize()
+        # ── Availability synchronization ────────────────────────────────────
+        # ``feed_complete`` is the authoritative-feed signal.  It is True only
+        # when we reached this point without a cancellation or an exception in
+        # ``importer.run()`` / the persist loop, i.e. the whole feed was
+        # retrieved and every page processed.  A truncated or failed feed never
+        # gets here (the exception propagates and the job fails), and an
+        # explicit False keeps the availability UPDATE from running at all.
+        feed_complete = not _cancelled(job_id) and not runner.failed
+        if not feed_complete:
+            _log(conn, job_id, "WARNING",
+                 "Фід неповний або містить помилки обробки — наявність "
+                 "товарів, яких немає у фіді, не змінювалася")
+        runner.finalize(feed_complete=feed_complete)
 
         # ── Content pass: technical characteristics ─────────────────────────
         # Runs AFTER the price products are persisted, because the content feed
@@ -510,6 +547,14 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         # failure here must never discard the price data already written.
         content_stats = _run_content_import(
             supplier_code, conn, job_id, progress=progress,
+            price_counters={
+                "total": runner.total,
+                "processed": runner.processed,
+                "created": runner.created,
+                "updated": runner.updated,
+                "skipped": runner.skipped,
+                "failed": runner.failed,
+            },
         )
         if content_stats:
             _unmapped = content_stats.get("params_unmapped")

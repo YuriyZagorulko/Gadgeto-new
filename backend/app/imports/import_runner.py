@@ -11,7 +11,7 @@ Progress is reported via the job callback so the Admin UI can poll it.
 import json
 import re
 from datetime import datetime
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, List, Optional, Set, Tuple
 
 import psycopg2
 import psycopg2.extras
@@ -308,6 +308,11 @@ class ImportRunner:
         self.skipped = 0
         self.failed = 0
         self.new_skus: set = set()
+        # SKUs actually observed in the current feed, recorded before persistence
+        # so a product that is skipped or fails to persist is still recognised as
+        # PRESENT at the supplier.  Availability synchronization uses this set,
+        # never the set of rows we managed to write.
+        self.seen_feed_skus: set = set()
         self.warnings: list = []
         self.errors: list = []
         # Brand resolution tracking
@@ -343,19 +348,89 @@ class ImportRunner:
     def initialize(self):
         self._progress('initializing', '\u0406\u043d\u0456\u0446\u0456\u0430\u043b\u0456\u0437\u0430\u0446\u0456\u044f \u0456\u043c\u043f\u043e\u0440\u0442\u0443')
 
-    def finalize(self):
+    def finalize(self, feed_complete: bool = True):
+        """Availability synchronization for products absent from the feed.
+
+        The invariant
+        -------------
+        After a SUCCESSFUL, COMPLETE supplier price import, EVERY product of
+        this supplier whose ``supplier_sku`` is not in that feed is OUT OF
+        STOCK — as PUBLISHED + active + visible:
+
+            stock_qty    = 0
+            stock_status = 'out_of_stock'
+            is_active    = TRUE
+            is_visible   = TRUE
+            status       = 'PUBLISHED'
+
+        This holds regardless of the row's previous state.  It makes no
+        difference whether the product was PUBLISHED, was HIDDEN, was inactive
+        or invisible, or when it was last updated: absent from the authoritative
+        feed means the supplier does not offer it, and the site must present it
+        as "out of stock", not as a missing card.
+
+        Why the status fields are restored
+        ----------------------------------
+        The previous implementation hid missing products
+        (``status='HIDDEN', is_visible=FALSE, is_active=FALSE``), which removed
+        them from every catalog listing (``catalog_new`` filters on
+        ``is_active AND is_visible``).  Those rows stayed hidden forever,
+        because nothing ever restored them.  ``HIDDEN`` therefore became a
+        permanent tombstone rather than a temporary state, and the products could
+        not come back even after the supplier relisted them in a feed that the
+        truncation guard rejected, or after this fix shipped.  Setting the
+        canonical visible out-of-stock state in the same UPDATE repairs both
+        cases: newly missing products and already-tombstoned ones.
+
+        What is never touched
+        ---------------------
+        price, categories, images, ``supplier_products``, ``product_attributes``
+        and every mapping table.  The product row is never deleted and its
+        characteristics survive, so the card keeps its last known specs.
+
+        Failure safety
+        --------------
+        ``feed_complete`` must only be True when the WHOLE feed was retrieved and
+        every page was processed.  An API error, timeout, auth failure, parse
+        error or job-level exception propagates out of ``importer.run`` and
+        aborts the import BEFORE this method runs.  On top of that this method
+        refuses to act when ``feed_complete`` is False, ``mark_removed`` is
+        False, the feed is empty, or the feed shrank below ``MINIMUM_FEED_RATIO``
+        of the previously published catalogue (the truncation guard).  A failed,
+        empty or partial feed can therefore never mass-out-of-stock the
+        catalogue.
+        """
         if not self.mark_removed:
             self._progress('finalizing', '\u0417\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u043d\u044f')
             return
         conn = psycopg2.connect(DB)
         cur = conn.cursor()
-        hidden = 0
+        out_of_stock = 0
         try:
-            skus = list(self.new_skus)
+            if not feed_complete:
+                msg = ("\u041f\u043e\u0432\u043d\u0438\u0439 \u0444\u0456\u0434 "
+                       "\u043d\u0435 \u043e\u0442\u0440\u0438\u043c\u0430\u043d\u043e \u2014 "
+                       "\u043d\u0430\u044f\u0432\u043d\u0456\u0441\u0442\u044c "
+                       "\u0442\u043e\u0432\u0430\u0440\u0456\u0432, \u044f\u043a\u0438\u0445 "
+                       "\u043d\u0435\u043c\u0430\u0454 \u0443 \u0444\u0456\u0434\u0456, "
+                       "\u043d\u0435 \u0437\u043c\u0456\u043d\u044e\u0432\u0430\u043b\u0430\u0441\u044f.")
+                self.warnings.append(msg)
+                self._progress('finalizing', msg)
+                return
+
+            # The ABSENCE set must be derived from what the FEED published, not
+            # from what we managed to write.  ``seen_feed_skus`` is populated for
+            # every product yielded by the importer — including products that are
+            # later skipped (e.g. empty name) or fail to persist — so a supplier
+            # product the feed still carries is never mistaken for a delisted
+            # one.  ``new_skus`` remains the fallback for callers that do not
+            # populate the feed-observed set (direct/legacy invocations).
+            seen = self.seen_feed_skus or self.new_skus
+            skus = list(seen)
             if not skus:
                 return
 
-            # Safety check: detect suspiciously small feeds
+            # Safety check: detect suspiciously small / truncated feeds.
             cur.execute(
                 "SELECT count(*) FROM products "
                 "WHERE supplier_id=%s AND status='PUBLISHED' "
@@ -375,22 +450,67 @@ class ImportRunner:
                 self._progress('finalizing', msg)
                 return
 
-            self._progress('finalizing', '\u041f\u0440\u0438\u0445\u043e\u0432\u0443\u0432\u0430\u043d\u043d\u044f \u0442\u043e\u0432\u0430\u0440\u0456\u0432, \u0432\u0456\u0434\u0441\u0443\u0442\u043d\u0456\u0445 \u0443 \u0444\u0456\u0434\u0456')
+            # ── Canonical visible out-of-stock state ─────────────────────────
+            # A product absent from a COMPLETE feed is unavailable at the
+            # supplier, so it is represented as PUBLISHED + visible + out of
+            # stock — the state this project already uses for 38k products.
+            #
+            # This is deliberately UNCONDITIONAL on the previous status.  A
+            # product that is already HIDDEN / inactive / invisible is in that
+            # state precisely BECAUSE a supplier stopped publishing it (the old
+            # _hide_missing_products behaviour), so leaving it hidden would
+            # permanently keep it off the storefront.  The rule is therefore
+            # simply: supplier_sku not in the complete feed => out of stock,
+            # regardless of what the row looked like before.
+            #
+            # Never touched: price, categories, images, product_attributes,
+            # supplier_products and every mapping table.  Content stays intact
+            # so the card keeps its last known characteristics.
             cur.execute(
-                """UPDATE products SET status='HIDDEN', is_visible=FALSE, is_active=FALSE,
-                           updated_at=NOW()
-                   WHERE supplier_id=%s AND status!='HIDDEN'
-                     AND supplier_sku IS NOT NULL AND supplier_sku!=''
-                     AND supplier_sku != ALL(%s::text[])""",
+                """UPDATE products
+                      SET stock_qty = 0,
+                          stock_status = 'out_of_stock',
+                          is_active = TRUE,
+                          is_visible = TRUE,
+                          status = 'PUBLISHED',
+                          updated_at = NOW()
+                    WHERE supplier_id = %s
+                      AND supplier_sku IS NOT NULL AND supplier_sku != ''
+                      AND supplier_sku != ALL(%s::text[])
+                      AND (stock_qty <> 0
+                           OR stock_status <> 'out_of_stock'
+                           OR NOT is_active
+                           OR NOT is_visible
+                           OR status <> 'PUBLISHED')""",
                 (self.supplier_id, skus),
             )
-            hidden = cur.rowcount
+            out_of_stock = cur.rowcount
             conn.commit()
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            raise
         finally:
             conn.close()
-        if hidden:
-            self.warnings.append(f"{hidden} \u0442\u043e\u0432\u0430\u0440\u0456\u0432 \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e, \u0432\u0456\u0434\u0441\u0443\u0442\u043d\u0456 \u0443 \u0444\u0456\u0434\u0456")
-        self._progress('finalizing', f'{hidden} \u0442\u043e\u0432\u0430\u0440\u0456\u0432 \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e')
+        if out_of_stock:
+            self.warnings.append(
+                f"{out_of_stock} \u0442\u043e\u0432\u0430\u0440\u0456\u0432 "
+                f"\u043f\u043e\u0437\u043d\u0430\u0447\u0435\u043d\u043e "
+                f"\u044f\u043a \u00ab\u043d\u0435\u043c\u0430\u0454 "
+                f"\u0443 \u043d\u0430\u044f\u0432\u043d\u043e\u0441\u0442\u0456\u00bb "
+                f"(\u043f\u043e\u0441\u0442\u0430\u0447\u0430\u043b\u044c\u043d\u0438\u043a "
+                f"\u0431\u0456\u043b\u044c\u0448\u0435 \u0456\u0445 "
+                f"\u043d\u0435 \u043f\u0443\u0431\u043b\u0456\u043a\u0443\u0454)"
+            )
+        self._progress(
+            'finalizing',
+            f'{out_of_stock} \u0442\u043e\u0432\u0430\u0440\u0456\u0432 '
+            f'\u043f\u043e\u0437\u043d\u0430\u0447\u0435\u043d\u043e '
+            f'\u044f\u043a \u00ab\u043d\u0435\u043c\u0430\u0454 '
+            f'\u0443 \u043d\u0430\u044f\u0432\u043d\u043e\u0441\u0442\u0456\u00bb',
+        )
 
     def create_category(self, name: str, cur=None):
         """Resolve-or-create a catalog category by name.
@@ -957,19 +1077,56 @@ class ImportRunner:
         return ('created', new_id)
 
     def _upsert_attributes(self, cur, product_id, attributes):
+        """Materialize this pass's resolved price-feed attributes.
+
+        Reprocessing contract (see the supplier-import skill): this runs for
+        EVERY product of EVERY import, new and existing alike, so an attribute
+        or value mapping created after a product's first import becomes
+        effective on the next import without any manual step.
+
+        The refresh is SCOPED to the internal attributes this pass resolves,
+        never ``DELETE ... WHERE product_id = ...``.  A blanket delete used to
+        wipe rows written by the SEPARATE content feeds (see
+        ``CONTENT_IMPORT_SUPPLIERS`` in ``importer_service``) as well as
+        manually assigned attributes, because the price pass runs first and the
+        content pass only restores what it still covers.  Any product the
+        content feed did not re-cover therefore silently lost its enrichment on
+        the next price import.  Scoping keeps the two feeds additive and makes
+        the price refresh idempotent, exactly like ``write_product_content``.
+
+        An empty ``attributes`` list is a no-op: a feed row that resolves to
+        nothing must not erase whatever is already stored.
+        """
         if not attributes:
             return
-        cur.execute('DELETE FROM product_attributes WHERE product_id=%s', (product_id,))
+
+        # Resolve ids BEFORE deleting, so the delete scope is exactly the set
+        # of attributes this pass is about to rewrite.
+        resolved: List[Tuple[int, Optional[int], str]] = []
+        seen: Set[int] = set()
         for attr_name, attr_value in attributes:
             a_id = self.create_attribute(attr_name, cur)
-            if a_id:
-                av_id = self.create_attribute_value(a_id, attr_value, cur)
-                cur.execute(
-                    """INSERT INTO product_attributes
-                       (product_id, attribute_id, attribute_value_id, value_text, created_at, updated_at)
-                       VALUES (%s,%s,%s,%s,NOW(),NOW())""",
-                    (product_id, a_id, av_id, attr_value),
-                )
+            if not a_id or a_id in seen:
+                continue
+            seen.add(a_id)
+            av_id = self.create_attribute_value(a_id, attr_value, cur)
+            resolved.append((a_id, av_id, attr_value))
+
+        if not resolved:
+            return
+
+        cur.execute(
+            'DELETE FROM product_attributes WHERE product_id=%s'
+            ' AND attribute_id = ANY(%s)',
+            (product_id, sorted(seen)),
+        )
+        for a_id, av_id, attr_value in resolved:
+            cur.execute(
+                """INSERT INTO product_attributes
+                   (product_id, attribute_id, attribute_value_id, value_text, created_at, updated_at)
+                   VALUES (%s,%s,%s,%s,NOW(),NOW())""",
+                (product_id, a_id, av_id, attr_value),
+            )
 
     def _resolve_supplier_image(self, cur, feed_url):
         """Resolve one feed image URL to (stored_url, media_id).

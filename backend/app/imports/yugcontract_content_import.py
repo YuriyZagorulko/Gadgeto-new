@@ -51,6 +51,15 @@ class ResolvedContent:
     product_id: int
     #: (internal_attribute_id, internal_value_id, value_text) in write order
     rows: List[Tuple[int, Optional[int], str]] = field(default_factory=list)
+    #: Internal attributes this good's params TARGETED, whether or not their
+    #: value resolved.  Telemetry only — the authoritative DELETE scope is the
+    #: supplier-owned scope (``YugContentResolver.content_scope``), not this set.
+    scoped_attr_ids: Set[int] = field(default_factory=set)
+    #: True when the supplier payload for this product was successfully
+    #: retrieved AND is structurally valid (``params`` is a list, even if
+    #: empty).  This is what separates AUTHORITATIVE EMPTY content (clear the
+    #: supplier-owned scope) from a MALFORMED payload (leave everything alone).
+    authoritative: bool = False
     params_seen: int = 0
     params_unmapped: int = 0
     values_unmapped: int = 0
@@ -93,6 +102,9 @@ class YugContentResolver:
         self.attr_by_ext_category: Dict[str, Dict[int, int]] = {}
         # (params[].id, supplier feed value text) -> internal value id
         self.value_map: Dict[Tuple[str, str], int] = {}
+        # Authoritative DELETE scope: internal attributes owned by THIS
+        # supplier's content mappings, minus those owned by its PRICE feed.
+        self.content_scope: Set[int] = set()
         self.loaded = False
 
     @classmethod
@@ -157,6 +169,21 @@ class YugContentResolver:
                     continue
                 self.value_map[(ext, r["val"])] = r["av"]
 
+            # -- authoritative content scope (delete scope) ------------------
+            # Everything this supplier's content mappings can target, minus the
+            # internal attributes its PRICE feed owns.  The price feed is not an
+            # authoritative source for content, so a content pass must never
+            # delete Гарантія/Стан/Країна-виробник rows.
+            from app.imports.mapping_resolver import (
+                load_supplier_owned_attribute_scope,
+            )
+            from app.imports.yugcontract import ATTRIBUTE_FIELDS
+
+            self.content_scope = load_supplier_owned_attribute_scope(
+                cur, SUPPLIER_ID,
+                exclude_supplier_attribute_external_ids=ATTRIBUTE_FIELDS.keys(),
+            )
+
             self.loaded = True
         finally:
             if own:
@@ -217,7 +244,11 @@ def resolve_good(resolver: "YugContentResolver", good: dict,
     out = ResolvedContent(product_id=product_id)
     params = good.get("params")
     if not isinstance(params, list):
+        # A good that arrived but carries no usable ``params`` list is a
+        # MALFORMED payload, not authoritative empty content: leave the stored
+        # state untouched.
         return out
+    out.authoritative = True
 
     seen_pairs = set()
     for param in params:
@@ -234,6 +265,11 @@ def resolve_good(resolver: "YugContentResolver", good: dict,
             if stats is not None:
                 stats.params_unmapped += 1
             continue
+
+        # The attribute IS mapped for this good, so this pass owns that
+        # attribute's row on this product.  Record it BEFORE value resolution so
+        # a value that no longer resolves can retire its stale row.
+        out.scoped_attr_ids.add(int(attr_id))
 
         # The stored supplier value is the exact feed text.  Normalization is
         # applied only to COMPARE against it, never written back.
@@ -268,32 +304,59 @@ def resolve_good(resolver: "YugContentResolver", good: dict,
 # ------------------------------------------------------------------ persistence
 def write_product_content(cur, product_id: int,
                           rows: List[Tuple[int, Optional[int], str]],
-                          *, replace: bool = True) -> int:
+                          *, replace: bool = True,
+                          scope_attr_ids: Optional[Set[int]] = None) -> int:
     """Write resolved rows to ``product_attributes`` for one product.
 
-    ``replace`` refreshes the attributes this pass is about to write, so a
-    re-import converges on the current feed instead of accumulating stale
-    duplicates.  The refresh is deliberately SCOPED to the attribute ids in
-    ``rows`` — it never issues a blanket ``DELETE ... WHERE product_id = ...``.
+    ``scope_attr_ids`` is the AUTHORITATIVE supplier-owned delete scope (see
+    ``load_supplier_owned_attribute_scope``).  Everything inside it is removed
+    and replaced by ``rows``, which is what makes a content/full import an
+    authoritative synchronization instead of an accumulating merge:
 
-    A blanket delete would be wrong here: the YUGCONTRACT price feed writes its
-    own rows into the same table (``Гарантія``/``Стан`` from the ``warranty`` and
-    ``type`` price fields) via ``ImportRunner._upsert_attributes``.  Wiping the
-    product on every content pass would destroy those price-feed attributes for
-    every product the content feed does not fully re-cover.  Scoping the delete
-    keeps the two feeds additive and keeps the pass idempotent.
+    * a supplier attribute the feed no longer sends disappears;
+    * an attribute whose mapping was deactivated disappears;
+    * a value whose mapping disappeared disappears;
+    * authoritative content that resolves to nothing clears the scope.
 
-    A product with no resolved rows writes nothing and deletes nothing, so a
-    failed or empty content response can never wipe real data.
+    The scope is derived from the MAPPING TABLES (walking
+    ``attribute_mappings -> supplier_attributes -> supplier_id``), never from the
+    rows currently stored, because ``product_attributes`` has no provenance
+    column.  It therefore never touches attributes owned by no supplier
+    (manually assigned) or by another supplier, and it excludes the internal
+    attributes owned by this supplier's PRICE feed, whose rows the price pass
+    owns.
+
+    ``replace=False`` skips the delete (append-only), which no production caller
+    uses; it exists so the additive behaviour stays expressible and testable.
+
+    An EMPTY scope deletes nothing, so a supplier that owns no mapped attribute
+    can never wipe a product.
+
+    Ownership rule (a content pass may only write INSIDE its scope)
+    ------------------------------------------------------------
+    Rows whose internal attribute is outside ``scope_attr_ids`` are DROPPED, not
+    written.  An internal attribute can be reachable from BOTH a supplier's
+    price feed and its content feed (YUG: ``Серія``/540 is written from the
+    ``line`` price field AND from the content params 34898/41877/28870).  The
+    price pass owns that row and runs first, so a content INSERT of the same
+    ``(product_id, attribute_id, attribute_value_id)`` violates
+    ``uq_pa_product_attr_value`` and aborts the whole content pass.  That is not
+    hypothetical: job 160 (2026-10-02) died on exactly ``(129877, 540, 14080)``
+    and rolled back every content write.  Filtering to the scope gives each
+    internal attribute exactly one owning feed.
     """
-    if not rows:
+    scope = set(scope_attr_ids or ())
+    if scope_attr_ids is None:
+        scope = {int(attr_id) for attr_id, _, _ in rows}
+    if not scope and not rows:
         return 0
-    if replace:
-        attr_ids = sorted({int(attr_id) for attr_id, _, _ in rows})
+
+    if scope:
+        rows = [row for row in rows if int(row[0]) in scope]
         cur.execute(
             "DELETE FROM product_attributes WHERE product_id=%s"
             " AND attribute_id = ANY(%s)",
-            (product_id, attr_ids),
+            (product_id, sorted(scope)),
         )
     for attr_id, value_id, value_text in rows:
         cur.execute(
@@ -460,13 +523,30 @@ def import_content(client, *, category_ids: Optional[List[int]] = None,
                 internal_cat = row["category_id"] if row else None
                 resolved = resolve_good(resolver, good, product_id,
                                         internal_cat, stats)
-                if not resolved.rows:
+                # AUTHORITATIVE SYNCHRONIZATION.
+                #
+                # The good ARRIVED from a successful API response, so the
+                # supplier's current content for this product is authoritative.
+                # The supplier-owned scope is therefore cleared and only the
+                # rows that resolve RIGHT NOW are written back.  That retires
+                # every stale result: an attribute the supplier stopped
+                # sending, an attribute whose mapping was deactivated, and a
+                # value whose mapping disappeared — including the fully empty
+                # case (authoritative content with nothing mapped).
+                #
+                # ``authoritative`` is False only for a MALFORMED payload, and
+                # a failed fetch never reaches this loop at all (it is counted
+                # as ``category_failures`` and skipped), so an API/parse/job
+                # failure can never clear stored data.
+                if not resolved.authoritative:
                     continue
                 if dry_run:
                     stats.attributes_written += len(resolved.rows)
                 else:
                     stats.attributes_written += write_product_content(
-                        cur, product_id, resolved.rows)
+                        cur, product_id, resolved.rows,
+                        scope_attr_ids=resolver.content_scope,
+                    )
                 stats.products_updated += 1
             if progress:
                 progress(f"category {cid}: matched={stats.goods_matched} "

@@ -78,6 +78,211 @@ Each import is tracked via an `ImportJob` row with:
 - `error_details_json` — per-row and system errors
 - `created_at`, `started_at`, `finished_at`
 
+## ATTRIBUTE CONTENT SYNCHRONIZATION INVARIANT
+
+For every **successful authoritative** supplier content/full import:
+
+1. Existing and new products use the same content resolution path.
+2. Current supplier content is **authoritative** for supplier-owned content
+   attributes.
+3. Current supplier attributes are resolved using **current** mappings on every
+   content/full import.
+4. Newly created attribute mappings take effect on the next content/full import.
+5. Newly created value mappings take effect on the next content/full import.
+6. Removed/deactivated mappings must stop producing the old `product_attribute`.
+7. Supplier attributes no longer present in the current content payload must not
+   leave stale `product_attributes`.
+8. Unmapped attributes/values must not leave their previous mapped result behind.
+9. Empty but successfully retrieved authoritative content must clear obsolete
+   supplier-owned content attributes.
+10. Import/API failures must **NOT** clear existing content attributes.
+11. Price/stock-only imports must **NOT** clear content attributes.
+12. Repeated identical content imports must be idempotent.
+13. Category-scoped mappings must use the product's **current** category.
+14. Supplier ownership must always be resolved through
+    `supplier_attributes.supplier_id`, not by external ID alone.
+
+This is **not** an accumulating model. After a successful content/full import,
+supplier-owned `product_attributes` must equal the current supplier content —
+no stale attributes carried over from previous imports.
+
+### Authoritative empty content vs failed retrieval
+
+| Situation | Effect |
+|---|---|
+| Payload retrieved, structurally valid, resolves to nothing | **clear** the supplier-owned scope |
+| Payload retrieved but malformed (no `params` / no `groups`) | **touch nothing** |
+| Per-category API failure | counted in `category_failures`, skipped, **touch nothing** |
+| Job-level failure | `ROLLBACK`, **touch nothing** |
+
+`ResolvedContent.authoritative` / `ResolvedWare.authoritative` carry this flag.
+
+### Delete scope — where it comes from
+
+`product_attributes` has **no provenance/source column**. Ownership is recovered
+by walking back through the mapping chain:
+
+```
+product_attributes.attribute_id
+  -> attribute_mappings.attribute_id
+  -> attribute_mappings.supplier_attribute_id
+  -> supplier_attributes.supplier_id   == THIS supplier
+```
+
+`supplier_attributes.external_id` is unique only *within* one supplier
+(partial unique index `uq_supplier_attributes_scope_external_id`), so two
+suppliers may publish the same external id. **Never scope by external id alone.**
+
+Use `load_supplier_owned_attribute_scope(cur, supplier_id, exclude_...)`
+(`backend/app/imports/mapping_resolver.py`). It includes **deactivated**
+mappings on purpose (a deactivated row still carries its target, which is how
+"mapping removed" retires the old row) and excludes the internal attributes
+owned by that supplier's **price feed**.
+
+### Rules
+
+1. **Never** `DELETE FROM product_attributes WHERE product_id = ...`. Every
+   delete must be `... WHERE product_id = %s AND attribute_id = ANY(%s)`.
+2. A content pass deletes its whole supplier-owned scope and re-inserts what
+   resolves now. The scope is **not** derived from the rows currently stored and
+   **not** from what happened to resolve this pass — both are wrong, both leak.
+3. The price pass scopes to the attributes it resolved. It is not an
+   authoritative source for content and must never clear content attributes.
+4. No `if is_new / if created / if not already_processed` gate around
+   attribute or content materialization.
+5. Category-scoped mappings resolve against the product's current category.
+6. An **empty** scope deletes nothing.
+7. Manual attributes (owned by no supplier) are in no supplier scope and can
+   never be deleted by a content sync.
+
+### Transaction safety
+
+Both content passes run in ONE real transaction (`conn.autocommit = False`,
+`commit()` on success, `rollback()` + re-raise on error), so a failure leaves
+the previous state untouched. No new transaction abstraction was introduced.
+
+### Price/stock vs content/full
+
+| Pass | May update | Content attributes |
+|---|---|---|
+| price/stock-only refresh | price, stock, availability | **must not clear** |
+| content/full import | everything above + attributes | **authoritative sync** |
+
+### Known structural gaps (report, do not paper over)
+
+- **Physically deleted mapping rows.** If an admin *deletes* an
+  `attribute_mappings` row (rather than deactivating it), the internal attribute
+  it targeted leaves the recoverable scope and its previously materialized
+  `product_attributes` row can survive. Deactivating keeps the row in scope.
+- **No provenance column.** Two passes writing the same internal attribute for
+  the same product cannot be distinguished after the fact. YUG content and YUG
+  price overlap on 5 internal attributes (354, 540, 642, 643, 650); they are
+  excluded from the content scope, but the price pass may still rewrite them.
+- **Single-feed suppliers** (DC-Link, IT-Link, BRAIN) publish attributes in the
+  price feed only. Their price pass scopes to what it resolved, so a price
+  attribute that stops being published is not retired. There is no separate
+  authoritative content pass for them.
+
+### Availability synchronization invariant
+
+A **successful, complete** supplier price feed is the authoritative source of
+availability — the source of truth for which supplier products exist.
+
+> existing supplier products **MINUS** products present in the successful
+> complete current feed **=** products that must be OUT_OF_STOCK
+
+That absence set is as important as the presence set. After a complete,
+successful import, every product of supplier `S` whose `supplier_sku` is not in
+that feed is set to the canonical out-of-stock state:
+
+| field | value |
+|---|---|
+| `stock_qty` | `0` |
+| `stock_status` | `'out_of_stock'` |
+| `is_active` | `TRUE` |
+| `is_visible` | `TRUE` |
+| `status` | `'PUBLISHED'` |
+
+**The previous state does not matter.** `PUBLISHED`, `HIDDEN`, inactive or
+invisible all converge to the same canonical state. A missing product is never
+hidden and never deleted — it stays in the catalog as "Нет в наявності".
+
+### The absence set must come from the FEED, not from our writes
+
+The set of SKUs treated as "present" is `ImportRunner.seen_feed_skus`, recorded
+in `importer_service` **before** persistence for every product the importer
+yields. It deliberately includes products that are later *skipped* (e.g. empty
+name) or *fail to persist*: the supplier still publishes them, so they must not
+be mistaken for delisted ones. Using the set of rows we actually wrote
+(`new_skus`) would produce false positives and wrongly out-of-stock live
+products.
+
+### Scope
+
+Keyed on `supplier_id + supplier_sku` — never on the SKU alone. One supplier's
+feed never affects another supplier's products.
+
+### Failure safety — never mass-out-of-stock on a bad feed
+
+Absence is authoritative **only** for a complete, successful feed.
+`ImportRunner.finalize(feed_complete=...)` refuses to act when:
+
+- `feed_complete` is False (cancellation or per-product persist failures);
+- the feed is empty;
+- the feed shrank below `MINIMUM_FEED_RATIO` of the previously published
+  catalogue (truncation / partial-feed guard).
+
+API errors, timeouts, auth failures and parse errors propagate out of
+`importer.run()` and abort the job **before** `finalize()` is reached. So none
+of the following can ever zero out the catalogue: HTTP/API failure,
+authentication failure, timeout, malformed response, parser failure, pagination
+failure, cancellation, importer exception, truncated feed, or an empty feed that
+fails the completeness check.
+
+### Relist
+
+No manual step. A SKU that reappears in a later complete feed is excluded from
+the availability UPDATE and is re-published + re-stocked by `_update_product`
+(`is_active=TRUE`, `is_visible=TRUE`, `status='PUBLISHED'`, live
+`stock_qty`/`stock_status`). The next content pass then refreshes its
+characteristics.
+
+### Availability vs content — never conflate them
+
+| Concern | Owner | Effect |
+|---|---|---|
+| Availability (in stock / out of stock) | `ImportRunner.finalize` | stock + canonical status only |
+| Content characteristics | `write_product_content` (content passes) | `product_attributes` only |
+
+A product disappearing from the feed must **not** delete its
+`product_attributes`; a content-import failure, a missing characteristic or a
+failed API request must **not** make a product out of stock.
+
+### Product data preservation
+
+Only the availability/status fields above change. The product row, its price,
+categories, images, attributes, supplier relationship, SKU and URL are all
+preserved.
+
+### Checklist
+
+- [ ] Existing products are reprocessed during content/full import.
+- [ ] Attribute mappings created after first import are picked up.
+- [ ] Value mappings created after first import are picked up.
+- [ ] Removed/deactivated mappings stop producing the old `product_attribute`.
+- [ ] Supplier attributes absent from the payload leave no stale row.
+- [ ] Authoritative empty content clears the supplier-owned scope.
+- [ ] Import/API failures do NOT clear content attributes.
+- [ ] Price/stock-only refresh does NOT clear content attributes.
+- [ ] Category-scoped mappings use the current product category.
+- [ ] Repeated imports are idempotent.
+- [ ] New and existing products use the same content resolution path.
+- [ ] Supplier scope resolves through `supplier_id`, never external ID alone.
+- [ ] Regression tests cover existing-product enrichment.
+
+Regression contract: `backend/tests/test_content_reprocessing_invariant.py`
+(37 tests, incl. three that drive the real `import_content` orchestrator).
+
 ## Debugging Workflow
 
 1. Inspect import job state (check DB or admin UI for status/stats/errors).

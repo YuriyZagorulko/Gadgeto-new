@@ -43,7 +43,7 @@ of THIS supplier can target an internal attribute.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from app.imports.attribute_processor import (
     ATTR_SKIP,
@@ -305,6 +305,15 @@ class ResolvedWare:
 
     product_id: int
     rows: List[ResolvedRow] = field(default_factory=list)
+    #: Internal attributes this ware TARGETED, whether or not their value
+    #: resolved.  This is the refresh scope, so a value that stops resolving
+    #: retires its stale row instead of living forever.
+    scoped_attr_ids: Set[int] = field(default_factory=set)
+    #: True when this ware's payload was successfully retrieved AND is
+    #: structurally valid (``groups`` is a list, even if empty).  Separates
+    #: AUTHORITATIVE EMPTY content (clear the supplier-owned scope) from a
+    #: MALFORMED payload (leave everything alone).
+    authoritative: bool = False
     attributes_seen: int = 0
     attributes_unmapped: int = 0
     attributes_skipped: int = 0
@@ -355,12 +364,47 @@ class InternalCatalogIndex:
 
 
 # --------------------------------------------------------------- resolution
+def _scoped_attr_id(
+    resolver,
+    index: InternalCatalogIndex,
+    attribute: ERCContentAttribute,
+    internal_category_id: Optional[int],
+) -> Optional[int]:
+    """Internal attribute id this characteristic targets, ignoring its value.
+
+    Used when the attribute maps but its VALUE does not.  Kept for telemetry
+    (``ResolvedWare.scoped_attr_ids``); the authoritative DELETE scope is the
+    supplier-owned scope loaded by :func:`import_content`, not this set.
+
+    Resolution stays on the resolver's public API — an unmapped value cannot
+    name the attribute on its own, so the first published value is used purely
+    as the probe.  The outcome is only used for its attribute half; the value is
+    never written.
+
+    Returns ``None`` when the attribute itself does not resolve.
+    """
+    if not attribute.values:
+        return None
+    probe = attribute.values[0]
+    outcome = resolver.process_attribute(
+        attribute.name,
+        probe.text,
+        category_id=internal_category_id,
+        supplier_attr_external_id=attribute.external_id,
+        supplier_value_external_id=probe.external_id,
+    )
+    if not isinstance(outcome, tuple) or len(outcome) != 2:
+        return None
+    return index.attribute_id(outcome[0])
+
+
 def resolve_ware(
     attributes: List[ERCContentAttribute],
     product_id: int,
     resolver,
     index: InternalCatalogIndex,
     internal_category_id: Optional[int] = None,
+    ware: Optional[dict] = None,
 ) -> ResolvedWare:
     """Resolve one ware's characteristics into ``product_attributes`` rows.
 
@@ -387,6 +431,13 @@ def resolve_ware(
     out = ResolvedWare(product_id=product_id)
     seen: set = set()
 
+    # A ware that arrived with a usable ``groups`` list is AUTHORITATIVE for
+    # this product, even when that list is empty or nothing resolves.  A ware
+    # without a usable ``groups`` list is malformed and must leave the stored
+    # state untouched.
+    if isinstance(ware, dict) and isinstance(ware.get("groups"), list):
+        out.authoritative = True
+
     for attribute in attributes:
         out.attributes_seen += 1
 
@@ -408,6 +459,13 @@ def resolve_ware(
                 out.attributes_skipped += 1
                 continue
             if outcome == ATTR_UNKNOWN_VALUE:
+                # The attribute itself resolves; only its VALUE is unmapped.  It
+                # is therefore still in refresh scope, so a value mapping that is
+                # later removed retires its stale row instead of lingering.
+                scoped = _scoped_attr_id(resolver, index, attribute,
+                                         internal_category_id)
+                if scoped is not None:
+                    out.scoped_attr_ids.add(scoped)
                 out.values_unmapped += 1
                 continue
 
@@ -418,6 +476,12 @@ def resolve_ware(
                 # not create it - report and skip.
                 out.attributes_unmapped += 1
                 continue
+
+            # The attribute IS mapped and targets a real internal attribute, so
+            # this pass owns that attribute's row on this product.  Record it
+            # BEFORE value resolution so a value that stops resolving can retire
+            # its stale row.
+            out.scoped_attr_ids.add(int(attribute_id))
 
             value_id = index.value_id(attribute_id, internal_value)
             key = (attribute_id, value_id, internal_value)
@@ -435,27 +499,48 @@ def resolve_ware(
 
 
 # --------------------------------------------------------------- persistence
-def write_product_content(cur, product_id: int, rows: List[ResolvedRow]) -> int:
+def write_product_content(cur, product_id: int, rows: List[ResolvedRow],
+                          *, scope_attr_ids: Optional[Set[int]] = None) -> int:
     """Write resolved rows to ``product_attributes`` for one product.
 
-    The refresh is deliberately SCOPED to the internal attribute ids this pass
-    resolved.  A blanket ``DELETE ... WHERE product_id = ...`` would be wrong:
-    the ERC price feed writes its own rows into the same table, and manually
-    assigned or other-supplier attributes live there too.  Deleting only the
-    attribute ids this content pass owns keeps the feeds additive and makes a
-    re-import idempotent without touching anything else.
+    ``scope_attr_ids`` is the AUTHORITATIVE supplier-owned delete scope (see
+    ``load_supplier_owned_attribute_scope``).  Everything inside it is removed
+    and replaced by ``rows``, making a content/full import an authoritative
+    synchronization rather than an accumulating merge: an attribute the supplier
+    no longer sends, an attribute whose mapping was deactivated and a value
+    whose mapping disappeared all disappear, including the fully empty case.
 
-    An empty row list writes nothing and deletes nothing, so a failed or empty
-    content response can never wipe real data.
+    The scope comes from the MAPPING TABLES (walking
+    ``attribute_mappings -> supplier_attributes -> supplier_id``), never from the
+    rows currently stored, because ``product_attributes`` has no provenance
+    column.  It therefore never touches attributes owned by no supplier
+    (manually assigned) or by another supplier.
+
+    An EMPTY scope deletes nothing, so a supplier that owns no mapped attribute
+    can never wipe a product.
+
+    Ownership rule (a content pass may only write INSIDE its scope)
+    ------------------------------------------------------------
+    Rows whose internal attribute is outside ``scope_attr_ids`` are DROPPED, not
+    written.  An internal attribute can be reachable from BOTH a supplier's price
+    feed and its content feed; the price pass owns that row and runs first, so a
+    content INSERT of the same ``(product_id, attribute_id, attribute_value_id)``
+    violates ``uq_pa_product_attr_value`` and aborts the whole content pass.
+    Filtering to the scope gives each internal attribute exactly one owning feed.
     """
-    if not rows:
+    scope = set(scope_attr_ids or ())
+    if scope_attr_ids is None:
+        scope = {int(row.attribute_id) for row in rows}
+    if not scope and not rows:
         return 0
-    attribute_ids = sorted({row.attribute_id for row in rows})
-    cur.execute(
-        "DELETE FROM product_attributes WHERE product_id=%s"
-        " AND attribute_id = ANY(%s)",
-        (product_id, attribute_ids),
-    )
+
+    if scope:
+        rows = [row for row in rows if int(row.attribute_id) in scope]
+        cur.execute(
+            "DELETE FROM product_attributes WHERE product_id=%s"
+            " AND attribute_id = ANY(%s)",
+            (product_id, sorted(scope)),
+        )
     for row in rows:
         cur.execute(
             """INSERT INTO product_attributes
@@ -606,7 +691,10 @@ def import_content(
     import psycopg2.extras
 
     from app.core.db_connect import connect
-    from app.imports.mapping_resolver import MappingResolver
+    from app.imports.mapping_resolver import (
+        MappingResolver,
+        load_supplier_owned_attribute_scope,
+    )
     from app.imports.supplier_dict_sync import SupplierDictSync
 
     stats = ERCContentStats()
@@ -628,6 +716,12 @@ def import_content(
                 "Спершу запустіть імпорт цін (connect.erc.ua)."
             )
         index = InternalCatalogIndex.load(cur)
+        # Authoritative delete scope: internal attributes owned by THIS
+        # supplier's mappings, resolved through supplier_attributes.supplier_id
+        # (never by external_id alone — it is unique only within a supplier).
+        # The ERC price feed publishes no characteristics (``attributes=[]`` in
+        # ``erc.py``), so nothing has to be excluded for it.
+        content_scope = load_supplier_owned_attribute_scope(cur, SUPPLIER_ID)
         wanted = set(scope)
         if progress:
             progress(f"scope: {len(scope)} SKU ERC у каталозі")
@@ -672,19 +766,31 @@ def import_content(
                     resolver,
                     index,
                     categories.get(product_id),
+                    ware=ware,
                 )
                 stats.attributes_seen += resolved.attributes_seen
                 stats.attributes_unmapped += resolved.attributes_unmapped
                 stats.attributes_skipped += resolved.attributes_skipped
                 stats.values_unmapped += resolved.values_unmapped
 
-                if not resolved.rows:
+                # AUTHORITATIVE SYNCHRONIZATION: the ware arrived in a
+                # successful API response, so its current content is
+                # authoritative.  Clear the supplier-owned scope and write back
+                # only what resolves NOW, which retires every stale result
+                # (attribute no longer sent, mapping deactivated, value mapping
+                # gone) including the authoritative-empty case.
+                #
+                # A failed page never reaches this loop (it is counted and
+                # skipped) and ``authoritative`` is False only for a malformed
+                # payload, so a failure can never clear stored data.
+                if not resolved.authoritative:
                     continue
                 if dry_run:
                     stats.attributes_written += len(resolved.rows)
                 else:
                     stats.attributes_written += write_product_content(
-                        cur, product_id, resolved.rows
+                        cur, product_id, resolved.rows,
+                        scope_attr_ids=content_scope,
                     )
                 stats.products_updated += 1
 

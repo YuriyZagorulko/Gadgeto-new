@@ -52,6 +52,8 @@ in-memory -- same model the legacy JSON loader used.
 import psycopg2
 import psycopg2.extras
 
+from typing import Iterable, Optional, Set
+
 from app.core.db_connect import DB
 
 # Suppliers whose attribute/value external IDs are per-category definition
@@ -402,3 +404,83 @@ class MappingResolver:
                 return ATTR_SKIP
             return (internal, ventry["value_name"] or value)
         return ATTR_UNKNOWN_VALUE
+
+
+def _attr_id_of(row) -> int:
+    """Read ``attribute_id`` from a row regardless of cursor row factory.
+
+    The scope loader is called with both a plain tuple cursor and a
+    ``RealDictCursor``, so it must not assume dict access.
+    """
+    if isinstance(row, dict):
+        return int(row["attribute_id"])
+    return int(row[0])
+
+
+# ---------------------------------------------------------------- scope loader
+def load_supplier_owned_attribute_scope(
+    cur,
+    supplier_id: int,
+    *,
+    exclude_supplier_attribute_external_ids: Optional[Iterable[str]] = None,
+) -> Set[int]:
+    """Internal attribute ids owned by ONE supplier's mappings.
+
+    This is the authoritative delete scope for a supplier content/full import.
+    A ``product_attributes`` row carries only an INTERNAL ``attribute_id`` — the
+    table has no provenance/source column — so ownership can only be recovered
+    by walking back through the mapping chain:
+
+        product_attributes.attribute_id
+            -> attribute_mappings.attribute_id
+            -> attribute_mappings.supplier_attribute_id
+            -> supplier_attributes.supplier_id  == THIS supplier
+
+    Ownership therefore ALWAYS resolves through ``supplier_attributes.supplier_id``.
+    ``supplier_attributes.external_id`` is unique only *within* one supplier
+    (partial unique index ``uq_supplier_attributes_scope_external_id``), so two
+    suppliers may legitimately publish the same external id.  Never scope by
+    external id alone.
+
+    Every mapping row is considered, INCLUDING ``is_active = false`` ones: a
+    deactivated mapping still carries the internal attribute it used to target,
+    and its previously materialized rows must be retired.  (A mapping row that
+    was physically DELETED leaves no trace — that residual case is a documented
+    structural gap.)
+
+    ``exclude_supplier_attribute_external_ids`` removes internal attributes
+    owned by the same supplier's PRICE feed (its ``warranty``/``country``/...).
+    The price feed is not an authoritative source for content, so a content pass
+    must never delete those rows.
+
+    Returns a set of internal attribute ids, empty when the supplier owns none.
+    """
+    cur.execute(
+        """
+        SELECT DISTINCT am.attribute_id
+        FROM attribute_mappings am
+        JOIN supplier_attributes sa ON sa.id = am.supplier_attribute_id
+        WHERE sa.supplier_id = %s AND am.attribute_id IS NOT NULL
+        """,
+        (supplier_id,),
+    )
+    scope: Set[int] = {_attr_id_of(row) for row in cur.fetchall()}
+
+    excluded = [str(x).strip()
+                for x in (exclude_supplier_attribute_external_ids or ())
+                if str(x or "").strip()]
+    if excluded:
+        cur.execute(
+            """
+            SELECT DISTINCT am.attribute_id
+            FROM attribute_mappings am
+            JOIN supplier_attributes sa ON sa.id = am.supplier_attribute_id
+            WHERE sa.supplier_id = %s
+              AND am.attribute_id IS NOT NULL
+              AND sa.external_id = ANY(%s)
+            """,
+            (supplier_id, excluded),
+        )
+        scope -= {_attr_id_of(row) for row in cur.fetchall()}
+    return scope
+

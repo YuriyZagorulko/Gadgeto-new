@@ -435,9 +435,17 @@ class ERCContentClient:
         order_by_id: str = "ASC",
         max_pages: Optional[int] = None,
     ) -> Iterator[tuple[int, list[dict], dict]]:
-        """Yield ``(page, wares, pagination)`` walking the paginated catalogue."""
+        """Yield ``(page, wares, pagination)`` walking the paginated catalogue.
+
+        Guards against a non-progressing pager: if a page returns the SAME
+        identifiers as the previous page the supplier is echoing one page, and
+        the walk would otherwise repeat forever.  That is treated as a
+        truncated feed and raises, so the import fails cleanly instead of
+        hanging.  A short or empty page also ends the walk.
+        """
         page = 1
         limit = max(1, min(int(limit), MAX_PAGE_LIMIT))
+        previous_ids = None
         while max_pages is None or page <= max_pages:
             wares, pagination = self.get_wares(
                 locale=locale,
@@ -450,6 +458,15 @@ class ERCContentClient:
             total = pagination.get("total")
             if not wares:
                 return
+            page_ids = frozenset(
+                str(w.get("id")) for w in wares if isinstance(w, dict)
+            )
+            if previous_ids is not None and page_ids == previous_ids:
+                raise ERCContentAPIError(
+                    "ERC Content API повторив сторінку %d: pagination не "
+                    "рухається, feed вважається неповним." % page
+                )
+            previous_ids = page_ids
             if isinstance(total, int) and page * limit >= total:
                 return
             page += 1

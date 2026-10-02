@@ -127,8 +127,10 @@ def test_failed_run_never_reaches_the_product_deactivation_step(monkeypatch):
                         "values_synced": 0}
 
     finalized = []
-    monkeypatch.setattr(runner_module.ImportRunner, "finalize",
-                        lambda self: finalized.append(self))
+    monkeypatch.setattr(
+        runner_module.ImportRunner, "finalize",
+        lambda self, feed_complete=True: finalized.append((self, feed_complete)),
+    )
     monkeypatch.setattr(runner_module.ImportRunner, "initialize",
                         lambda self: None)
     monkeypatch.setattr(service, "SUPPLIERS", {
@@ -245,8 +247,10 @@ def _run_job(monkeypatch, importer_cls, job_id=1, persist=None, resolver=None):
 
     recorder = _JobRecorder()
     finalized = []
-    monkeypatch.setattr(runner_module.ImportRunner, "finalize",
-                        lambda self: finalized.append(self))
+    monkeypatch.setattr(
+        runner_module.ImportRunner, "finalize",
+        lambda self, feed_complete=True: finalized.append((self, feed_complete)),
+    )
     monkeypatch.setattr(runner_module.ImportRunner, "initialize",
                         lambda self: None)
     monkeypatch.setattr(service, "SUPPLIERS",

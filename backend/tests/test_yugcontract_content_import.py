@@ -570,7 +570,7 @@ class TestContentImportIsWired:
             "run_full_import must call the content pass"
         # ...and only AFTER the price products are persisted, because the
         # content join needs supplier_products.product_id to exist.
-        assert service.index("runner.finalize()") < \
+        assert service.index("runner.finalize(feed_complete=feed_complete)") < \
             service.index("content_stats = _run_content_import(")
 
     def test_content_failure_cannot_fail_the_price_import(self):

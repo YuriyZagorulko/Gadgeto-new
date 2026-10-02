@@ -522,66 +522,82 @@ class YUGContractClient:
         return auth_token
 
     # --------------------------------------------------------------- _request
+    #: Maximum token-refresh retries for ONE logical request.  The token-error
+    #: branch used to call ``self._request(...)`` recursively with no bound, so
+    #: an API that keeps answering "token error" looped forever and the import
+    #: never terminated.  Re-auth is now bounded and iterative.
+    MAX_TOKEN_RETRIES = 2
+
     def _request(self, method: str, path: str,
                  json_body: Optional[dict] = None,
                  timeout: Optional[tuple] = None) -> dict:
         """Make an authenticated POST request to the B2B API.
 
-        Automatically authenticates if needed and retries once on 401
-        (transparent re-auth).  Raises on network errors, non-200,
-        non-``status=ok`` responses.
+        Automatically authenticates if needed and retries ONCE on HTTP 401 and
+        at most ``MAX_TOKEN_RETRIES`` times on a token error in the body, then
+        gives up and raises.  Every network call is bounded by
+        ``timeout`` = ``(connect, read)`` seconds.
+
+        Raises on network errors, non-200, non-JSON, non-``status=ok``
+        responses, and on exhausted retries.
 
         Returns the parsed ``content`` dict from the envelope.
         """
-        self._throttle()
-        auth_token = self.authenticate()
-        url = f"{self.api_url}{path}"
-        headers = {"Content-Type": "application/json",
-                   "Authorization": f"Bearer {auth_token}"}
         effective_timeout = timeout or self.timeout
 
-        def _do_post() -> requests.Response:
-            return requests.post(url, json=json_body, headers=headers,
-                                 timeout=effective_timeout)
-
-        try:
-            resp = _do_post()
-        except requests.RequestException as exc:
-            raise YUGContractAPIError(
-                f"YUGCONTRACT API помилка з'єднання ({path}): {exc}") from exc
-
-        if resp.status_code == 401:
-            self._auth_token = None
-            self._auth_token_exp = 0.0
+        for attempt in range(self.MAX_TOKEN_RETRIES + 1):
+            self._throttle()
             auth_token = self.authenticate()
-            headers["Authorization"] = f"Bearer {auth_token}"
+            url = f"{self.api_url}{path}"
+            headers = {"Content-Type": "application/json",
+                       "Authorization": f"Bearer {auth_token}"}
+
             try:
-                resp = _do_post()
+                resp = requests.post(url, json=json_body, headers=headers,
+                                     timeout=effective_timeout)
             except requests.RequestException as exc:
                 raise YUGContractAPIError(
-                    f"YUGCONTRACT API помилка з'єднання (повтор, {path}): {exc}"
-                ) from exc
+                    f"YUGCONTRACT API помилка з'єднання ({path}): {exc}") from exc
 
-        if resp.status_code != 200:
-            raise YUGContractAPIError(
-                f"YUGCONTRACT API повернув HTTP {resp.status_code} ({path})")
-
-        try:
-            body = resp.json()
-        except ValueError as exc:
-            raise YUGContractAPIError(
-                f"YUGCONTRACT API повернув не JSON ({path})") from exc
-
-        if body.get("status") != "ok":
-            error_msg = body.get("error") or "невідома помилка"
-            if error_msg and "token" in str(error_msg).lower() and self._auth_token:
+            if resp.status_code == 401:
+                # One transparent re-auth, then continue with the fresh token.
                 self._auth_token = None
                 self._auth_token_exp = 0.0
-                return self._request(method, path, json_body, timeout)
+                try:
+                    resp = requests.post(url, json=json_body, headers=headers,
+                                         timeout=effective_timeout)
+                except requests.RequestException as exc:
+                    raise YUGContractAPIError(
+                        f"YUGCONTRACT API помилка з'єднання (повтор, {path}): "
+                        f"{exc}") from exc
+
+            if resp.status_code != 200:
+                raise YUGContractAPIError(
+                    f"YUGCONTRACT API повернув HTTP {resp.status_code} ({path})")
+
+            try:
+                body = resp.json()
+            except ValueError as exc:
+                raise YUGContractAPIError(
+                    f"YUGCONTRACT API повернув не JSON ({path})") from exc
+
+            if body.get("status") == "ok":
+                return body.get("content") or {}
+
+            error_msg = body.get("error") or "невідома помилка"
+            token_error = ("token" in str(error_msg).lower()
+                           and bool(self._auth_token))
+            if token_error and attempt < self.MAX_TOKEN_RETRIES:
+                # Drop the cached token and retry — BOUNDED, never recursive.
+                self._auth_token = None
+                self._auth_token_exp = 0.0
+                continue
             raise YUGContractAPIError(
                 f"YUGCONTRACT API помилка ({path}): {error_msg}")
 
-        return body.get("content") or {}
+        # Unreachable: the loop either returns or raises.
+        raise YUGContractAPIError(
+            f"YUGCONTRACT API: вичерпано спроби оновлення токена ({path})")
 
     # ----------------------------------------------------------- get_categories
     def get_categories(self) -> List[dict]:
