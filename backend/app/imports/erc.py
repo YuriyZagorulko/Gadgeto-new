@@ -11,9 +11,15 @@ Documented catalogue semantics (v1.40, InfoType=6) that this module obeys:
 * ``code`` is the SKU identity; ``gname`` is the product name.
 * ``subCategoryId`` is the most specific category; ``categoryId`` is the
   fallback when no subcategory is present. No name-based mapping.
-* ``sprice`` is the current price; ``PromoRIC`` is a promo price and is NOT
-  used as the current price; ``RRP_UAH`` is only an old price when it is
-  greater than the current price.
+* ``sprice`` is the current price, but its DENOMINATION is not uniform across the
+  feed: for a fixed set of ``vendorId`` values it is a foreign-currency base
+  price that must be converted to UAH *before* markup, while for every other
+  ``vendorId`` it is already UAH. The vendorId-scoped contract, its evidence and
+  its explicit per-SKU exceptions live in :mod:`app.imports.erc_currency`; this
+  module only applies it. ``PromoRIC`` is a promo price and is NOT used as the
+  current price; ``RRP_UAH`` is only an old price when it is greater than the
+  current price, and - being UAH by its own documented field name - is never
+  currency-converted.
 * ``stock`` is the documented availability flag ("наявність залишків на
   будь-якому складі"). A missing ``stock`` value is treated as NOT available
   so an out-of-stock item can never become available by accident.
@@ -37,11 +43,18 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 from urllib.parse import urljoin
 
 from app.imports.erc_client import ERCAuthError, ERCClient, ERCError
+from app.imports.erc_currency import (
+    PRICE_CURRENCY_FOREIGN,
+    PRICE_CURRENCY_UNRESOLVED,
+    convert_price_to_uah,
+    resolve_price_currency,
+)
 from app.imports.import_stats import ImportStats as SharedImportStats
 from app.imports.pricing_service import (
     calculate_old_price,
     calculate_price,
     find_markup_multiplier,
+    get_usd_rate,
 )
 from app.services.seo import generate_product_seo
 
@@ -273,6 +286,8 @@ class ERCImporter:
         self._categories: List[dict] = []
         self._vendors: Dict[str, str] = {}
         self._seen_skus: set[str] = set()
+        # Lazily resolved once per run; see _foreign_rate().
+        self._foreign_rate_cached: Optional[float] = None
 
     def _get_client(self) -> ERCClient:
         if self.client is None:
@@ -368,8 +383,40 @@ class ERCImporter:
             "values_synced": 0,
         }
 
+    def _foreign_rate(self) -> float:
+        """Project-configured foreign→UAH conversion rate, read once per run.
+
+        ``settings.import_usd_rate`` is the project's existing conversion factor
+        (44.78 at the time of writing). It is deliberately cached per import run:
+        resolving it per product would add one extra database round-trip for each
+        of ~36k items on top of the one ``find_markup_multiplier`` already makes.
+
+        ``getattr`` is used because some tests build the importer through
+        ``__new__``, which bypasses ``__init__``.
+        """
+        cached = getattr(self, "_foreign_rate_cached", None)
+        if cached is None:
+            try:
+                cached = float(get_usd_rate())
+            except Exception:
+                cached = 0.0
+            self._foreign_rate_cached = cached
+        return cached
+
     def _price_pair(self, item: dict, category_path: str) -> tuple[int, Optional[int]]:
-        source = _number(_get(item, "sprice", "price", "Price"))
+        code = _external_id(_get(item, "code", "Code", "sku", "SKU"))
+        vendor_id = _external_id(_get(item, "vendorId", "vendorID", "VendorId"))
+        currency = resolve_price_currency(vendor_id, code)
+        raw = _number(_get(item, "sprice", "price", "Price"))
+        if raw is not None and currency == PRICE_CURRENCY_UNRESOLVED:
+            # Report, never guess: the raw value is kept so the item is priced
+            # exactly as before the currency contract existed, and the record is
+            # surfaced for manual review instead of being silently converted.
+            self.stats.warnings.append(
+                f"ERC {code or vendor_id}: невизначена валюта sprice "
+                f"(vendorId={vendor_id or '?'}, sprice={raw}); ціну не конвертовано"
+            )
+        source = convert_price_to_uah(raw, currency, self._foreign_rate())
         if source is None or source <= 0:
             return 0, None
         price = calculate_price(
@@ -377,6 +424,8 @@ class ERCImporter:
             supplier_code=self.SUPPLIER_CODE,
             category_path=category_path,
         )
+        # RRP_UAH is UAH by its own documented field name and is therefore never
+        # currency-converted; the old_price policy below is unchanged.
         rrp = _number(_get(item, "RRP_UAH", "rrp", "RRP"))
         old_price = None
         if rrp is not None and rrp > source:

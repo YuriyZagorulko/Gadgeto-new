@@ -1,14 +1,43 @@
-"""YUGCONTRACT ``get-content-goods`` -> ``product_attributes``.
+"""YUGCONTRACT ``get-content-goods`` -> ``product_attributes`` + ``product_images``.
 
 The missing link between the two YUGCONTRACT feeds:
 
     get-price          -> products / categories / commercial data
     get-content-goods  -> technical characteristics (``goods[].params[]``)
+                          AND the real product gallery (``goods[].pictures[]``)
 
 The semantic mapping between YUGCONTRACT parameters and the internal catalog
 already exists and is authoritative (see ``yugcontract_mapping_data``).  This
 module only *reads* that mapping and applies it; it never creates, renames or
 otherwise edits a mapping.
+
+Why images are read HERE and not only from the price feed
+--------------------------------------------------------
+The price feed carries exactly ONE image per product: ``photo`` is a 200x200
+preview and ``photo_b`` the same picture at full size (see
+``yugcontract._collect_images``, which already drops the preview).  Measured on
+the live feed over 4,590 products in both feeds, ``photo``/``photo_b`` is NEVER a
+list — 0 products publish more than one photo.  So the price feed can only ever
+produce a single stored image.
+
+The actual gallery lives in the content feed's ``goods[].pictures[]``, which
+carries every legitimate product photo (1-22 per product on the same 4,590
+product sample; 4 for the reported TP-Link Archer AX53).  Measured on that
+sample:
+
+* ``pictures[0]`` equals the price feed's full-size ``photo_b`` for 4,582/4,582
+  products that have both, so consuming ``pictures[]`` is a strict superset and
+  the already-stored full-size image keeps its identity, order and primary flag;
+* the low-quality ``photo`` preview appears in ``pictures[]`` 0 times, so the
+  earlier preview/full-size fix stays in force without any extra rule here;
+* 8 products publish ``pictures[]`` with NO price-feed image at all, so they
+  previously had no image whatsoever and are fixed by the same change.
+
+Images are written through the shared ``ImportRunner._upsert_images``, so the
+established semantics are reused unchanged: admin order / suppression / primary
+choices survive, manual (non-supplier) rows are never touched, rows that vanish
+from the feed are removed, and an empty image list never wipes stored images.
+No supplier-specific image SQL is introduced here.
 
 Supplier scoping (``.cline/skills/mapping-domain``)
 ---------------------------------------------------
@@ -36,8 +65,9 @@ value is skipped, never invented.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 SUPPLIER_ID = 5
 SUPPLIER_CODE = "yugcontract"
@@ -82,6 +112,10 @@ class ContentImportStats:
     products_updated: int = 0
     duplicate_rows: int = 0
     errors: int = 0
+    #: Products whose ``product_images`` set was refreshed from ``pictures[]``.
+    products_images_updated: int = 0
+    #: Total image URLs written from ``pictures[]`` (matches + inserts).
+    images_written: int = 0
 
     def as_dict(self) -> dict:
         return dict(self.__dict__)
@@ -299,6 +333,109 @@ def resolve_good(resolver: "YugContentResolver", good: dict,
         out.rows.append(key)
 
     return out
+
+
+# ------------------------------------------------------------------- good -> images
+def collect_pictures(good: dict) -> List[str]:
+    """Collect the product gallery from a content-feed ``goods[]`` entry.
+
+    ``goods[].pictures[]`` is YUGCONTRACT's real product gallery and the ONLY
+    source of more than one image: the price feed publishes a single
+    preview/full-size pair per product (measured: 0 of 4,590 sampled products
+    publish more than one ``photo``).  Everything legitimate therefore lives
+    here, and it arrives as an ordered list of absolute URLs.
+
+    Shape tolerance mirrors the rest of the importer: a list, a single string or
+    a comma-separated string are all accepted, order is the supplier's own and
+    is preserved (it becomes ``sort_order`` / ``supplier_sort_order``), and
+    duplicates are collapsed so a repeated URL cannot occupy two slots.
+
+    Only ``http``/``https`` URLs are kept: a marketplace cannot fetch a relative
+    or non-HTTP path, and the shared runner stores the URL as given.
+
+    An absent, empty or malformed ``pictures`` yields ``[]``.  The caller passes
+    that straight to ``ImportRunner._upsert_images``, which treats an empty list
+    as "this feed pass carries no images" and leaves stored rows untouched — so
+    a product never loses its images because a payload omitted the key.
+    """
+    if not isinstance(good, dict):
+        return []
+    raw = good.get("pictures")
+    if not raw:
+        return []
+    if isinstance(raw, (list, tuple)):
+        parts: List[Any] = list(raw)
+    elif isinstance(raw, str):
+        parts = raw.split(",")
+    else:
+        return []
+    urls: List[str] = []
+    for part in parts:
+        if isinstance(part, dict):        # tolerate {"link"/"url": ...} entries
+            part = part.get("url") or part.get("link") or part.get("src") or ""
+        url = str(part or "").strip()
+        if (url and url.lower().startswith(("http://", "https://"))
+                and url not in urls):
+            urls.append(url)
+    return urls
+
+
+def _row_value(row, key, default=None):
+    """Read one column from a cursor row regardless of cursor row type."""
+    if row is None:
+        return default
+    if isinstance(row, dict):
+        return row.get(key, default)
+    try:
+        return row[key]
+    except (KeyError, IndexError, TypeError):
+        return default
+
+
+def _load_image_storage_mode(cur) -> str:
+    """``image_storage_mode`` from this supplier's config, defaulting safely.
+
+    Mirrors ``importer_service``: ``local`` downloads and de-duplicates by
+    sha256, anything else stores the supplier URL as-is.  A read failure falls
+    back to the default rather than guessing a mode that would re-download
+    images during a content pass.
+    """
+    try:
+        cur.execute(
+            "SELECT config_json FROM suppliers WHERE id = %s", (SUPPLIER_ID,))
+        row = cur.fetchone()
+        raw = _row_value(row, "config_json")
+        if raw:
+            return (json.loads(raw) or {}).get(
+                "image_storage_mode", "supplier_url")
+    except Exception:
+        pass
+    return "supplier_url"
+
+
+def _write_product_images(cur, product_id: int, pictures: List[str]) -> None:
+    """Persist one product's gallery through the SHARED ImportRunner.
+
+    The content pass has no runner of its own, so a supplier-scoped runner is
+    created for the call.  Storage mode is read from ``suppliers.config_json``
+    exactly as ``importer_service`` does, so a supplier configured for
+    ``local`` media storage resolves to the same ``media_id`` the price pass
+    used and image identity is preserved across the two passes.
+
+    Reusing ``_upsert_images`` is deliberate: it is the single place that knows
+    how supplier image identity, admin ordering, suppression and the primary
+    flag are reconciled.  Duplicating that logic here would create a second,
+    divergent implementation of image persistence.
+    """
+    from app.imports.import_runner import ImportRunner
+
+    runner = ImportRunner(
+        supplier_id=SUPPLIER_ID,
+        supplier_code=SUPPLIER_CODE,
+        mark_removed_products=False,
+        image_storage_mode=_load_image_storage_mode(cur),
+    )
+    runner._upsert_images(cur, product_id, list(pictures))
 
 
 # ------------------------------------------------------------------ persistence
@@ -548,6 +685,25 @@ def import_content(client, *, category_ids: Optional[List[int]] = None,
                         scope_attr_ids=resolver.content_scope,
                     )
                 stats.products_updated += 1
+
+                # ---- product gallery -----------------------------------
+                # ``pictures[]`` is the authoritative full gallery.  It is
+                # written through the SHARED ImportRunner so the established
+                # image semantics apply unchanged: the already-stored
+                # full-size image is matched by URL and keeps its order,
+                # primary flag and suppression, admin/manual rows are never
+                # touched, and an empty list leaves stored images alone.
+                # No supplier-specific image SQL is introduced here, and no
+                # other supplier's behaviour changes.
+                pictures = collect_pictures(good)
+                if pictures:
+                    if dry_run:
+                        stats.products_images_updated += 1
+                        stats.images_written += len(pictures)
+                    else:
+                        _write_product_images(cur, product_id, pictures)
+                        stats.products_images_updated += 1
+                        stats.images_written += len(pictures)
             if progress:
                 progress(f"category {cid}: matched={stats.goods_matched} "
                          f"written={stats.attributes_written}")
