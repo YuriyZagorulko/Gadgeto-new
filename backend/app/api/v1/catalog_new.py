@@ -373,12 +373,29 @@ def list_products(
     conditions = ["p.is_active = true", "p.is_visible = true"]
     params = []
 
-    # Keyword search: name / SKU / brand name (parameterized ILIKE).
+    # Keyword search: name / SKU / brand name.
+    #
+    # The three match sources are combined as an id-set UNION rather than an OR
+    # over one wide predicate. With ``OR`` the brand branch alone made the planner
+    # estimate ~9k rows instead of the handful actually matching, so it gave up
+    # on the trigram indexes and filtered the whole in-stock set (17k+ rows read
+    # per keystroke). As separate UNION branches each side keeps its own bitmap
+    # scan, so ``idx_products_name_trgm`` / ``idx_products_sku_trgm`` are used
+    # and ``lower(col) LIKE`` matches their indexed expression exactly.
+    #
+    # The id set is identical to the former OR: name matches UNION sku matches
+    # UNION products whose brand matches. Availability, visibility and sorting
+    # stay in the outer query, so pagination and ``total`` are unchanged.
     if q and q.strip():
         like = f"%{q.strip()}%"
         conditions.append(
-            "(p.name ILIKE %s OR p.sku ILIKE %s OR EXISTS ("
-            "SELECT 1 FROM brands qb WHERE qb.id = p.brand_id AND qb.name ILIKE %s))"
+            "p.id IN ("
+            "SELECT id FROM products WHERE lower(name) LIKE lower(%s)"
+            " UNION SELECT id FROM products WHERE lower(sku) LIKE lower(%s)"
+            " UNION SELECT bp.id FROM products bp"
+            " JOIN brands bb ON bb.id = bp.brand_id"
+            " WHERE lower(bb.name) LIKE lower(%s)"
+            ")"
         )
         params.extend([like, like, like])
         # Search answers "what can I buy", not "what ever existed": a shopper

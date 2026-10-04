@@ -22,6 +22,11 @@ const nextConfig = {
     remotePatterns: [
       { protocol: 'https', hostname: 'source.dclink.com.ua', pathname: '/images/**' },
       { protocol: 'http', hostname: 'www.erc.ua', pathname: '/i/**' },
+      // New ERC imports normalise to the current HTTPS origin (see
+      // _normalize_supplier_image_url in backend/app/imports/import_runner.py).
+      // The legacy http pattern above stays until the existing product_images
+      // rows are migrated; remove it only after that backfill.
+      { protocol: 'https', hostname: 'service-fw.erc.ua', pathname: '/i/**' },
       { protocol: 'https', hostname: 'b2b.yugcontract.ua', pathname: '/fileslibrary/**' },
       { protocol: 'https', hostname: 'cdn.it-link.ua', pathname: '/assets/**' },
       { protocol: 'http', hostname: 'localhost', pathname: '/**' },
