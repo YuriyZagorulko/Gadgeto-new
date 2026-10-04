@@ -98,6 +98,29 @@ def _row_get(row, key, default=None):
         return default
 
 
+# ── Supplier image URL normalization ────────────────────────────────────
+# ERC still publishes its catalogue images on the legacy
+# ``http://www.erc.ua`` origin: it answers 301 and, on the HTTPS storefront,
+# every such URL is blocked as mixed content.  ``https://service-fw.erc.ua``
+# serves byte-identical files under the same ``/i/goods/...`` paths (verified
+# 80/80 real catalogue URLs), so only the origin changes.
+#
+# The match is anchored on the exact origin plus a trailing slash, so a
+# lookalike host such as ``http://www.erc.ua.evil.example/`` is never
+# rewritten.  Unknown hosts, paths and query strings pass through untouched.
+_IMAGE_HOST_MAP = {
+    "http://www.erc.ua": "https://service-fw.erc.ua",
+}
+
+
+def _normalize_supplier_image_url(url: str) -> str:
+    """Rewrite a known legacy supplier image origin to its current HTTPS one."""
+    for legacy, current in _IMAGE_HOST_MAP.items():
+        if url.startswith(legacy + "/"):
+            return current + url[len(legacy):]
+    return url
+
+
 def _feed_content(prod) -> dict:
     """Extract protected content fields present in a NormalizedProduct.
 
@@ -1131,11 +1154,16 @@ class ImportRunner:
     def _resolve_supplier_image(self, cur, feed_url):
         """Resolve one feed image URL to (stored_url, media_id).
 
+        The feed URL is first run through ``_normalize_supplier_image_url`` so a
+        supplier that still publishes its images on a legacy origin stores the
+        current HTTPS origin instead (ERC -> service-fw.erc.ua).
+
         In "local" storage mode the image is downloaded and deduplicated by
         sha256, so re-importing the same picture yields the SAME media_id —
         that is the stable identity used to keep image rows across imports.
         In "supplier_url" mode the feed URL is stored as-is (media_id None).
         """
+        feed_url = _normalize_supplier_image_url(feed_url)
         if self.image_storage_mode == "local" and (
             feed_url.startswith("http://") or feed_url.startswith("https://")
         ):

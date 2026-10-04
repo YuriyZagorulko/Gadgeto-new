@@ -19,7 +19,13 @@ const BACKEND_URL = (
 const nextConfig = {
   output: 'standalone',
   images: {
-    domains: ['localhost', 'source.dclink.com.ua', 'gadgeto.com.ua'],
+    remotePatterns: [
+      { protocol: 'https', hostname: 'source.dclink.com.ua', pathname: '/images/**' },
+      { protocol: 'http', hostname: 'www.erc.ua', pathname: '/i/**' },
+      { protocol: 'https', hostname: 'b2b.yugcontract.ua', pathname: '/fileslibrary/**' },
+      { protocol: 'https', hostname: 'cdn.it-link.ua', pathname: '/assets/**' },
+      { protocol: 'http', hostname: 'localhost', pathname: '/**' },
+    ],
   },
   async rewrites() {
     return [
