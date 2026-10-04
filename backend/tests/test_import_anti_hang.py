@@ -235,18 +235,31 @@ class TestAvailabilityNeverRunsOnBadFeed:
 # 5. Progress reporting must not fake a frozen job
 # --------------------------------------------------------------------------
 class TestContentPassReportsRealCounters:
-    def test_on_progress_does_not_zero_the_counters(self):
-        """The content pass must echo the price counters, not 0/0/0/0/0/0.
+    def test_content_progress_is_neither_zero_nor_borrowed_price_counters(self):
+        """The content pass must report ITS OWN real counters.
 
-        This is the exact defect that made job 162 look stuck: every content
-        progress callback wrote zeros, so the job row read "processed 0" for the
-        whole 13-minute content pass.
+        Two defects bracket this line:
+
+        * job 162 - the callback wrote 0/0/0/0/0/0, so the row read
+          "processed 0" and a healthy content pass looked stuck;
+        * jobs #170/#171 - the callback echoed the PRICE counters, so the whole
+          multi-hour content phase displayed a frozen "36 002 / 36 962 / 97%".
+
+        The fix is neither extreme: top-level progress is not the price result,
+        and the real signal travels in the structured ``content`` block.
         """
         import inspect
         from app.imports import importer_service
         src = inspect.getsource(importer_service._run_content_import)
+        # The price result is still carried, but only as a nested snapshot.
         assert "price_counters" in src
-        assert "seen.get(" in src
+        assert "price_snapshot" in src
+        assert '"price": price_snapshot' in src
+        # It is no longer republished as the live top-level progress.
+        assert "seen.get(" not in src
+        # The live progress carries the real content counters instead.
+        assert '"content": dict(info or {})' in src
+        assert 'progress("content",\n                         0, 0, 0, 0, 0, 0, message,' in src
         assert 'progress("finalizing", 0, 0, 0, 0, 0, 0,' not in src
 
     def test_service_passes_price_counters_into_the_content_pass(self):

@@ -52,9 +52,12 @@ def _importer(monkeypatch=None):
 def test_invalid_price_item_is_rejected_without_inventing_a_price(monkeypatch):
     imp = _importer(monkeypatch)
     assert imp._normalize_item(_item("BAD", 0)) is None
-    assert imp.stats.failed == 1
-    assert imp.stats.errors[0]["error"] == "Missing or invalid ERC price"
-    assert imp.stats.errors[0]["sku"] == "BAD"
+    # A zero price is a SUPPLIER-data rejection: skipped, not a hard failure.
+    assert imp.stats.failed == 0
+    assert imp.stats.errors == []
+    assert imp.stats.skipped_unpriced == 1
+    assert imp.stats.data_errors[0]["reason"] == "Missing or invalid ERC price"
+    assert imp.stats.data_errors[0]["sku"] == "BAD"
 
 
 def test_invalid_price_does_not_stop_the_other_items(monkeypatch):
@@ -67,7 +70,9 @@ def test_invalid_price_does_not_stop_the_other_items(monkeypatch):
     ]
     assert [r is None for r in results] == [True, False, True, False]
     assert [p.supplier_sku for p in results if p] == ["GOOD", "GOOD2"]
-    assert imp.stats.failed == 2 and len(imp.stats.errors) == 2
+    assert imp.stats.failed == 0
+    assert imp.stats.skipped_unpriced == 2
+    assert len(imp.stats.data_errors) == 2
 
 
 def test_parse_products_keeps_going_after_invalid_prices(monkeypatch):

@@ -16,6 +16,7 @@ _STAGE_LABELS = {
     "downloading": "Завантаження каталогу",
     "parsing": "Розбір каталогу",
     "products": "Обробка товарів",
+    "content": "Контент-імпорт (характеристики)",
     "finalizing": "Завершення",
     "completed": "Імпорт завершено",
     "failed": "Імпорт завершився помилкою",
@@ -100,14 +101,23 @@ def _run_content_import(supplier_code: str, conn, job_id: int,
              f"Контент-імпорт {supplier_code}: клієнт не створено ({exc})")
         return None
 
-    # Price-import counters, captured once so the content pass can report real
-    # cumulative progress instead of resetting the job to zero.  Before this,
-    # every content-pass progress callback wrote 0/0/0/0/0/0, which made a
-    # healthy 13-minute content pass look like a frozen job in the admin UI and
-    # in import_jobs (the counters literally read "processed 0" the whole time).
-    seen = dict(price_counters or {})
+    # The PRICE counters are retained ONLY as a nested, clearly-labelled
+    # snapshot of what the price phase already achieved.  They are
+    # deliberately NOT republished as the content pass's own progress:
+    # doing that is what made a healthy multi-hour content pass display as a
+    # frozen "36 002 / 36 962 (97%)" in the admin UI (jobs #170 and #171).
+    # The content pass has its own real counters (page / matched / written)
+    # and no total at all, so no percentage is ever computed for it.
+    price_snapshot = {
+        "total": (price_counters or {}).get("total") or 0,
+        "processed": (price_counters or {}).get("processed") or 0,
+        "created": (price_counters or {}).get("created") or 0,
+        "updated": (price_counters or {}).get("updated") or 0,
+        "skipped": (price_counters or {}).get("skipped") or 0,
+        "failed": (price_counters or {}).get("failed") or 0,
+    }
 
-    def _on_progress(message: str) -> None:
+    def _on_progress(message: str, info: Optional[dict] = None) -> None:
         # Keep the job alive: this pass can run for minutes over many
         # categories and the heartbeat watchdog would otherwise kill the job.
         try:
@@ -116,10 +126,23 @@ def _run_content_import(supplier_code: str, conn, job_id: int,
             pass
         if progress:
             try:
-                progress("finalizing",
-                         seen.get("total"), seen.get("processed"),
-                         seen.get("created"), seen.get("updated"),
-                         seen.get("skipped"), seen.get("failed"), message)
+                # A dedicated "content" stage, not "finalizing": the content
+                # pass can run for a long time over the whole supplier
+                # catalogue, and reporting it as finalizing made a busy job
+                # indistinguishable from one stuck at the end.  ``current_item``
+                # carries the live page marker so the admin UI shows movement.
+                #
+                # The top-level counters are 0/0 on purpose: with no honest
+                # total for the content pass, any processed/total pair shown
+                # here would be either meaningless or - far worse - the stale
+                # price numbers.  Real content numbers ride in ``extra``.
+                progress("content",
+                         0, 0, 0, 0, 0, 0, message,
+                         current_item=message,
+                         extra={
+                             "content": dict(info or {}),
+                             "price": price_snapshot,
+                         })
             except Exception:
                 pass
 
@@ -201,7 +224,8 @@ def _make_progress(conn, job_id):
     last_stage = {"v": None}
 
     def _progress(stage, total, processed, created, updated, skipped, failed,
-                  message, current_item=None, error_count=None, warning_count=None):
+                  message, current_item=None, error_count=None, warning_count=None,
+                  extra=None):
         cur = conn.cursor()
         try:
             prog = {
@@ -209,6 +233,13 @@ def _make_progress(conn, job_id):
                 "created": created or 0, "updated": updated or 0,
                 "skipped": skipped or 0, "failed": failed or 0, "message": message,
             }
+            # Stage-specific, machine-readable counters.  The content pass uses
+            # this to publish its REAL progress (page / matched / written)
+            # instead of borrowing the price phase's frozen numbers.
+            if extra:
+                for key, value in extra.items():
+                    if isinstance(value, dict):
+                        prog[key] = {k: v for k, v in value.items()}
             cur.execute(
                 "UPDATE import_jobs SET progress_json=%s, current_stage=%s,"
                 " current_item=%s, heartbeat_at=NOW(), last_activity_at=NOW(),"

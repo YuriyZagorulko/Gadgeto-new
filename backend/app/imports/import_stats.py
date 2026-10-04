@@ -63,6 +63,19 @@ class ImportStats:
         warnings: Free-text warnings (e.g. protected-field collisions).
         errors: Structured error dicts with item refs.
         products: Normalised products ready for persistence.
+        skipped_unpriced: Items the SUPPLIER published without a usable price.
+        data_errors: Structured records for those supplier-data rejections.
+
+    Two classes of problem are tracked separately, because they mean very
+    different things:
+
+    * ``errors`` / ``failed`` - the IMPORTER or its infrastructure went wrong
+      (database, transaction, API/network, parser, persistence). These fail the
+      whole job.
+    * ``skipped_unpriced`` / ``data_errors`` - the SUPPLIER published a record
+      we cannot use (most commonly a zero/missing selling price). The importer
+      worked correctly and the rest of the catalogue imported fine, so these
+      are counted and reported but must NOT fail the job.
     """
 
     total: int = 0
@@ -71,6 +84,8 @@ class ImportStats:
     updated: int = 0
     skipped: int = 0
     failed: int = 0
+    # Items rejected because the SUPPLIER published no usable selling price.
+    skipped_unpriced: int = 0
     duplicate_skus: int = 0
     empty_skus: int = 0
     # Count of items in the raw feed before parsing, used to detect
@@ -85,6 +100,10 @@ class ImportStats:
 
     warnings: List[str] = field(default_factory=list)
     errors: List[dict] = field(default_factory=list)
+    # Supplier-data rejections: items the supplier published that we cannot
+    # import (e.g. selling price <= 0).  Deliberately NOT in ``errors``: these
+    # are not importer failures and must not fail the job.
+    data_errors: List[dict] = field(default_factory=list)
     products: list = field(default_factory=list)
 
     # ------------------------------------------------------------------ helpers
@@ -100,18 +119,49 @@ class ImportStats:
 
     @property
     def has_errors(self) -> bool:
-        """True if any real (non-unmapped) errors were recorded."""
+        """True if any real (non-unmapped, non-supplier-data) error occurred.
+
+        Only IMPORTER/infrastructure failures count: database, transaction,
+        API/network, parser and persistence errors. A supplier record we cannot
+        use is reported through ``data_errors`` and must NOT fail the job.
+        """
         return self.failed > 0 or len(self.errors) > 0
+
+    @property
+    def has_data_skips(self) -> bool:
+        """True if the supplier published records we had to skip (e.g. no price)."""
+        return self.skipped_unpriced > 0 or len(self.data_errors) > 0
+
+    def record_data_skip(self, sku: Optional[str], reason: str, **context) -> None:
+        """Record an item the SUPPLIER published that we cannot import.
+
+        This is a supplier-data problem, not an importer failure: the job keeps
+        running and the rest of the catalogue imports normally. The item is
+        counted in both ``skipped`` (so processed + skipped + failed still adds
+        up to total) and the dedicated ``skipped_unpriced`` counter, and the
+        full diagnostic context is kept in ``data_errors`` so the rejection
+        stays auditable after the run.
+
+        No price is ever invented here; the caller has already rejected the
+        item rather than substituting a fallback.
+        """
+        self.skipped += 1
+        self.skipped_unpriced += 1
+        entry: Dict[str, object] = {"sku": sku, "reason": reason}
+        entry.update(context)
+        self.data_errors.append(entry)
 
     @property
     def status(self) -> str:
         """Compute the import status from collected stats.
 
-        - FAILED if any real errors occurred (parsing or persistence).
+        - FAILED if any IMPORTER/infrastructure error occurred (DB, transaction,
+          API/network, parser, persistence).
         - FAILED if the feed had products (feed_count > 0) but none were
           successfully created or updated (e.g., downstream API failure).
-        - COMPLETED_WITH_WARNINGS if the import finished but unmapped data
-          was found.
+        - COMPLETED_WITH_WARNINGS if the import finished but the supplier
+          published unmappable/unusable data, or items had to be skipped
+          (e.g. a zero selling price).
         - COMPLETED if everything finished cleanly.
         """
         if self.has_errors:
@@ -120,7 +170,7 @@ class ImportStats:
         # something went wrong (e.g., info endpoint failure).
         if self.feed_count > 0 and self.created == 0 and self.updated == 0:
             return FAILED
-        if self.has_unmapped:
+        if self.has_unmapped or self.has_data_skips:
             return COMPLETED_WITH_WARNINGS
         return COMPLETED
 
@@ -178,6 +228,15 @@ class ImportStats:
                 for k, inner in d.items()
             }
 
+        warnings = list(self.warnings)
+        if self.skipped_unpriced:
+            # One aggregate line instead of one per item, so a supplier with
+            # hundreds of unpriced records does not bloat the report.
+            warnings.append(
+                f"Пропущено товарів без ціни (supplier sprice <= 0): "
+                f"{self.skipped_unpriced}"
+            )
+
         return {
             "total": self.total,
             "feed_count": self.feed_count,
@@ -185,16 +244,19 @@ class ImportStats:
             "created": self.created,
             "updated": self.updated,
             "skipped": self.skipped,
+            "skipped_unpriced": self.skipped_unpriced,
             "failed": self.failed,
             "duplicate_skus": self.duplicate_skus,
             "empty_skus": self.empty_skus,
             "unmapped_categories": _cat(self.unmapped_categories),
             "unmapped_attributes": _cat(self.unmapped_attributes),
             "unmapped_attribute_values": _val(self.unmapped_attribute_values),
-            "warnings": self.warnings,
+            "warnings": warnings,
             "errors": self.errors,
+            "data_errors": self.data_errors,
             "has_unmapped": self.has_unmapped,
             "has_errors": self.has_errors,
+            "has_data_skips": self.has_data_skips,
             "status": self.status,
         }
 
@@ -216,16 +278,24 @@ class ImportStats:
             getattr(runner, "warnings", [])
         )
         summary["errors"] = list(self.errors) + list(getattr(runner, "errors", []))
+        summary["data_errors"] = list(self.data_errors)
+        if summary.get("skipped_unpriced"):
+            summary["warnings"].append(
+                f"Пропущено товарів без ціни (supplier sprice <= 0): "
+                f"{summary['skipped_unpriced']}"
+            )
         brand_stats = getattr(runner, "get_brand_stats", None)
         if callable(brand_stats):
             summary["brands"] = brand_stats()
-        # Recompute status after merging persistence errors.
+        # Recompute status after merging persistence errors. Only importer or
+        # infrastructure failures produce FAILED; supplier-data skips and
+        # unmapped data yield COMPLETED_WITH_WARNINGS.
         has_errors = summary["failed"] > 0 or len(summary["errors"]) > 0
         if has_errors:
             summary["status"] = FAILED
         elif summary["feed_count"] > 0 and summary["created"] == 0 and summary["updated"] == 0:
             summary["status"] = FAILED
-        elif summary["has_unmapped"]:
+        elif summary["has_unmapped"] or summary.get("has_data_skips"):
             summary["status"] = COMPLETED_WITH_WARNINGS
         else:
             summary["status"] = COMPLETED

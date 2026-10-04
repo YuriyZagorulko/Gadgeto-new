@@ -88,7 +88,19 @@ def list_jobs(
         conn.close()
 
 
+#: Stages whose progress has no honest denominator.  The content pass walks a
+#: supplier catalogue cursor that never reports its length, so any percentage
+#: for it would be fabricated - and deriving one from the leftover PRICE
+#: counters is exactly what made a running content import look like a frozen
+#: "36 002 / 36 962 (97%)".
+NO_TOTAL_STAGES = frozenset({"content"})
+
+
 def _progress_percent(item: dict) -> Optional[int]:
+    stage = ((item.get("progress") or {}).get("stage")
+             or item.get("current_stage") or "")
+    if str(stage).strip().lower() in NO_TOTAL_STAGES:
+        return None
     total = item.get("total_count") or 0
     processed = item.get("processed_count") or 0
     if total and total > 0:
@@ -619,15 +631,28 @@ def _build_import_report(job: dict, stats: dict) -> dict:
 
     report["warnings"] = stats.get("warnings", []) or []
     report["errors"] = stats.get("errors", []) or []
+    # Supplier-data rejections (e.g. ERC items published with sprice = 0).
+    # These are NOT importer failures: the job completes and the items are
+    # reported here so the operator can see exactly which SKUs were skipped.
+    report["data_errors"] = stats.get("data_errors", []) or []
+    report["skipped_unpriced"] = (
+        stats.get("skipped_unpriced")
+        or len(report["data_errors"])
+        or 0
+    )
     has_unmapped = (report["unmapped_categories_count"] > 0
                     or report["unmapped_attributes_count"] > 0
                     or report["unmapped_attribute_values_count"] > 0)
     report["has_unmapped"] = has_unmapped
     report["has_errors"] = bool(report["errors"])
+    report["has_data_skips"] = bool(report["skipped_unpriced"])
 
     raw = (job.get("status") or "").strip().upper()
     if raw == "SUCCEEDED":
-        report["display_status"] = "COMPLETED_WITH_WARNINGS" if has_unmapped else "COMPLETED"
+        if has_unmapped or report["skipped_unpriced"]:
+            report["display_status"] = "COMPLETED_WITH_WARNINGS"
+        else:
+            report["display_status"] = "COMPLETED"
     else:
         report["display_status"] = raw
 

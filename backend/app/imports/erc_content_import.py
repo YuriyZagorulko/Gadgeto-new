@@ -659,6 +659,31 @@ def load_scope_skus(cur, limit: Optional[int] = None) -> List[str]:
 
 
 # --------------------------------------------------------------- orchestrator
+def _content_progress_info(stats: ERCContentStats, page: Optional[int] = None) -> dict:
+    """Structured, machine-readable snapshot of the content pass.
+
+    The human-readable marker ("сторінка 42: збігів 19763, записано 15135")
+    is still emitted for the logs and as ``current_item``, but the admin UI
+    must never have to parse it, and it must never fall back to the PRICE
+    counters while the content pass runs.  These are the real content numbers
+    for the current state of the pass.
+
+    There is deliberately no ``total``: the supplier publishes characteristics
+    as a cursor over the whole catalogue and never reports how many pages that
+    is, so a percentage would be a fabrication.  The UI shows page/matched/
+    written instead.
+    """
+    return {
+        "page": page,
+        "pages_fetched": stats.pages_fetched,
+        "wares_received": stats.wares_received,
+        "wares_matched": stats.wares_matched,
+        "wares_without_product": stats.wares_without_product,
+        "attributes_written": stats.attributes_written,
+        "products_updated": stats.products_updated,
+    }
+
+
 def import_content(
     client,
     *,
@@ -724,11 +749,30 @@ def import_content(
         content_scope = load_supplier_owned_attribute_scope(cur, SUPPLIER_ID)
         wanted = set(scope)
         if progress:
-            progress(f"scope: {len(scope)} SKU ERC у каталозі")
+            progress(f"scope: {len(scope)} SKU ERC у каталозі",
+                     _content_progress_info(stats))
 
         for page, wares, _pagination in client.iter_wares(
             limit=500, modified_after=modified_after, max_pages=max_pages
         ):
+            # COMMIT THE PREVIOUS PAGE (one page == one transaction)
+            # ---------------------------------------------------------
+            # This pass walks the whole supplier catalogue (500 wares per
+            # request) and can run for hours.  Holding every page in ONE
+            # transaction made the job look frozen - nothing became visible
+            # until the very end, `processed`/`total` never moved, and any
+            # exception after hours of work rolled the entire run back.  A page
+            # is the natural unit: each ware's authoritative delete+write is
+            # self-contained, and the module already treats a failed page as
+            # skippable ("a partial outage degrades to a partial import"), so
+            # one transaction per page keeps that intent and bounds both the
+            # transaction size and the work a crash can discard.
+            #
+            # It is issued at the TOP of the body, not at the bottom, so it
+            # also runs when a page short-circuits through `continue`.
+            if not dry_run:
+                conn.commit()
+
             stats.pages_fetched += 1
             stats.wares_received += len(wares)
 
@@ -736,7 +780,8 @@ def import_content(
             relevant = [w for w in wares if wanted & set(ware_skus(w))]
             if not relevant:
                 if progress:
-                    progress(f"сторінка {page}: збігів 0")
+                    progress(f"сторінка {page}: збігів 0",
+                             _content_progress_info(stats, page))
                 continue
 
             if sync is not None:
@@ -797,7 +842,8 @@ def import_content(
             if progress:
                 progress(
                     f"сторінка {page}: збігів {stats.wares_matched}, "
-                    f"записано {stats.attributes_written}"
+                    f"записано {stats.attributes_written}",
+                    _content_progress_info(stats, page),
                 )
 
         if dry_run:

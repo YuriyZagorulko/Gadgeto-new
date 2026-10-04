@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { formatDateTime, IMPORT_STATUS_LABELS, importStatusTone } from '@/lib/format';
+import { resolveImportProgress } from '@/lib/importProgress';
 import {
   PageHeader, Button, Badge, LoadingState, ErrorState, Modal, Input, Select,
 } from '@/components/ui';
@@ -42,6 +43,19 @@ interface Report {
 supplier_code: string | null;
   percent: number | null;
   current_stage: string | null;
+  current_item: string | null;
+  progress: {
+    stage?: string;
+    total?: number;
+    processed?: number;
+    message?: string;
+    content?: {
+      page?: number | null;
+      pages_fetched?: number | null;
+      wares_matched?: number | null;
+      attributes_written?: number | null;
+    } | null;
+  } | null;
   total_count: number;
   processed_count: number;
   created_count: number;
@@ -58,8 +72,11 @@ supplier_code: string | null;
   unmapped_attribute_values_count: number;
   warnings: string[];
   errors: any[];
+  data_errors: any[];
+  skipped_unpriced: number;
   has_unmapped: boolean;
   has_errors: boolean;
+  has_data_skips: boolean;
   logs: LogEntry[];
   error_message?: string;
 }
@@ -403,9 +420,18 @@ const handleMappingSave = async () => {
     add(`Створено: ${report.created_count}`);
     add(`Оновлено: ${report.updated_count}`);
     add(`Пропущено: ${report.skipped_count}`);
+    add(`Пропущено без ціни (sprice <= 0): ${report.skipped_unpriced ?? 0}`);
     add(`Помилок: ${report.failed_count}`);
     add(`Попереджень: ${report.warning_count}`);
     sep();
+
+    if (report.skipped_unpriced > 0) {
+      add(`\nПропущено товарів без ціни (${report.skipped_unpriced}) — дані постачальника, не помилка імпорту:`);
+      for (const d of report.data_errors.slice(0, 500)) {
+        const ctx = d.price_context || {};
+        add(`  ${d.sku || '—'} — ${d.reason} (vendor: ${ctx.vendor || '—'}${ctx.vendorId ? `/${ctx.vendorId}` : ''}, sprice: ${ctx.sprice ?? '—'}, RRP_UAH: ${ctx.RRP_UAH ?? '—'})`);
+      }
+    }
 
     if (report.unmapped_categories_count > 0) {
       add(`\nНевідображені категорії (${report.unmapped_categories_count}):`);
@@ -461,6 +487,7 @@ const handleMappingSave = async () => {
   if (!report) return <ErrorState message="Звіт не знайдено" />;
 
   const isRunning = report.status === 'RUNNING' || report.status === 'QUEUED';
+  const prog = resolveImportProgress(report);
   const logsToShow = (report.logs || []).slice(0, logLimit);
 
   const sectionAnchor = (label: string): string => {
@@ -471,6 +498,7 @@ const handleMappingSave = async () => {
       'Попередження': 'section-warnings',
       'Помилки': 'section-errors',
     };
+    if (label === 'Без ціни') return 'section-unpriced';
     return map[label] || `section-${label}`;
   };
 
@@ -478,6 +506,9 @@ const handleMappingSave = async () => {
     { label: 'Категорії', count: report.unmapped_categories_count, color: 'bg-yellow-100 text-yellow-800' },
     { label: 'Атрибути', count: report.unmapped_attributes_count, color: 'bg-yellow-100 text-yellow-800' },
     { label: 'Значення', count: report.unmapped_attribute_values_count, color: 'bg-yellow-100 text-yellow-800' },
+    // Supplier published items we could not use (e.g. ERC sprice = 0). These
+    // are skips, not importer errors, so they are reported as a warning.
+    { label: 'Без ціни', count: report.skipped_unpriced, color: 'bg-yellow-100 text-yellow-800' },
     { label: 'Попередження', count: report.warnings.length, color: 'bg-yellow-100 text-yellow-800' },
     { label: 'Помилки', count: report.errors.length, color: 'bg-red-100 text-red-800' },
   ];
@@ -538,27 +569,55 @@ const handleMappingSave = async () => {
           </div>
         </div>
 
-        {/* Progress bar for running */}
-        {isRunning && report.percent != null && (
+        {/* Progress: stage-aware. The content pass has no total, so it shows its
+            real page/matched/written counters instead of a fabricated percent. */}
+        {isRunning && prog.kind === 'price' && (
           <div className="mt-4">
             <div className="flex justify-between text-xs text-gray-500 mb-1">
-              <span>Прогрес</span>
-              <span>{report.percent}%</span>
+              <span>Ціни: {nf.format(prog.processed)} / {nf.format(prog.total)}</span>
+              {prog.percent != null && <span>{prog.percent}%</span>}
             </div>
-            <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-              <div className="h-full bg-blue-500 transition-all" style={{ width: report.percent + '%' }} />
+            {prog.percent != null && (
+              <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div className="h-full bg-blue-500 transition-all" style={{ width: prog.percent + '%' }} />
+              </div>
+            )}
+          </div>
+        )}
+
+        {isRunning && prog.kind === 'content' && (
+          <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-3">
+            <div className="text-xs font-medium text-blue-800">Контент-імпорт (характеристики)</div>
+            <div className="text-xs text-blue-700 mt-1 space-y-0.5">
+              {prog.page != null && <div>сторінка {nf.format(prog.page)}</div>}
+              {prog.pagesFetched != null && <div>оброблено сторінок: {nf.format(prog.pagesFetched)}</div>}
+              {prog.matched != null && <div>знайдено товарів: {nf.format(prog.matched)}</div>}
+              {prog.attributesWritten != null && <div>записано атрибутів: {nf.format(prog.attributesWritten)}</div>}
             </div>
           </div>
         )}
       </div>
 
       {/* Problem summary banner */}
-      {(report.has_unmapped || report.has_errors) && (
+      {(report.has_unmapped || report.has_errors || report.skipped_unpriced > 0) && (
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
           <div className="flex items-start gap-3">
             <span className="text-yellow-600 text-xl">{'\u26a0\ufe0f'}</span>
             <div className="flex-1">
-              <div className="font-medium text-yellow-800">Виявлено проблеми під час імпорту</div>
+              <div className="font-medium text-yellow-800">
+                {report.display_status === 'COMPLETED_WITH_WARNINGS'
+                  ? 'Імпорт завершено з попередженнями'
+                  : 'Виявлено проблеми під час імпорту'}
+              </div>
+              {report.skipped_unpriced > 0 && (
+                <div className="text-sm text-yellow-700 mt-1">
+                  Пропущено товарів без ціни: {nf.format(report.skipped_unpriced)}
+                  <span className="text-yellow-600">
+                    {' '}— постачальник не передав ціну (sprice ≤ 0). Це дані постачальника,
+                    не помилка імпорту.
+                  </span>
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 mt-2">
                 {summaryIssues.map((s) => s.count > 0 && (
                   <a
@@ -586,6 +645,55 @@ const handleMappingSave = async () => {
         <StatCard label="Попереджень" value={report.warning_count} highlight={report.warning_count > 0} />
         <StatCard label="Немаппінгу" value={report.unmapped_categories_count + report.unmapped_attributes_count + report.unmapped_attribute_values_count} highlight={report.has_unmapped} />
       </div>
+
+      {/* Supplier items skipped because the supplier published no price */}
+      {report.skipped_unpriced > 0 && (
+        <section id="section-unpriced" className="bg-white rounded-lg border border-gray-200 p-5">
+          <h2 className="text-lg font-semibold mb-1">
+            Пропущено товарів без ціни ({nf.format(report.skipped_unpriced)})
+          </h2>
+          <p className="text-sm text-gray-500 mb-3">
+            Ці товари не імпортовано, бо постачальник передав для них sprice ≤ 0.
+            Ціна не підставлялася. Це дані постачальника, а не помилка імпорту.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-200 text-left text-gray-500">
+                  <th className="pb-2 pr-4">SKU</th>
+                  <th className="pb-2 pr-4">Причина</th>
+                  <th className="pb-2 pr-4">Постачальник</th>
+                  <th className="pb-2 pr-4 text-right">sprice</th>
+                  <th className="pb-2 text-right">RRP_UAH</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.data_errors.slice(0, 200).map((d: any, i: number) => (
+                  <tr key={`${d.sku}-${i}`} className="border-b border-gray-100">
+                    <td className="py-1 pr-4 font-mono text-xs">{d.sku || '—'}</td>
+                    <td className="py-1 pr-4 text-gray-600">{d.reason}</td>
+                    <td className="py-1 pr-4 text-gray-600">
+                      {d.price_context?.vendor || '—'}
+                      {d.price_context?.vendorId ? ` (${d.price_context.vendorId})` : ''}
+                    </td>
+                    <td className="py-1 pr-4 text-right font-mono text-xs">
+                      {String(d.price_context?.sprice ?? '—')}
+                    </td>
+                    <td className="py-1 text-right font-mono text-xs">
+                      {String(d.price_context?.RRP_UAH ?? '—')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {report.data_errors.length > 200 && (
+              <p className="text-xs text-gray-500 mt-2">
+                Показано перші 200 з {nf.format(report.data_errors.length)}.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Unmapped categories */}
       <section id="section-unmapped-categories" className="bg-white rounded-lg border border-gray-200 p-5">

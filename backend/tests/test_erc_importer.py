@@ -738,14 +738,17 @@ def test_promo_price_is_not_used_as_current_price(monkeypatch):
     assert product.price == 500
 
 
-def test_missing_price_fails_loudly_with_a_recorded_error(monkeypatch):
+def test_missing_price_is_a_supplier_data_skip_not_a_hard_error(monkeypatch):
+    """sprice=0 must not fail the whole import (jobs #170 / #171)."""
     monkeypatch.setattr(erc_module, "calculate_price", lambda **kwargs: 0)
     importer, _ = make_importer()
     stats = importer.run("full")
     assert list(stats.products) == []
-    assert stats.failed == 1
+    assert stats.failed == 0
+    assert stats.errors == []
+    assert stats.skipped_unpriced == 1
     assert any("price" in str(err).lower() or "ціна" in str(err).lower()
-               for err in stats.errors)
+               for err in stats.data_errors)
 
 
 # ======================= availability / stock =============================

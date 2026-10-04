@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { api, qs } from '@/lib/api';
 import { formatDateTime, IMPORT_STATUS_LABELS, importStatusTone } from '@/lib/format';
 import {
+  resolveImportProgress, isFailedImport, stageLabel,
+} from '@/lib/importProgress';
+import {
   PageHeader, Button, Select, Table, Th, Td, Badge,
   Pagination, LoadingState, ErrorState, EmptyState, Modal, ConfirmDialog, useToast,
 } from '@/components/ui';
@@ -37,6 +40,7 @@ const STAGE_LABELS: Record<string, string> = {
   downloading: 'Завантаження каталогу',
   parsing: 'Розбір каталогу',
   products: 'Обробка товарів',
+  content: 'Контент-імпорт (характеристики)',
   finalizing: 'Завершення',
   completed: 'Завершено',
 };
@@ -64,16 +68,6 @@ function elapsedMin(started?: string | null, finished?: string | null): string {
   return h > 0 ? `${h}г ${m}хв` : `${m}хв`;
 }
 
-function progressValue(j: Job): number {
-  const t = j.total_count || 0;
-  const p = j.processed_count || 0;
-  if (t > 0) return Math.min(100, Math.round((p / t) * 100));
-  const prog = j.progress;
-  const pt = prog?.processed || 0;
-  const tt = prog?.total || 0;
-  if (tt > 0) return Math.min(100, Math.round((pt / tt) * 100));
-  return 0;
-}
 export default function ImportHistoryPage() {
   const toast = useToast();
   const [status, setStatus] = useState('');
@@ -246,7 +240,7 @@ return (
             {data.items.map((j) => {
               const ns = normalizeStatus(j.status);
               const isActive = ACTIVE_STATUSES.has(ns);
-              const pct = j.percent ?? progressValue(j);
+              const prog = resolveImportProgress(j);
               return (
                 <tr key={j.id} className="hover:bg-gray-50 cursor-pointer" onClick={() => openDetail(j)}>
                   <Td>
@@ -260,16 +254,34 @@ return (
                   <Td>
                     <div className="max-w-[220px]">
                       <Badge tone={importStatusTone(ns)}>{IMPORT_STATUS_LABELS[ns] || j.status}</Badge>
-                      {(ns === 'running' || ns === 'queued') && (
+                      {isActive && prog.kind === 'price' && (
                         <div className="mt-1 text-[11px] text-gray-500 space-y-0.5 leading-4">
-                          {j.total_count ? (
-                            <span>{nf.format(j.processed_count || 0)} / {nf.format(j.total_count)}</span>
-                          ) : null}
-                          {pct > 0 && (
+                          {prog.total > 0 && (
+                            <span>{nf.format(prog.processed)} / {nf.format(prog.total)}</span>
+                          )}
+                          {prog.percent != null && prog.percent > 0 && (
                             <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                              <div className="h-full bg-blue-500" style={{ width: pct + '%' }} />
+                              <div className="h-full bg-blue-500" style={{ width: prog.percent + '%' }} />
                             </div>
                           )}
+                          <div>Остання активність: {fmtTime(j.last_activity_at || j.heartbeat_at)}</div>
+                        </div>
+                      )}
+                      {isActive && prog.kind === 'content' && (
+                        <div className="mt-1 text-[11px] text-gray-500 space-y-0.5 leading-4">
+                          <div className="text-blue-700">
+                            {prog.page != null ? `сторінка ${nf.format(prog.page)}` : 'Контент-імпорт'}
+                          </div>
+                          {prog.matched != null && <div>знайдено {nf.format(prog.matched)}</div>}
+                          {prog.attributesWritten != null && (
+                            <div>записано {nf.format(prog.attributesWritten)}</div>
+                          )}
+                          <div>Остання активність: {fmtTime(j.last_activity_at || j.heartbeat_at)}</div>
+                        </div>
+                      )}
+                      {isActive && prog.kind === 'idle' && (
+                        <div className="mt-1 text-[11px] text-gray-500 leading-4">
+                          <div>{stageLabel(j)}</div>
                           <div>Остання активність: {fmtTime(j.last_activity_at || j.heartbeat_at)}</div>
                         </div>
                       )}
@@ -355,7 +367,8 @@ const LOG_TEXT: Record<string, string> = {
 function JobDetailView({ job, onRequestCancel }: { job: Detail; onRequestCancel: () => void }) {
   const ns = normalizeStatus(job.status);
   const isActive = ACTIVE_STATUSES.has(ns);
-  const pct = job.percent ?? progressValue(job);
+  const prog = resolveImportProgress(job);
+  const failed = isFailedImport(job);
   const logs = job.logs || [];
   const logsChron = [...logs].reverse();
 
@@ -373,20 +386,46 @@ function JobDetailView({ job, onRequestCancel }: { job: Detail; onRequestCancel:
         <div><span className="text-gray-500">Створено:</span> {formatDateTime(job.created_at)}</div>
       </div>
 
-      {(isActive || pct > 0) && (
-        <div>
-          <div className="flex justify-between text-xs text-gray-500 mb-1">
-            <span>
-              {job.total_count
-                ? `Прогрес: ${nf.format(job.processed_count || 0)} / ${nf.format(job.total_count)}`
-                : `Прогрес: ${job.progress?.message || '...'}`}
-            </span>
-            <span>{pct}%</span>
-          </div>
-          <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-            <div className={isActive ? 'h-full bg-blue-500 transition-all' : 'h-full bg-green-500'} style={{ width: pct + '%' }} />
+      {/* A finished job is NOT "in progress": show the outcome, never a bar. */}
+      {failed && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+          <div className="font-medium text-red-800">Імпорт завершився з помилкою</div>
+          <div className="text-xs text-red-700 mt-1">
+            Оброблено {nf.format(job.processed_count || 0)} · Оновлено {nf.format(job.updated_count || 0)} ·{' '}
+            Пропущено {nf.format(job.skipped_count || 0)} · Помилок {nf.format(job.failed_count || 0)} ·{' '}
+            Попереджень {nf.format(job.warning_count || 0)}
           </div>
         </div>
+      )}
+
+      {isActive && prog.kind === 'price' && (
+        <div>
+          <div className="flex justify-between text-xs text-gray-500 mb-1">
+            <span>Ціни: {nf.format(prog.processed)} / {nf.format(prog.total)}</span>
+            {prog.percent != null && <span>{prog.percent}%</span>}
+          </div>
+          {prog.percent != null && (
+            <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+              <div className="h-full bg-blue-500 transition-all" style={{ width: prog.percent + '%' }} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {isActive && prog.kind === 'content' && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+          <div className="font-medium text-blue-800">Контент-імпорт (характеристики)</div>
+          <div className="text-xs text-blue-700 mt-1 space-y-0.5">
+            {prog.page != null && <div>сторінка {nf.format(prog.page)}</div>}
+            {prog.pagesFetched != null && <div>оброблено сторінок: {nf.format(prog.pagesFetched)}</div>}
+            {prog.matched != null && <div>знайдено товарів: {nf.format(prog.matched)}</div>}
+            {prog.attributesWritten != null && <div>записано атрибутів: {nf.format(prog.attributesWritten)}</div>}
+          </div>
+        </div>
+      )}
+
+      {isActive && prog.kind === 'idle' && (
+        <div className="text-xs text-gray-500">{stageLabel(job)}</div>
       )}
 
       {job.total_count !== undefined && (

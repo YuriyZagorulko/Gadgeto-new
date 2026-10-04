@@ -191,6 +191,19 @@ class SupplierDictSync:
 
         Returns the supplier_attributes.id.
         """
+        # Cache FIRST, connect second.  Opening a psycopg2 connection costs a
+        # fork/exec + auth + parameter negotiation (~10-15 ms of CPU locally),
+        # so checking the cache only AFTER connecting made every repeat lookup
+        # pay full connection cost for nothing.  The ERC content pass calls this
+        # for every characteristic of every ware on every page, which opened
+        # ~8,000 throwaway connections per page (~27/s) and pinned the backend
+        # at 60-100 % CPU.  The cache holds exactly what the SELECT below
+        # would return, so returning it before connecting is equivalent.
+        if external_id is not None and str(external_id).strip():
+            cached = self._attr_cache.get(str(external_id).strip())
+            if cached is not None:
+                return cached
+
         conn = psycopg2.connect(DB)
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         try:
@@ -285,6 +298,29 @@ class SupplierDictSync:
             external_id: Stable value ID from the supplier.
             value: The display value text.
         """
+        # Cache FIRST, connect second - see sync_attribute() for the rationale.
+        # This is the hotter of the two: the ERC content pass calls it for every
+        # value of every characteristic on every page.
+        if external_id is not None and str(external_id).strip():
+            cached = self._val_cache.get((supplier_attribute_id,
+                                          str(external_id).strip()))
+            if cached is not None:
+                return cached
+        else:
+            # Values WITHOUT a stable external id (ERC scalar characteristics:
+            # TYPE_FLOAT / TYPE_STRING / TYPE_BOOLEAN) are keyed by
+            # (sa_id, text) in _val_by_key, and that lookup sat at the BOTTOM of
+            # this method - behind the connection.  So a pure cache hit still
+            # paid a full psycopg2 connect (fork/exec + auth + parameter
+            # negotiation): measured on job #170 at ~1 800 wasted connections per
+            # content page, ~1 128/min, correlated with the CPU bursts.
+            # Same key expression and same membership test as below; only the
+            # order changes, so a miss still falls through to the identical DB
+            # lookup.
+            name_key = (supplier_attribute_id, value.strip())
+            if name_key in self._val_by_key:
+                return self._val_by_key[name_key]
+
         conn = psycopg2.connect(DB)
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         try:

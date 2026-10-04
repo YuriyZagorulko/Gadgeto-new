@@ -65,16 +65,86 @@ SKU_PREFIX = "ERC-"
 DEFAULT_LANG = "ua"
 
 
-def _get(item: dict, *keys: str, default: Any = None) -> Any:
-    """Read a field using documented and common casing variants."""
+def _get_with_source(item: dict, *keys: str, default: Any = None) -> Tuple[Any, Optional[str]]:
+    """``_get`` plus the REAL item key that actually supplied the value.
+
+    The resolution order is byte-for-byte the one :func:`_get` uses (exact match
+    first, then case-insensitive, last-wins on duplicate lowercase keys), so this
+    can be used wherever the source key has to be reported without changing what
+    any existing caller resolves.  The key returned is the one found in ``item``
+    (not the requested one), so a casing-variant match is reported truthfully.
+    """
     for key in keys:
         if key in item:
-            return item[key]
-    lowered = {str(key).lower(): value for key, value in item.items()}
+            return item[key], key
+    lowered: Dict[str, Tuple[str, Any]] = {}
+    for item_key, value in item.items():
+        lowered[str(item_key).lower()] = (str(item_key), value)
     for key in keys:
-        if key.lower() in lowered:
-            return lowered[key.lower()]
-    return default
+        hit = lowered.get(key.lower())
+        if hit is not None:
+            return hit[1], hit[0]
+    return default, None
+
+
+def _get(item: dict, *keys: str, default: Any = None) -> Any:
+    """Read a field using documented and common casing variants."""
+    value, _source = _get_with_source(item, *keys, default=default)
+    return value
+
+
+#: Price fields copied verbatim into an error record when an item is rejected
+#: for having no usable price.  Deliberately small and fixed: the whole raw item
+#: (gname, description, pic, groups, whs ...) must never end up repeated in
+#: ``stats_json.errors`` once per rejected product.
+_PRICE_CONTEXT_FIELDS = (
+    "sprice", "price", "Price", "RRP_UAH", "PromoRIC", "vendorId", "vendor",
+)
+
+#: Longest repr kept for an unexpected value type.
+_MAX_DIAG_VALUE = 120
+
+
+def _json_safe(value: Any) -> Any:
+    """Return a JSON-serialisable copy of a raw feed value, without normalising it.
+
+    ERC answers in JSON, so real values are already serialisable; this guard
+    exists so one surprising type can never break ``json.dumps(stats_json)`` for
+    the entire job report.
+    """
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return repr(value)[:_MAX_DIAG_VALUE]
+
+
+def _price_diagnostics(item: dict) -> Dict[str, Any]:
+    """Compact, faithful snapshot of the price fields of a rejected item.
+
+    Values are copied through UNCHANGED so that the difference between a missing
+    key, an explicit ``null``, ``""``, a non-numeric string, ``0`` and a negative
+    number survives into ``stats_json``.  That distinction is precisely what
+    ``_number()`` erases, and it cannot be reconstructed afterwards because a
+    rejected item is never persisted to ``supplier_products`` - job #170 left 747
+    price errors whose raw payload was unrecoverable for exactly this reason.
+
+    A field ABSENT from ``item`` is absent from the returned mapping, which keeps
+    "key missing" and "key present with a null value" distinguishable.
+
+    ``price_source`` is the key the ``sprice`` -> ``price`` -> ``Price`` fallback
+    actually resolved to, or ``None`` when none of them was present.
+    """
+    context: Dict[str, Any] = {}
+    if isinstance(item, dict):
+        for field in _PRICE_CONTEXT_FIELDS:
+            # Resolved the same way ``_get`` resolves, so the ACTUAL key the feed
+            # used is captured (ERC spells it ``promoRIC``, not ``PromoRIC``), and
+            # a field that is absent under any casing is simply omitted.
+            value, source_key = _get_with_source(item, field)
+            if source_key is not None:
+                context[source_key] = _json_safe(value)
+        _value, source = _get_with_source(item, "sprice", "price", "Price")
+        context["price_source"] = source
+    return context
 
 
 def _text(value: Any) -> str:
@@ -483,8 +553,24 @@ class ERCImporter:
 
         price, old_price = self._price_pair(item, category_path)
         if price <= 0:
-            self.stats.failed += 1
-            self.stats.errors.append({"sku": code, "error": "Missing or invalid ERC price"})
+            # SUPPLIER DATA, NOT AN IMPORTER FAILURE.
+            #
+            # ERC publishes these items with a selling price of 0 (738 of the
+            # 747 records in job #171 also carry RRP_UAH = 0). We refuse to
+            # import a product we cannot price, which is correct - but counting
+            # it as a hard error failed the ENTIRE 108-minute import in which
+            # 36 002 products had already been committed, and the content pass
+            # had completed with 0 errors (jobs #170 and #171, identical 747
+            # SKUs both times).
+            #
+            # The price rule is UNCHANGED: nothing is substituted, RRP_UAH is
+            # still only diagnostic, and the item is still not imported. Only
+            # the classification moved from "hard failure" to "skip + warning".
+            self.stats.record_data_skip(
+                code,
+                "Missing or invalid ERC price",
+                price_context=_price_diagnostics(item),
+            )
             return None
 
         in_stock, stock_qty = _stock(item)
