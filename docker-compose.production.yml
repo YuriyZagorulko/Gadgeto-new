@@ -54,7 +54,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: gadgeto-redis
-    command: ["redis-server", "--appendonly", "yes", "--save", "60 1", "30 10"]
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1", "--save", "30", "10"]
     volumes:
       - redis_data:/data
     healthcheck:
