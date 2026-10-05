@@ -74,6 +74,7 @@ services:
   # Coolify has no native "release command", so this dedicated service is the
   # deterministic, single-run, observable migration mechanism.
   migrate:
+    restart: "no"
     build:
       context: .
       dockerfile: backend/Dockerfile
