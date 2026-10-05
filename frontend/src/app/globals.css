@@ -32,3 +32,43 @@
 .faq-answer {
   @apply px-5 py-4 text-gray-600 leading-relaxed;
 }
+
+/*
+ * Product image placeholder (`ProductCard`).
+ *
+ * Light, blue-grey plate that sits in the image box while `next/image` is
+ * fetching, so a slow network shows a deliberate "loading" surface instead of
+ * an empty grey rectangle. It is `position: absolute; inset: 0` inside the
+ * card's existing `aspect-square` box, so it can never cause layout shift.
+ *
+ * Pure CSS: the sweep is a `::after` pseudo-element animated by a keyframe, no
+ * JS timers and no extra network request (the glyph is inline SVG).
+ */
+.product-image-placeholder {
+  overflow: hidden;
+  background-color: #f8fafc;
+  background-image: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 55%, #eef2f7 100%);
+}
+.product-image-placeholder--loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0) 20%,
+    rgba(255, 255, 255, 0.75) 50%,
+    rgba(255, 255, 255, 0) 80%
+  );
+  transform: translateX(-100%);
+  animation: product-image-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes product-image-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-image-placeholder--loading::after {
+    animation: none;
+  }
+}
