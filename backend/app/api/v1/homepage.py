@@ -4,6 +4,29 @@ The storefront performs one SSR request to this endpoint.  Homepage merchandisin
 is intentionally kept simple: admin-managed slides/recommended products plus
 algorithmic new arrivals, discounts, and active brands.
 
+Homepage availability invariant
+------------------------------
+Every product returned by this endpoint, in EVERY product block, must be
+currently available for purchase.  The predicate is the project's canonical
+storefront availability rule ``IN_STOCK_SQL``
+(``app.api.v1.catalog_new``) — ``products.stock_status = 'in_stock'`` — i.e.
+exactly the condition under which
+``app.channels.rozetka.payload.final_stock_quantity`` returns > 0
+(PUBLISHED *and* ``stock_status = 'in_stock'``).
+
+``stock_qty`` is deliberately NOT used: the supplier feeds supply no exact
+counts, so ``stock_qty`` is 0 for a large part of an available catalogue and
+would hide products that can really be bought.  ``stock_status`` is the single
+source of truth, and reusing the existing constant keeps the homepage, the
+catalog listing, storefront search and the marketplace feeds from drifting
+apart.  Nothing here re-derives or re-implements stock calculation.
+
+Availability is applied in SQL, inside the same statement that orders and
+limits each block, so the LIMIT counts AVAILABLE products: an unavailable
+product never occupies a slot, and the block keeps filling until it reaches
+the limit.  It is never a Python/frontend filter applied to an already
+truncated candidate list.
+
 Homepage image invariant
 ------------------------
 Every product returned by this endpoint carries a REAL product image.  A
@@ -13,14 +36,15 @@ product API already uses.  The predicate is applied in SQL, in the same query
 that orders and limits the block, so the LIMIT counts ELIGIBLE products:
 eligibility is never evaluated after a candidate list has been truncated.
 
-This is scoped to homepage merchandising only.  A product without an image
-remains active, visible, searchable and present in the catalog; it is simply
-not merchandised on the homepage.  Image-less products are not made
-inactive, deleted, or noindexed by this rule.
+Both invariants (availability and image) are scoped to homepage merchandising
+only.  An unavailable or image-less product remains active, visible,
+searchable and present in the catalog; it is simply not merchandised on the
+homepage.  Such products are not made inactive, deleted, or noindexed here.
 """
 
 from fastapi import APIRouter, Depends
 
+from app.api.v1.catalog_new import IN_STOCK_SQL
 from app.core.db_connect import get_cursor_dep
 
 router = APIRouter()
@@ -38,17 +62,25 @@ def get_homepage(cur=Depends(get_cursor_dep)):
     """)
     slides = [dict(r) for r in cur.fetchall()]
 
-    cur.execute("""
-        SELECT product_id
-        FROM homepage_recommended_products
-        ORDER BY sort_order, id
+    # The admin order is preserved, but availability is decided HERE, before the
+    # LIMIT: an out-of-stock pick must not consume one of the 12 slots, and the
+    # block must keep pulling the next admin pick until it is full.  Image
+    # eligibility stays in the product query below (it needs the image columns).
+    cur.execute(f"""
+        SELECT hrp.product_id
+        FROM homepage_recommended_products hrp
+        JOIN products p ON p.id = hrp.product_id
+        WHERE p.is_active = true
+          AND p.is_visible = true
+          AND {IN_STOCK_SQL}
+        ORDER BY hrp.sort_order, hrp.id
         LIMIT 12
     """)
     recommended_ids = [r["product_id"] for r in cur.fetchall()]
 
     recommended = []
     if recommended_ids:
-        cur.execute("""
+        cur.execute(f"""
             SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price,
                    p.stock_status, p.stock_qty, p.created_at,
                    (SELECT url FROM product_images
@@ -60,6 +92,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
             WHERE p.id = ANY(%s)
               AND p.is_active = true
               AND p.is_visible = true
+              AND {IN_STOCK_SQL}
               AND EXISTS (
                     SELECT 1 FROM product_images i
                     WHERE i.product_id = p.id
@@ -70,7 +103,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
         rows = {r["id"]: dict(r) for r in cur.fetchall()}
         recommended = [rows[pid] for pid in recommended_ids if pid in rows]
 
-    cur.execute("""
+    cur.execute(f"""
         SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price,
                p.stock_status, p.stock_qty, p.created_at,
                (SELECT url FROM product_images
@@ -81,7 +114,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
         LEFT JOIN brands b ON b.id = p.brand_id
         WHERE p.is_active = true
           AND p.is_visible = true
-          AND p.stock_status = 'in_stock'
+          AND {IN_STOCK_SQL}
           AND EXISTS (
                 SELECT 1 FROM product_images i
                 WHERE i.product_id = p.id
@@ -93,10 +126,12 @@ def get_homepage(cur=Depends(get_cursor_dep)):
     """)
     new_arrivals = [dict(r) for r in cur.fetchall()]
 
-    # Existing pricing fields are the only source of truth for this section.
-    # Do not filter by stock: inventory/import data is not used as a merchandising
-    # criterion, and the ProductCard handles the actual stock status.
-    cur.execute("""
+    # Discount eligibility (existing pricing fields) AND availability. A
+    # discontinued product is never advertised as a deal, so the canonical
+    # predicate is part of the WHERE and therefore precedes the ORDER BY /
+    # LIMIT: the 12 slots are filled with discounted products that can
+    # actually be bought.
+    cur.execute(f"""
         SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price,
                p.stock_status, p.stock_qty, p.created_at,
                (SELECT url FROM product_images
@@ -112,6 +147,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
           AND p.is_visible = true
           AND p.price > 0
           AND p.old_price > p.price
+          AND {IN_STOCK_SQL}
           AND EXISTS (
                 SELECT 1 FROM product_images i
                 WHERE i.product_id = p.id
@@ -124,7 +160,11 @@ def get_homepage(cur=Depends(get_cursor_dep)):
     special_offers = [dict(r) for r in cur.fetchall()]
 
     # One grouped query, so adding the brand rail does not introduce N+1 work.
-    cur.execute("""
+    # The joined products are subject to the same availability + image rules as
+    # the product blocks: the rail must not promote a brand whose inventory is
+    # entirely unavailable, and ``product_count`` must describe products a
+    # shopper can actually buy.
+    cur.execute(f"""
         SELECT b.id, b.name, b.slug, COALESCE(NULLIF(b.logo, ''), '') AS logo,
                COUNT(p.id) AS product_count
         FROM brands b
@@ -132,6 +172,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
           ON p.brand_id = b.id
          AND p.is_active = true
          AND p.is_visible = true
+         AND {IN_STOCK_SQL}
          AND EXISTS (
                SELECT 1 FROM product_images i
                WHERE i.product_id = p.id

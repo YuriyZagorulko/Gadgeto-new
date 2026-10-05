@@ -13,6 +13,18 @@ export interface HomepageProduct {
   discount_percent?: number;
 }
 
+/**
+ * Backend (`GET /api/v1/home`) already returns only products that pass the
+ * canonical availability predicate (`stock_status === 'in_stock'`), so this is
+ * NOT the primary filter — it is a cheap last line of defence so a product
+ * that somehow reached the client as unavailable is never rendered as
+ * buyable. It reuses the same single field the API exposes, so it cannot drift
+ * into a second, parallel stock rule.
+ */
+function isAvailable(product: HomepageProduct): boolean {
+  return product.stock_status === 'in_stock';
+}
+
 export default function HomepageProductSection({
   title,
   eyebrow,
@@ -24,7 +36,10 @@ export default function HomepageProductSection({
   products: HomepageProduct[];
   tone?: 'light' | 'accent';
 }) {
-  if (products.length === 0) return null;
+  // Cap the rendered set first, then drop unavailable products: the backend
+  // already limits each block, so this only guards against regressions.
+  const available = products.slice(0, 12).filter(isAvailable);
+  if (available.length === 0) return null;
 
   return (
     <section aria-label={title} className={`rounded-2xl border p-4 sm:p-6 lg:p-8 ${tone === 'accent' ? 'border-blue-200 bg-blue-50' : 'border-gray-200 bg-white shadow-sm'}`}>
@@ -37,7 +52,7 @@ export default function HomepageProductSection({
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 xl:gap-4">
-        {products.slice(0, 12).map((product) => (
+        {available.map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}
       </div>
