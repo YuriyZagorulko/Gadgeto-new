@@ -31,6 +31,51 @@ logger = logging.getLogger("prom.taxonomy_run")
 PROM_CHANNEL_ID = 2
 
 
+def start_prom_taxonomy_refresh(channel_id: int, user_id: Optional[int] = None) -> int:
+    """Create a QUEUED Prom taxonomy run for the channel.
+
+    Mirrors ``rozetka.taxonomy_run.start_taxonomy_refresh``: same table
+    (``sync_runs``, ``run_type='TAXONOMY'``), same stale-run reconciliation,
+    same per-channel busy guard.  Returns the new run id.  Raises
+    ``TaxonomyRunBusy`` if a taxonomy run is already QUEUED/RUNNING for this
+    channel.
+    """
+    conn = psycopg2.connect(DB)
+    conn.autocommit = True
+    try:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            reconcile_stale_runs(cur)
+        except Exception:
+            pass
+
+        cur.execute(
+            "SELECT count(*) AS c FROM sync_runs WHERE channel_id=%s"
+            " AND run_type='TAXONOMY' AND status IN ('QUEUED','RUNNING')",
+            (channel_id,),
+        )
+        if cur.fetchone()["c"]:
+            raise TaxonomyRunBusy(
+                "Таксономія Prom вже оновлюється. Дочекайтесь завершення поточного оновлення."
+            )
+
+        cur.execute(
+            """INSERT INTO sync_runs
+               (channel_id, run_type, status, total_count, processed_count,
+                progress_json, heartbeat_at, triggered_by_user_id,
+                started_at, created_at, updated_at)
+               VALUES (%s, 'TAXONOMY', 'QUEUED', 0, 0, %s, NOW(), %s,
+                       NOW(), NOW(), NOW())
+               RETURNING id""",
+            (channel_id, json.dumps({"logs": [], "errors": 0}), user_id),
+        )
+        run_id = cur.fetchone()["id"]
+        cur.close()
+        return run_id
+    finally:
+        conn.close()
+
+
 def run_prom_taxonomy_refresh(channel_id: int, run_id: int) -> dict:
     """Run a full Prom.ua taxonomy refresh for the channel, updates sync_runs.
 
@@ -161,4 +206,4 @@ def run_prom_taxonomy_refresh(channel_id: int, run_id: int) -> dict:
             pass
 
 
-__all__ = ["run_prom_taxonomy_refresh"]
+__all__ = ["start_prom_taxonomy_refresh", "run_prom_taxonomy_refresh"]

@@ -111,7 +111,7 @@ function BadgeStatus({ status }: { status: string }) {
     FAILED: 'Помилка',
     RUNNING: 'Виконується',
 
-    QUEUED: 'У черзі',
+    QUEUED: 'Очікує черги',
     CANCELLED: 'Скасовано',
     ABORTED: 'Перервано',
   };

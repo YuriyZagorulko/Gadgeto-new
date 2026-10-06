@@ -70,7 +70,7 @@ const badgeTone: Record<string, 'gray' | 'green' | 'blue' | 'yellow' | 'red'> = 
 
 function fmtStatus(s: string): { tone: 'gray' | 'green' | 'blue' | 'yellow' | 'red'; label: string } {
   const labels: Record<string, string> = {
-    succeeded: 'Успішно', running: 'Виконується', queued: 'У черзі',
+    succeeded: 'Успішно', running: 'Виконується', queued: 'Очікує черги',
     failed: 'Помилка', partial: 'Частково', never: 'Не запускалось',
   };
   return { tone: badgeTone[s] || 'gray', label: labels[s] || s };

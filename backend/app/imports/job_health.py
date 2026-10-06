@@ -1,7 +1,7 @@
 """Import job lifecycle helpers.
 
 Central place for:
-- stale-job reconciliation (jobs left RUNNING/QUEUED with no heartbeat),
+- stale-job reconciliation (a job the worker STARTED but stopped heartbeating),
 - cooperative cancellation,
 - label maps for import stages/statuses.
 
@@ -46,15 +46,37 @@ def stale_timeout_seconds() -> int:
 
 
 def _stale_where() -> str:
-    """SQL predicate that is TRUE when a RUNNING/QUEUED job is stale.
+    """SQL predicate that is TRUE when a job the worker STARTED is stale.
 
-    A job is stale when its heartbeat is older than the timeout. Jobs that
-    never got a heartbeat (QUEUED, or RUNNING with NULL heartbeat) fall back
-    to `updated_at` so they cannot remain QUEUED/RUNNING forever either.
+    QUEUED is deliberately excluded — ``QUEUED ≠ STUCK``.
+    ----------------------------------------------------
+    A queued row has ``started_at``, ``heartbeat_at`` and ``last_activity_at``
+    all NULL *by definition*.  The importer only writes those columns once the
+    job is actually taken (``_run_tracked_import`` and ``importer_service`` set
+    ``status='RUNNING'`` plus the three timestamps in a single UPDATE), and
+    ``refresh_heartbeat`` is guarded by ``WHERE status='RUNNING'``.  The old
+    predicate fell back to ``updated_at`` for rows without a heartbeat, i.e. to
+    ``created_at``, so it read as:
+
+        "a job that has not been touched for N minutes is stuck"
+
+    which is exactly wrong for a job that is merely waiting.  The Celery worker
+    runs with ``--concurrency=1`` and ``POST /imports/run-all`` creates every
+    supplier job up-front, so waiting for tens of minutes is the NORMAL state:
+    job #176 (YUGCONTRACT) queued behind #175 (ERC) was rewritten to STALE and
+    the admin UI rendered it as «Зависло».
+
+    STUCK therefore requires all three of:
+
+    * ``status = 'RUNNING'``     — the worker took the job;
+    * ``started_at IS NOT NULL`` — it really began executing;
+    * no heartbeat / last activity for longer than the timeout.
+
+    An old ``QUEUED`` row is never matched, no matter how old it is.
     """
     timeout_min = int(os.getenv("IMPORT_STALE_TIMEOUT_MIN", str(DEFAULT_STALE_TIMEOUT_MIN)))
     return (
-        "(status IN ('QUEUED','RUNNING') AND ("
+        "(status = 'RUNNING' AND started_at IS NOT NULL AND ("
         f" (heartbeat_at IS NOT NULL AND heartbeat_at < NOW() - interval '{timeout_min} minutes')"
         f" OR (heartbeat_at IS NULL AND last_activity_at IS NOT NULL AND last_activity_at < NOW() - interval '{timeout_min} minutes')"
         f" OR (heartbeat_at IS NULL AND last_activity_at IS NULL AND updated_at < NOW() - interval '{timeout_min} minutes')"
@@ -63,7 +85,10 @@ def _stale_where() -> str:
 
 
 def reconcile_stale_jobs(reason: Optional[str] = None) -> list[int]:
-    """Mark RUNNING/QUEUED jobs whose heartbeat is stale as STALE.
+    """Mark RUNNING jobs whose heartbeat is stale as STALE.
+
+    ``QUEUED`` jobs are never touched: waiting for the worker is not a failure
+    (see :func:`_stale_where`).
 
     Returns the ids of affected jobs. Safe, idempotent, cheap (one UPDATE).
     `reason` is stored in error_details_json (used on backend startup).

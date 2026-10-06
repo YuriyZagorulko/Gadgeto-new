@@ -254,7 +254,16 @@ return (
                   <Td>
                     <div className="max-w-[220px]">
                       <Badge tone={importStatusTone(ns)}>{IMPORT_STATUS_LABELS[ns] || j.status}</Badge>
-                      {isActive && prog.kind === 'price' && (
+                      {/* A queued job has never run: there is no heartbeat and
+                          no activity to report, and «no activity» must never be
+                          read as «stuck». Say what is actually happening. */}
+                      {isActive && ns === 'queued' && (
+                        <div className="mt-1 text-[11px] text-gray-500 leading-4">
+                          <div>Очікує виконання</div>
+                          <div>Остання активність: Очікує запуску</div>
+                        </div>
+                      )}
+                      {isActive && ns !== 'queued' && prog.kind === 'price' && (
                         <div className="mt-1 text-[11px] text-gray-500 space-y-0.5 leading-4">
                           {prog.total > 0 && (
                             <span>{nf.format(prog.processed)} / {nf.format(prog.total)}</span>
@@ -381,7 +390,7 @@ function JobDetailView({ job, onRequestCancel }: { job: Detail; onRequestCancel:
         <div><span className="text-gray-500">Почато:</span> {formatDateTime(job.started_at)}</div>
         <div><span className="text-gray-500">Тривалість:</span> {elapsedMin(job.started_at, job.finished_at)}</div>
         <div><span className="text-gray-500">Завершено:</span> {formatDateTime(job.finished_at)}</div>
-        <div><span className="text-gray-500">Остання активність:</span> {fmtTime(job.last_activity_at)}</div>
+        <div><span className="text-gray-500">Остання активність:</span> {ns === 'queued' ? 'Очікує запуску' : fmtTime(job.last_activity_at)}</div>
         <div><span className="text-gray-500">Heartbeat:</span> {fmtTime(job.heartbeat_at)}</div>
         <div><span className="text-gray-500">Створено:</span> {formatDateTime(job.created_at)}</div>
       </div>
@@ -398,7 +407,12 @@ function JobDetailView({ job, onRequestCancel }: { job: Detail; onRequestCancel:
         </div>
       )}
 
-      {isActive && prog.kind === 'price' && (
+      {/* Queued: waiting for the worker, so there is no progress to show. */}
+      {isActive && ns === 'queued' && (
+        <div className="text-xs text-gray-500">Очікує виконання</div>
+      )}
+
+      {isActive && ns !== 'queued' && prog.kind === 'price' && (
         <div>
           <div className="flex justify-between text-xs text-gray-500 mb-1">
             <span>Ціни: {nf.format(prog.processed)} / {nf.format(prog.total)}</span>

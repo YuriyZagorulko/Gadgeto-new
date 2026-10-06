@@ -37,7 +37,7 @@ const badgeTone: Record<string, 'gray' | 'green' | 'blue' | 'yellow' | 'red'> = 
 };
 
 const statusLabels: Record<string, string> = {
-  succeeded: 'Успішно', running: 'Виконується', queued: 'У черзі',
+  succeeded: 'Успішно', running: 'Виконується', queued: 'Очікує черги',
   failed: 'Помилка', partial: 'Частково',
 };
 

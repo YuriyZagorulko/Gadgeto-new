@@ -87,7 +87,7 @@ export const USER_STATUS_LABELS: Record<string, string> = {
 };
 
 export const IMPORT_STATUS_LABELS: Record<string, string> = {
-  queued: 'У черзі',
+  queued: 'Очікує черги',
   running: 'Виконується',
   succeeded: 'Завершено',
   failed: 'Помилка',
@@ -111,7 +111,11 @@ export function orderStatusTone(s: string): BadgeTone {
 export function importStatusTone(s: string): BadgeTone {
   switch (s) {
     case 'succeeded': return 'green';
-    case 'running': case 'queued': return 'blue';
+    case 'running': return 'blue';
+    // «Очікує черги» must be visually distinct from «Виконується» (blue) and
+    // from «Зависло» (yellow): waiting is neutral, not an error and not work
+    // in progress.
+    case 'queued': return 'gray';
     case 'stale': return 'yellow';
     case 'failed': case 'aborted': return 'red';
     case 'cancelled': return 'gray';

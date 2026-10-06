@@ -29,7 +29,7 @@ const TONE: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
   PARTIAL: 'yellow', FAILED: 'red', CANCELLED: 'gray',
 };
 const LABEL: Record<string, string> = {
-  QUEUED: 'У черзі', RUNNING: 'Виконується', SUCCEEDED: 'Успішно',
+  QUEUED: 'Очікує черги', RUNNING: 'Виконується', SUCCEEDED: 'Успішно',
   PARTIAL: 'Частково', FAILED: 'Помилка', CANCELLED: 'Скасовано',
 };
 

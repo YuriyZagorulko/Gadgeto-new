@@ -23,7 +23,7 @@ type ListResp = { items: ExportRun[]; total: number; page: number; per_page: num
 
 const STATUSES = ['queued', 'running', 'succeeded', 'partial', 'failed', 'cancelled'];
 const STATUS_LABELS: Record<string, string> = {
-  queued: 'У черзі', running: 'Виконується', succeeded: 'Успішно',
+  queued: 'Очікує черги', running: 'Виконується', succeeded: 'Успішно',
   partial: 'З помилками', failed: 'Помилка', cancelled: 'Скасовано',
 };
 const STATUS_TONE: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
