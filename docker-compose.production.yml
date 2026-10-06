@@ -297,9 +297,13 @@ services:
       - backend
     restart: unless-stopped
     labels:
-      # ── Traefik Docker Provider: service port (Coolify generates routers but omits port) ──
+      # ── Traefik Docker Provider: service port + router→service linking ─────
       - "traefik.http.services.https-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.loadbalancer.server.port=3000"
       - "traefik.http.services.http-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.loadbalancer.server.port=3000"
+      - "traefik.http.routers.http-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.service=http-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3"
+      - "traefik.http.routers.http-1-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.service=http-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3"
+      - "traefik.http.routers.https-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.service=https-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3"
+      - "traefik.http.routers.https-1-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.service=https-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3"
     # Coolify exposes this on https://gadgeto.com.ua via its Traefik proxy.
 
   # ── Admin panel (Next.js, production build) ───────────────────────────────
