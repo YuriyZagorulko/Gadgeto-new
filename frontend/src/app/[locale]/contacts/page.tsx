@@ -41,7 +41,7 @@ export default async function ContactsPage({
             <a href="mailto:gadgeto602@gmail.com">gadgeto602@gmail.com</a>
           </li>
           <li>
-            <a href="tel:+380935091447">+380935091447</a>
+            <a href="tel:+380950346552">+380950346552</a>
           </li>
           <li>Україна, м. Дніпро, вул. Лубедина, буд. 63</li>
         </ul>

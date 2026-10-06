@@ -49,7 +49,7 @@ export default async function DeliveryAndPaymentPage({
             <li>ІПН: 3476016835</li>
             <li>Адреса: Україна, м. Дніпро, вул. Лубедина, буд. 63</li>
             <li>Email: gadgeto602@gmail.com</li>
-            <li>Телефон: +380935091447</li>
+            <li>Телефон: +380950346552</li>
           </ul>
         </section>
 
@@ -115,7 +115,7 @@ export default async function DeliveryAndPaymentPage({
             <li>ІПН: 3476016835</li>
             <li>Адреса: Україна, м. Дніпро, вул. Лубедина, буд. 63</li>
             <li>Email: gadgeto602@gmail.com</li>
-            <li>Телефон: +380935091447</li>
+            <li>Телефон: +380950346552</li>
           </ul>
         </section>
       </article>

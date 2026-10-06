@@ -442,7 +442,7 @@ export default async function PublicOfferPage({
             <li>ФОП Загорулько Юрій Олегович</li>
             <li>Україна, м. Дніпро, вул. Лубедина, буд. 63</li>
             <li>ІПН: 3476016835</li>
-            <li>Тел.: +380935091447</li>
+            <li>Тел.: +380950346552</li>
             <li>Email: gadgeto602@gmail.com</li>
             <li>Сайт: https://gadgeto.com.ua</li>
           </ul>
