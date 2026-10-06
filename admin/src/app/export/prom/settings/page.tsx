@@ -6,13 +6,14 @@ import { api, qs } from '@/lib/api';
 import { formatPrice } from '@/lib/format';
 import {
   PageHeader, Button, Select, Input, LoadingState, ErrorState, useToast, Badge,
+  Table, Th, Td, Pagination,
 } from '@/components/ui';
 import PromPricingTab from '../components/PromPricingTab';
 import PromExportSelectionTab from '../components/PromExportSelectionTab';
 
 type Setting = { id: number; key: string; value: string | null; is_secret: boolean };
 type SettingsResp = { items: Setting[] };
-type TabName = 'general' | 'export' | 'products';
+type TabName = 'general' | 'export' | 'products' | 'exported';
 
 type ProductRow = { id: number; sku: string; name: string;
   category_name: string | null; price: number; stock_qty: number;
@@ -22,10 +23,31 @@ type ProductsResp = { items: ProductRow[]; total: number; page: number; per_page
 type Supplier = { id: number; code: string; name: string };
 type CatOpt = { id: number; name: string; parent_id: number | null };
 
+/* ───── Types for "Exported products" tab ───── */
+type ExportedProductRow = {
+  id: number; sku: string; name: string;
+  category_name: string | null;
+  supplier_name: string;
+  export_price: number;
+};
+type ExportedProductsResp = { items: ExportedProductRow[]; total: number; page: number; per_page: number };
+type LatestExportResp = {
+  ok: boolean;
+  last_export: {
+    run_id: number; status: string; product_count: number;
+    created_at: string | null; started_at: string | null;
+    finished_at: string | null; duration_seconds: number | null;
+  } | null;
+  feed_url: string | null;
+  feed_url_path: string | null;
+  feed_exists: boolean | null;
+};
+
 const TABS: { key: TabName; label: string }[] = [
   { key: 'general', label: 'Основні' },
   { key: 'export', label: 'Експорт' },
   { key: 'products', label: 'Експорт товарів' },
+  { key: 'exported', label: 'Експортовані товари' },
 ];
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100, 200, 500];
@@ -123,6 +145,23 @@ export default function PromSettingsPage() {
   const [exportStatus, setExportStatus] = useState<any>(null);
   const [exportErr, setExportErr] = useState('');
   const [finalExportRunId, setFinalExportRunId] = useState<number | null>(null);
+
+  /* ─── Exported products tab state ─── */
+  const [latestExport, setLatestExport] = useState<LatestExportResp['last_export'] | null>(null);
+  const [feedUrl, setFeedUrl] = useState<string | null>(null);
+  const [feedUrlPath, setFeedUrlPath] = useState<string | null>(null);
+  const [feedExists, setFeedExists] = useState<boolean | null>(null);
+  const [exportedRows, setExportedRows] = useState<ExportedProductRow[]>([]);
+  const [exportedTotal, setExportedTotal] = useState(0);
+  const [exportedPage, setExportedPage] = useState(1);
+  const [exportedPerPage, setExportedPerPage] = useState(20);
+  const [exportedLoading, setExportedLoading] = useState(false);
+  const [exportedError, setExportedError] = useState('');
+  const [exportedQ, setExportedQ] = useState('');
+  const [exportedAppliedQ, setExportedAppliedQ] = useState('');
+  const [exportedSortBy, setExportedSortBy] = useState('name');
+  const [exportedSortDir, setExportedSortDir] = useState('asc');
+  const [urlCopied, setUrlCopied] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
 
@@ -195,6 +234,66 @@ export default function PromSettingsPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  /* ─── Exported products tab loaders ─── */
+  const loadLatestExport = useCallback(async () => {
+    try {
+      const d = await api.get<LatestExportResp>('/export/channels/prom/export/latest');
+      setLatestExport(d.last_export);
+      setFeedUrl(d.feed_url);
+      setFeedUrlPath(d.feed_url_path);
+      setFeedExists(d.feed_exists);
+    } catch { /* ignore — empty state handles it */ }
+  }, []);
+
+  const loadExportedProducts = useCallback(async () => {
+    setExportedLoading(true); setExportedError('');
+    const params: Record<string, string | number> = {
+      page: exportedPage, per_page: exportedPerPage,
+      sort_by: exportedSortBy, sort_dir: exportedSortDir,
+    };
+    if (exportedAppliedQ) params.q = exportedAppliedQ;
+    try {
+      const d = await api.get<ExportedProductsResp>('/export/channels/prom/export/exported-products' + qs(params));
+      setExportedRows(d.items);
+      setExportedTotal(d.total);
+    } catch (e: any) {
+      setExportedError(e.message || 'Не вдалось завантажити товари');
+    } finally {
+      setExportedLoading(false);
+    }
+  }, [exportedPage, exportedPerPage, exportedSortBy, exportedSortDir, exportedAppliedQ]);
+
+  useEffect(() => {
+    if (tab === 'exported') {
+      loadLatestExport();
+      loadExportedProducts();
+    }
+  }, [tab, loadLatestExport, loadExportedProducts]);
+
+  const handleExportSearch = useCallback(() => {
+    setExportedAppliedQ(exportedQ);
+    setExportedPage(1);
+  }, [exportedQ]);
+
+  const handleCopyFeedUrl = useCallback(() => {
+    if (!feedUrl) return;
+    navigator.clipboard.writeText(feedUrl).then(() => {
+      setUrlCopied(true);
+      setTimeout(() => setUrlCopied(false), 2000);
+      toast.push('success', 'URL скопійовано');
+    }).catch(() => toast.push('error', 'Не вдалося скопіювати'));
+  }, [feedUrl, toast]);
+
+  const handleExportSort = (col: string) => {
+    if (exportedSortBy === col) {
+      setExportedSortDir(exportedSortDir === 'asc' ? 'desc' : 'asc');
+    } else {
+      setExportedSortBy(col);
+      setExportedSortDir('asc');
+    }
+    setExportedPage(1);
   };
 
   const SettingRow = ({ label, hint, skey, type = 'text' }: {
@@ -343,6 +442,132 @@ export default function PromSettingsPage() {
 
       {tab === 'products' && (
         <PromExportSelectionTab />
+      )}
+
+      {tab === 'exported' && (
+        <div>
+          {/* Latest export info card */}
+          {latestExport ? (
+            <div className="bg-white rounded-lg border border-gray-200 p-4 mb-4">
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">Останній експорт Prom.ua</h3>
+              <div className="flex flex-wrap gap-4 text-sm mb-3">
+                <div className="bg-gray-50 rounded px-3 py-1.5">
+                  <span className="text-gray-500 text-xs">Створено</span>
+                  <div className="font-medium">{latestExport.created_at ? new Date(latestExport.created_at).toLocaleString('uk-UA') : '—'}</div>
+                </div>
+                <div className="bg-gray-50 rounded px-3 py-1.5">
+                  <span className="text-gray-500 text-xs">Товаров експортовано</span>
+                  <div className="font-medium">{latestExport.product_count.toLocaleString('uk-UA')}</div>
+                </div>
+                {latestExport.duration_seconds != null && (
+                  <div className="bg-gray-50 rounded px-3 py-1.5">
+                    <span className="text-gray-500 text-xs">Тривалость</span>
+                    <div className="font-medium">{(() => {
+                      const s = latestExport.duration_seconds;
+                      const h = Math.floor(s / 3600);
+                      const m = Math.floor((s % 3600) / 60);
+                      const sec = Math.floor(s % 60);
+                      const parts: string[] = [];
+                      if (h > 0) parts.push(`${h}г`);
+                      if (m > 0 || h > 0) parts.push(`${m}хв`);
+                      parts.push(`${sec}с`);
+                      return parts.join(' ');
+                    })()}</div>
+                  </div>
+                )}
+              </div>
+              {feedUrl && feedExists && (
+                <div className="flex items-center gap-2 mt-2">
+                  <code className="text-xs bg-gray-100 px-2 py-1 rounded max-w-full truncate">{feedUrl}</code>
+                  <Button size="sm" variant="secondary" onClick={handleCopyFeedUrl}>
+                    {urlCopied ? 'Скопійовано' : 'Копіювати посилання'}
+                  </Button>
+                  <a href={feedUrl} target="_blank" className="inline-flex items-center text-sm text-blue-600 hover:underline">
+                    Завантажити
+                  </a>
+                </div>
+              )}
+              {!feedExists && feedUrl && (
+                <p className="text-xs text-red-600 mt-2">Файл експорту недоступний</p>
+              )}
+              {!feedUrl && (
+                <p className="text-xs text-yellow-700 mt-2">Посилання на файл експорту недоступно — не задан CATALOG_SYNC_PUBLIC_BASE_URL</p>
+              )}
+            </div>
+          ) : (
+            <div className="bg-white rounded-lg border border-gray-200 p-4 mb-4">
+              <p className="text-sm text-gray-500">Експортів ще немає</p>
+            </div>
+          )}
+
+          {/* Search bar */}
+          <div className="flex gap-2 mb-4">
+            <Input
+              placeholder="Пошук товару за названням або кодом..."
+              value={exportedQ}
+              onChange={(e: any) => setExportedQ(e.target.value)}
+            />
+            <Button onClick={handleExportSearch}>Знайти</Button>
+          </div>
+
+          {/* Products table */}
+          {exportedLoading ? (
+            <LoadingState label="Завантаження товарів..." />
+          ) : exportedError ? (
+            <ErrorState message={exportedError} />
+          ) : exportedRows.length === 0 && exportedAppliedQ ? (
+            <p className="text-sm text-gray-500">За вашим запитом товарів не знайдено.</p>
+          ) : exportedRows.length === 0 && !exportedAppliedQ ? (
+            <p className="text-sm text-gray-500">
+              {latestExport ? 'Експорт завершено, але товарів для експорту не знайдено.' : 'Список товаров буде доступен после першого експорту.'}
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table head={<tr>{[
+                <Th className="cursor-pointer select-none">
+                  <button type="button" onClick={() => handleExportSort('name')} className="w-full text-left bg-transparent border-0 p-0 font-medium">
+                    Товар{' '}{exportedSortBy === 'name' ? (exportedSortDir === 'asc' ? '▲' : '▼') : ''}
+                  </button>
+                </Th>,
+                <Th className="cursor-pointer select-none">
+                  <button type="button" onClick={() => handleExportSort('sku')} className="w-full text-left bg-transparent border-0 p-0 font-medium">
+                    Код{' '}{exportedSortBy === 'sku' ? (exportedSortDir === 'asc' ? '▲' : '▼') : ''}
+                  </button>
+                </Th>,
+                <Th>Категорія</Th>,
+                <Th>Постачальник</Th>,
+                <Th className="text-right cursor-pointer select-none">
+                  <button type="button" onClick={() => handleExportSort('price')} className="w-full text-left bg-transparent border-0 p-0 font-medium">
+                    Ціна{' '}{exportedSortBy === 'price' ? (exportedSortDir === 'asc' ? '▲' : '▼') : ''}
+                  </button>
+                </Th>,
+              ]}</tr>}>
+                {exportedRows.map((r) => (
+                  <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
+                    <Td className="max-w-xs truncate"><span title={r.name}>{r.name || '—'}</span></Td>
+                    <Td className="text-xs font-mono">{r.sku || '—'}</Td>
+                    <Td className="text-xs max-w-36 truncate"><span title={r.category_name || ''}>{r.category_name || '—'}</span></Td>
+                    <Td className="text-xs">{r.supplier_name || '—'}</Td>
+                    <Td className="text-right text-xs font-mono">{formatPrice(r.export_price)}</Td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+          )}
+
+          {/* Pagination */}
+          {exportedTotal > 0 && (
+            <Pagination
+              page={exportedPage}
+              pages={Math.max(1, Math.ceil(exportedTotal / exportedPerPage))}
+              total={exportedTotal}
+              onPage={(p) => setExportedPage(p)}
+              onGoToPage={(p) => setExportedPage(Math.min(Math.max(p, 1), Math.max(1, Math.ceil(exportedTotal / exportedPerPage))))}
+              pageSize={exportedPerPage}
+              onPageSizeChange={(n) => { setExportedPerPage(n); setExportedPage(1); }}
+            />
+          )}
+        </div>
       )}
 
       <ConfirmModal

@@ -13,7 +13,7 @@ from app.channels.prom.errors import (
     PROM_NOT_CONFIGURED_MESSAGE,
     PromNotConfiguredError,
 )
-from app.channels.prom.feed import generate_feed, FEED_PATH
+from app.channels.prom.feed import generate_feed, FEED_PATH, FEED_URL_PATH
 from app.channels.prom.sync import sync_changed_stock
 from app.channels.prom.orders import import_orders
 from app.channels.prom.taxonomy import PromTaxonomyService
@@ -31,6 +31,7 @@ __all__ = [
     "PromNotConfiguredError",
     "generate_feed",
     "FEED_PATH",
+    "FEED_URL_PATH",
     "sync_changed_stock",
     "import_orders",
 ]

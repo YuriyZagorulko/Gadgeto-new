@@ -42,6 +42,226 @@ def _mask_secrets(settings: list[dict]) -> list[dict]:
         for s in settings
     ]
 
+def _get_feed_url_info(code: str) -> dict:
+    """Build feed URL info for a feed-based channel (Prom.ua, Google Merchant).
+
+    Returns ``{"feed_url_path": str | None, "feed_url": str | None}``.
+    Non-feed channels return ``None`` for both keys.
+    """
+    from app.channels.registry import is_feed_channel
+    if not is_feed_channel(code):
+        return {"feed_url_path": None, "feed_url": None}
+    import importlib
+    try:
+        mod = importlib.import_module(f"app.channels.{code}.feed")
+        url_path: str = getattr(mod, "FEED_URL_PATH", "") or ""
+        if not url_path:
+            return {"feed_url_path": None, "feed_url": None}
+        from app.channels.google.export import public_site_url
+        site = public_site_url()
+        feed_url = (site + url_path) if site else None
+        return {"feed_url_path": url_path, "feed_url": feed_url}
+    except (ImportError, AttributeError):
+        return {"feed_url_path": None, "feed_url": None}
+
+
+def _duration_seconds(started_at, finished_at) -> int | None:
+    """Compute duration in seconds between two timestamps."""
+    if not started_at:
+        return None
+    try:
+        a = datetime.fromisoformat(str(started_at).replace("Z", "+00:00"))
+        b = (
+            datetime.fromisoformat(str(finished_at).replace("Z", "+00:00"))
+            if finished_at
+            else datetime.utcnow()
+        )
+        return int((b - a).total_seconds())
+    except (ValueError, TypeError):
+        return None
+
+
+@router.get("/export/channels/{code}/export/latest")
+def get_latest_export(code: str, user=Depends(require_admin)):
+    """Return the latest successful export run + public feed URL for a channel.
+
+    Returns the most recent ``sync_runs`` row with ``run_type='EXPORT'`` and
+    ``status='SUCCEEDED'``, along with the computed public feed URL.  Feed-based
+    channels (Prom.ua, Google Merchant) provide the feed file path; API-based
+    channels (Rozetka) return ``feed_url: null``.
+    """
+    conn, cur = admin_cursor()
+    try:
+        channel = _resolve_channel(cur, code)
+        cid = channel["id"]
+
+        cur.execute(
+            """SELECT id, run_type, status, total_count, processed_count,
+                      created_count, failed_count, skipped_count,
+                      progress_json, started_at, finished_at, created_at
+               FROM sync_runs
+               WHERE channel_id = %s AND run_type = 'EXPORT'
+                 AND status = 'SUCCEEDED'
+               ORDER BY id DESC LIMIT 1""",
+            (cid,),
+        )
+        run = cur.fetchone()
+        feed = _get_feed_url_info(code)
+
+        if not run:
+            return {"ok": True, "last_export": None, **feed}
+
+        started = run.get("started_at")
+        finished = run.get("finished_at")
+        duration = _duration_seconds(started, finished) if started else None
+
+        return {
+            "ok": True,
+            "last_export": {
+                "run_id": run["id"],
+                "status": run["status"],
+                "product_count": (
+                    run.get("total_count")
+                    or run.get("processed_count")
+                    or run.get("created_count")
+                    or 0
+                ),
+                "created_at": run.get("created_at"),
+                "started_at": started,
+                "finished_at": finished,
+                "duration_seconds": duration,
+            },
+            **feed,
+        }
+    finally:
+        conn.close()
+
+
+@router.get("/export/channels/{code}/export/exported-products")
+def get_exported_products(
+    code: str,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=500),
+    q: Optional[str] = Query(None, description="Search by product name or SKU"),
+    sort_by: str = Query("name", pattern="^(name|sku|price)$"),
+    sort_dir: str = Query("asc", pattern="^(asc|desc)$"),
+    user=Depends(require_admin),
+):
+    """Paginated list of products that pass the Prom.ua export eligibility gates.
+
+    Uses the exact same ``ELIGIBLE_JOINS`` / ``ELIGIBLE_PREDICATE`` as the feed
+    generator, so the table always matches what the actual feed file contains.
+
+    Supports server-side search (by name / SKU), sorting (name, sku, price) and
+    pagination. Returns the computed export price (with markup/commission) rather
+    than the raw product price.
+    """
+    conn, cur = admin_cursor()
+    try:
+        channel = _resolve_channel(cur, code)
+        cid = channel["id"]
+
+        # Canonical Prom export gates
+        from app.channels.prom.export_selection import (
+            ELIGIBLE_JOINS,
+            ELIGIBLE_PREDICATE,
+        )
+
+        search_clause = ""
+        params: dict = {"channel_id": cid}
+        if q:
+            search_clause = (
+                " AND (p.sku ILIKE %(search)s OR p.name ILIKE %(search)s)"
+            )
+            params["search"] = f"%{q}%"
+
+        dir_sql = "DESC" if sort_dir.lower() == "desc" else "ASC"
+        sort_exprs = {
+            "name": f"p.name {dir_sql} NULLS LAST, p.id",
+            "sku": f"p.sku {dir_sql} NULLS LAST, p.id",
+            "price": f"p.price {dir_sql} NULLS LAST, p.id",
+        }
+        order_by = sort_exprs.get(sort_by, f"p.name {dir_sql}, p.id")
+
+        # Count
+        count_sql = f"""
+            SELECT COUNT(*) AS c FROM (
+                SELECT DISTINCT ON (p.id) p.id
+                {ELIGIBLE_JOINS}
+                WHERE {ELIGIBLE_PREDICATE}{search_clause}
+            ) AS sub
+        """
+        cur.execute(count_sql, params)
+        total = cur.fetchone()["c"]
+
+        # Data page
+        data_sql = f"""
+            SELECT sub.id, sub.sku, sub.name,
+                   sub.external_category_id, sub.category_name,
+                   sub.price, sub.brand_id, sub.brand_name,
+                   COALESCE(s.name, '') AS supplier_name
+            FROM (
+                SELECT DISTINCT ON (p.id)
+                       p.id, p.sku, p.name, p.price,
+                       p.brand_id, b.name AS brand_name,
+                       ccm.external_category_id,
+                       cec.name AS category_name
+                {ELIGIBLE_JOINS}
+                LEFT JOIN brands b ON b.id = p.brand_id
+                WHERE {ELIGIBLE_PREDICATE}{search_clause}
+                ORDER BY p.id
+            ) sub
+            LEFT JOIN suppliers s ON s.id = (
+                SELECT p2.supplier_id FROM products p2 WHERE p2.id = sub.id
+            )
+            ORDER BY {order_by}
+            LIMIT %(limit)s OFFSET %(offset)s
+        """
+        params["limit"] = per_page
+        params["offset"] = (page - 1) * per_page
+        cur.execute(data_sql, params)
+        rows = [dict(r) for r in cur.fetchall()]
+
+        # Compute export prices (batched pricing)
+        from app.channels.export_settings import (
+            DEFAULT_EXPORT_SETTINGS,
+            calculate_prom_export_price,
+            load_export_settings,
+        )
+        from app.services.prom_pricing import PromPricingResolver
+
+        pricing = PromPricingResolver(cur=cur, channel_id=cid)
+        try:
+            settings = load_export_settings(cur, cid)
+        except ValueError:
+            settings = dict(DEFAULT_EXPORT_SETTINGS)
+
+        for r in rows:
+            cost = r.get("price") or 0
+            export_price = calculate_prom_export_price(
+                cost,
+                str(r.get("external_category_id") or ""),
+                pricing,
+                settings,
+                r.get("brand_name") or "",
+            )
+            if not export_price or export_price <= 0:
+                export_price = float(cost) / 100.0
+            r["export_price"] = export_price
+            # Drop intermediate fields not returned to client
+            r.pop("brand_id", None)
+            r.pop("brand_name", None)
+            r.pop("external_category_id", None)
+
+        return {
+            "items": rows,
+            "total": total,
+            "page": page,
+            "per_page": per_page,
+        }
+    finally:
+        conn.close()
+
 
 class ChannelSettingUpdate(BaseModel):
     key: str

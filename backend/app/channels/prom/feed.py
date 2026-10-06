@@ -47,6 +47,9 @@ FEED_DIR = "static/exports"
 FEED_FILENAME = "prom.xml"
 FEED_PATH = f"{FEED_DIR}/{FEED_FILENAME}"
 
+#: Public path the feed is served from (the ``/static`` mount in ``app.main``).
+FEED_URL_PATH = "/static/exports/" + FEED_FILENAME
+
 CHANNEL_ID = 2  # Prom.ua channel
 
 # Default feed image URL prefix when CATALOG_SYNC_PUBLIC_BASE_URL is set
@@ -341,10 +344,12 @@ def _build_xml(
 
     return '<?xml version="1.0" encoding="UTF-8"?>\n'.encode("utf-8") + tostring(yml, encoding="unicode").encode("utf-8")
 __all__ = [
+    "FEED_DIR",
+    "FEED_FILENAME",
+    "FEED_PATH",
+    "FEED_URL_PATH",
     "generate_feed",
     "fetch_exportable_products",
     "load_exportable_images",
     "IMAGE_ORDER_SQL",
-    "FEED_PATH",
-    "FEED_DIR",
 ]
