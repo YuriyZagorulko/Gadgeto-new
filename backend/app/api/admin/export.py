@@ -16,6 +16,7 @@ Endpoints:
 from datetime import datetime
 from typing import Optional
 import json
+import os
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -45,24 +46,29 @@ def _mask_secrets(settings: list[dict]) -> list[dict]:
 def _get_feed_url_info(code: str) -> dict:
     """Build feed URL info for a feed-based channel (Prom.ua, Google Merchant).
 
-    Returns ``{"feed_url_path": str | None, "feed_url": str | None}``.
-    Non-feed channels return ``None`` for both keys.
+    Returns ``{"feed_url_path": str | None, "feed_url": str | None,
+    "feed_exists": bool | None}``.  ``feed_exists`` reflects whether the feed
+    file is currently present on disk (computed via ``os.path.exists``).
+    Non-feed channels return ``None`` for all keys.
     """
     from app.channels.registry import is_feed_channel
     if not is_feed_channel(code):
-        return {"feed_url_path": None, "feed_url": None}
+        return {"feed_url_path": None, "feed_url": None, "feed_exists": None}
     import importlib
     try:
         mod = importlib.import_module(f"app.channels.{code}.feed")
         url_path: str = getattr(mod, "FEED_URL_PATH", "") or ""
         if not url_path:
-            return {"feed_url_path": None, "feed_url": None}
+            return {"feed_url_path": None, "feed_url": None, "feed_exists": None}
         from app.channels.google.export import public_site_url
         site = public_site_url()
         feed_url = (site + url_path) if site else None
-        return {"feed_url_path": url_path, "feed_url": feed_url}
+        feed_path: str = getattr(mod, "FEED_PATH", "") or ""
+        feed_exists = bool(feed_path) and os.path.exists(feed_path)
+        return {"feed_url_path": url_path, "feed_url": feed_url,
+                "feed_exists": feed_exists}
     except (ImportError, AttributeError):
-        return {"feed_url_path": None, "feed_url": None}
+        return {"feed_url_path": None, "feed_url": None, "feed_exists": None}
 
 
 def _duration_seconds(started_at, finished_at) -> int | None:
@@ -177,11 +183,11 @@ def get_exported_products(
 
         dir_sql = "DESC" if sort_dir.lower() == "desc" else "ASC"
         sort_exprs = {
-            "name": f"p.name {dir_sql} NULLS LAST, p.id",
-            "sku": f"p.sku {dir_sql} NULLS LAST, p.id",
-            "price": f"p.price {dir_sql} NULLS LAST, p.id",
+            "name": f"sub.name {dir_sql} NULLS LAST, sub.id",
+            "sku": f"sub.sku {dir_sql} NULLS LAST, sub.id",
+            "price": f"sub.price {dir_sql} NULLS LAST, sub.id",
         }
-        order_by = sort_exprs.get(sort_by, f"p.name {dir_sql}, p.id")
+        order_by = sort_exprs.get(sort_by, f"sub.name {dir_sql}, sub.id")
 
         # Count
         count_sql = f"""
@@ -1555,9 +1561,11 @@ async def start_export(
         # MUST be offloaded — running it inline would block the event loop for
         # the whole catalogue render.
         import asyncio
+        import time
 
         loop = asyncio.get_event_loop()
         public_base_url = body.public_base_url or ""
+        _t0 = time.monotonic()
         try:
             result = await loop.run_in_executor(
                 None, lambda: generate(
@@ -1569,8 +1577,10 @@ async def start_export(
                 status_code=500,
                 detail=f"Помилка генерації XML-фіду: {exc}",
             ) from exc
+        _elapsed = time.monotonic() - _t0
         run_id = record_feed_export_run(
-            cid, result, user_id=(user or {}).get("id")
+            cid, result, user_id=(user or {}).get("id"),
+            duration_seconds=_elapsed,
         )
         return {
             "run_id": run_id,

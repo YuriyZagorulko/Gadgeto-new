@@ -60,6 +60,7 @@ def record_feed_export_run(
     channel_id: int,
     result: dict,
     user_id: Optional[int] = None,
+    duration_seconds: Optional[float] = None,
 ) -> Optional[int]:
     """Persist one completed feed export into ``sync_runs``.
 
@@ -85,6 +86,8 @@ def record_feed_export_run(
         "generated_at": result.get("generated_at"),
     }
 
+    duration_sec = float(duration_seconds or 0.0)
+
     conn = psycopg2.connect(DB)
     conn.autocommit = True
     try:
@@ -97,7 +100,9 @@ def record_feed_export_run(
                         progress_json, current_stage, triggered_by_user_id,
                         started_at, finished_at, created_at, updated_at)
                    VALUES (%s, %s, 'SUCCEEDED', %s, %s, %s, %s, %s,
-                           'feed export', %s, NOW(), NOW(), NOW(), NOW())
+                           'feed export', %s,
+                           NOW() - make_interval(secs => GREATEST(%s, 0)),
+                           NOW(), NOW(), NOW())
                    RETURNING id""",
                 (
                     channel_id,
@@ -108,6 +113,7 @@ def record_feed_export_run(
                     skipped,
                     json.dumps(payload, ensure_ascii=False),
                     user_id,
+                    duration_sec,
                 ),
             )
             return int(cur.fetchone()["id"])

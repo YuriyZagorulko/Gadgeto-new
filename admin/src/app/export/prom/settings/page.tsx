@@ -523,25 +523,25 @@ export default function PromSettingsPage() {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <Table head={<tr>{[
+              <Table head={<tr>
                 <Th className="cursor-pointer select-none">
                   <button type="button" onClick={() => handleExportSort('name')} className="w-full text-left bg-transparent border-0 p-0 font-medium">
                     Товар{' '}{exportedSortBy === 'name' ? (exportedSortDir === 'asc' ? '▲' : '▼') : ''}
                   </button>
-                </Th>,
+                </Th>
                 <Th className="cursor-pointer select-none">
                   <button type="button" onClick={() => handleExportSort('sku')} className="w-full text-left bg-transparent border-0 p-0 font-medium">
                     Код{' '}{exportedSortBy === 'sku' ? (exportedSortDir === 'asc' ? '▲' : '▼') : ''}
                   </button>
-                </Th>,
-                <Th>Категорія</Th>,
-                <Th>Постачальник</Th>,
+                </Th>
+                <Th>Категорія</Th>
+                <Th>Постачальник</Th>
                 <Th className="text-right cursor-pointer select-none">
                   <button type="button" onClick={() => handleExportSort('price')} className="w-full text-left bg-transparent border-0 p-0 font-medium">
                     Ціна{' '}{exportedSortBy === 'price' ? (exportedSortDir === 'asc' ? '▲' : '▼') : ''}
                   </button>
-                </Th>,
-              ]}</tr>}>
+                </Th>
+              </tr>}>
                 {exportedRows.map((r) => (
                   <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
                     <Td className="max-w-xs truncate"><span title={r.name}>{r.name || '—'}</span></Td>

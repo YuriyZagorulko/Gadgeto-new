@@ -89,6 +89,11 @@ def test_latest_export_with_run(client):
         assert last["run_id"] == 42
         assert last["product_count"] == 5424
         assert last["status"] == "SUCCEEDED"
+        assert last["duration_seconds"] == 2520
+        assert "feed_exists" in data
+        assert isinstance(data["feed_exists"], bool)
+        # feed_url is either a string or None depending on the test environment
+        assert isinstance(data.get("feed_url"), (str, type(None)))
     finally:
         _clear_overrides()
 

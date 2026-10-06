@@ -64,6 +64,9 @@ services:
       - BREVO_API_KEY=${BREVO_API_KEY:-}
       - BREVO_SENDER_EMAIL=${BREVO_SENDER_EMAIL:-noreply@gadgeto.com.ua}
       - BREVO_SENDER_NAME=${BREVO_SENDER_NAME:-Gadgeto}
+      # Public site URL for feed file links in development (overrides FRONTEND_URL
+      # which points to the Next.js frontend that does NOT serve /static).
+      - CATALOG_SYNC_PUBLIC_BASE_URL=http://localhost:8000
     volumes:
       # Full backend source tree (development) — eliminates stale-file bugs from individual mounts
       - ./backend:/app
