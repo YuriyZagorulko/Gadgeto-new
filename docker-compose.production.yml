@@ -296,7 +296,11 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
-    # Coolify exposes this on https://gadgeto.com.ua via its Caddy proxy.
+    labels:
+      # ── Traefik Docker Provider: service port (Coolify generates routers but omits port) ──
+      - "traefik.http.services.https-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.loadbalancer.server.port=3000"
+      - "traefik.http.services.http-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.loadbalancer.server.port=3000"
+    # Coolify exposes this on https://gadgeto.com.ua via its Traefik proxy.
 
   # ── Admin panel (Next.js, production build) ───────────────────────────────
   admin:
@@ -315,7 +319,22 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
-    # Coolify exposes this on its configured admin domain/sub-path via Caddy.
+    labels:
+      # ── Traefik Docker Provider: admin router & service ──────────────────────
+      - "traefik.enable=true"
+      - "traefik.docker.network=a9c6lsvaa2yg7okpn865mrrh"
+      - "traefik.http.routers.admin-http.rule=Host(`admin.gadgeto.com.ua`) && PathPrefix(`/`)"
+      - "traefik.http.routers.admin-http.entrypoints=http"
+      - "traefik.http.routers.admin-http.middlewares=redirect-to-https"
+      - "traefik.http.routers.admin-http.service=admin-http"
+      - "traefik.http.routers.admin-https.rule=Host(`admin.gadgeto.com.ua`) && PathPrefix(`/`)"
+      - "traefik.http.routers.admin-https.entrypoints=https"
+      - "traefik.http.routers.admin-https.tls=true"
+      - "traefik.http.routers.admin-https.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.admin-https.service=admin-https"
+      - "traefik.http.services.admin-http.loadbalancer.server.port=3000"
+      - "traefik.http.services.admin-https.loadbalancer.server.port=3000"
+    # Coolify exposes this on its configured admin domain/sub-path via Traefik.
     # NOTE: the admin is a separate origin, so its API_URL must be the *admin*
     # public origin (its own `/api/*` rewrite) — not the storefront origin.
 
