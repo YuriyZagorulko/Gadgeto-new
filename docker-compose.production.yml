@@ -164,6 +164,14 @@ services:
     volumes:
       # Persistent uploaded media (survives container recreation / redeploys).
       - media_data:/app/media
+      # Generated export feeds (`static/exports/prom.xml`, `google-merchant.xml`).
+      # `generate_feed()` writes a RELATIVE path (`static/exports/...` -> /app/static/...)
+      # and `app.main` serves it from the same directory via the `/static` mount.
+      # The feed is written by BOTH the API container (manual admin export) and the
+      # celery-worker (scheduled catalog sync), so the directory MUST be shared —
+      # otherwise the file written by one container is invisible to the one that
+      # serves it and the public feed URL 404s.
+      - exports_data:/app/static
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -225,6 +233,10 @@ services:
         --without-mingle
     volumes:
       - media_data:/app/media
+      # Same shared feed directory as `backend`: the scheduled export phase runs
+      # HERE, so the generated `static/exports/*.xml` must be readable by the API
+      # container that serves it at `/static/exports/*`.
+      - exports_data:/app/static
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -298,8 +310,6 @@ services:
     restart: unless-stopped
     labels:
       # ── Traefik Docker Provider: service port + router→service linking ─────
-      - "traefik.http.services.https-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.loadbalancer.server.port=3000"
-      - "traefik.http.services.http-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.loadbalancer.server.port=3000"
       - "traefik.http.routers.http-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.service=http-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3"
       - "traefik.http.routers.http-1-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.service=http-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3"
       - "traefik.http.routers.https-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3.service=https-0-a9c6lsvaa2yg7okpn865mrrh-frontend-aca3"
@@ -346,4 +356,6 @@ volumes:
   postgres_data:
   redis_data:
   media_data:
+  # Shared generated feed directory (backend + celery-worker → /app/static).
+  exports_data:
   beat_data:

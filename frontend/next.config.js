@@ -43,6 +43,16 @@ const nextConfig = {
         source: '/media/:path*',
         destination: `${BACKEND_URL}/media/:path*`,
       },
+      {
+        // Serve generated export feeds (Prom.ua `prom.xml`, Google Merchant)
+        // through the backend's `/static` StaticFiles mount
+        // (`backend/app/main.py`). Without this rewrite
+        // `https://gadgeto.com.ua/static/exports/prom.xml` lands on the
+        // Next.js storefront, which has no such page -> 404. Mirrors the
+        // `/media/*` rewrite above: same backend, same static-serving pattern.
+        source: '/static/:path*',
+        destination: `${BACKEND_URL}/static/:path*`,
+      },
     ];
   },
   async headers() {
