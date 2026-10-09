@@ -12,6 +12,7 @@ export-pricing classes verify commission compensation, fallback markup and
 the channel-aware dispatch (prom vs rozetka).
 """
 
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,9 @@ from app.channels.export_settings import (
     apply_channel_export_settings,
     apply_prom_export_settings,
     calculate_prom_export_price,
+    calculate_prom_default_commission_price,
+    calculate_rozetka_export_price,
+    PROM_DEFAULT_COMMISSION_PERCENT,
 )
 
 #: Real supplier workbook (dev machine only).
@@ -271,6 +275,12 @@ FALLBACK_SETTINGS = {
     "price_rounding": 0,
 }
 
+#: Prom.ua no longer uses `FALLBACK_SETTINGS` when a category has no confirmed
+#: rule: rev. 063 introduced the 25 % fallback-commission policy, so 1000.00 UAH
+#: grosses up to 1000 / 0.75 = 1333.33 UAH instead of 1000 * 1.30 = 1300.00.
+PROM_FALLBACK_OF_1000 = 1333.33
+
+
 
 class TestPromExportPricing:
     """Prom.ua export pricing: commission compensation vs fallback markup."""
@@ -281,33 +291,40 @@ class TestPromExportPricing:
         result = calculate_prom_export_price(100000, "1077", resolver, FALLBACK_SETTINGS)
         assert abs(result - 1111.11) < 0.01
 
-    def test_unmapped_category_uses_fallback_markup(self):
+    def test_unmapped_category_uses_25_percent_fallback(self):
+        """rev. 063: no rule for the category -> 25 % fallback, not the markup."""
         resolver = _make_resolver([{"ext_cat_id": "1077", "commission_percent": 10.0}])
         result = calculate_prom_export_price(100000, "999", resolver, FALLBACK_SETTINGS)
-        assert abs(result - 1300.0) < 0.01
+        assert abs(result - PROM_FALLBACK_OF_1000) < 0.01
 
-    def test_no_category_uses_fallback_markup(self):
+    def test_no_category_uses_25_percent_fallback(self):
         resolver = _make_resolver([{"ext_cat_id": "1077", "commission_percent": 10.0}])
         result = calculate_prom_export_price(100000, None, resolver, FALLBACK_SETTINGS)
-        assert abs(result - 1300.0) < 0.01
+        assert abs(result - PROM_FALLBACK_OF_1000) < 0.01
 
-    def test_resolver_without_rules_uses_fallback(self):
+    def test_resolver_without_rules_uses_25_percent_fallback(self):
         resolver = _make_resolver([])
         result = calculate_prom_export_price(100000, "1077", resolver, FALLBACK_SETTINGS)
-        assert abs(result - 1300.0) < 0.01
+        assert abs(result - PROM_FALLBACK_OF_1000) < 0.01
 
-    def test_fixed_fallback_markup(self):
+    def test_configured_markup_is_not_used_as_prom_fallback(self):
+        """The generic markup must never leak into Prom.ua pricing."""
+        resolver = _make_resolver([])
+        result = calculate_prom_export_price(100000, "999", resolver, FALLBACK_SETTINGS)
+        assert result != 1300.0
+
+    def test_fixed_markup_is_not_used_as_prom_fallback(self):
         resolver = _make_resolver([])
         settings = {"price_markup_type": "fixed", "price_markup_value": 50.0,
                     "price_rounding": 0}
         result = calculate_prom_export_price(100000, "999", resolver, settings)
-        assert abs(result - 1050.0) < 0.01
+        assert abs(result - PROM_FALLBACK_OF_1000) < 0.01
 
-    def test_full_commission_returns_fallback(self):
+    def test_full_commission_uses_25_percent_fallback(self):
         """A degenerate 100 % commission must not produce a price."""
         resolver = _make_resolver([{"ext_cat_id": "1077", "commission_percent": 100.0}])
         result = calculate_prom_export_price(100000, "1077", resolver, FALLBACK_SETTINGS)
-        assert abs(result - 1300.0) < 0.01
+        assert abs(result - PROM_FALLBACK_OF_1000) < 0.01
 
     def test_apply_prom_export_settings_adds_export_price(self):
         resolver = _make_resolver([{"ext_cat_id": "1077", "commission_percent": 10.0}])
@@ -341,7 +358,7 @@ class TestChannelPricingDispatch:
         # here simulated by giving the prom branch a resolver WITHOUT the rate.
         apply_channel_export_settings(payload, FALLBACK_SETTINGS,
                                       _make_resolver([]), "prom")
-        assert abs(payload["export_price"] - 1300.0) < 0.01
+        assert abs(payload["export_price"] - PROM_FALLBACK_OF_1000) < 0.01
 
     def test_get_pricing_resolver_returns_prom_resolver_for_prom(self):
         class _FakeCur:
@@ -360,3 +377,169 @@ class TestChannelPricingDispatch:
         assert isinstance(get_pricing_resolver(_FakeCur(), "rozetka", 1),
                           RozetkaPricingResolver)
         assert get_pricing_resolver(_FakeCur(), "prom", 2).channel_id == 2
+
+class TestPromFallbackCommission:
+    """Prom.ua 25 % fallback policy (rev. 063).
+
+    A confirmed category rule is compensated with ``cost / (1 - commission)``.
+    Without one, the SAME gross-up is applied with the policy fallback rate —
+    never ``cost * 1.25`` and never the generic ``price_markup_value``.
+    """
+
+    class _Resolver:
+        """Minimal stand-in for PromPricingResolver / RozetkaPricingResolver."""
+
+        def __init__(self, price=None, has_rules=True):
+            self._price = price
+            self.has_rules = has_rules
+
+        def calculate_export_price(self, ext_cat_id, base_price, brand=None):
+            return self._price
+
+    #: Export settings with the generic markup fallback switched OFF.
+    NO_MARKUP = {
+        "price_markup_type": "percentage",
+        "price_markup_value": 0.0,
+        "price_rounding": 0,
+    }
+
+    #: The same, but with a markup that must never leak into Prom.ua pricing.
+    OTHER_MARKUP = {
+        "price_markup_type": "percentage",
+        "price_markup_value": 30.0,
+        "price_rounding": 0,
+    }
+
+    def test_policy_rate_is_25_percent(self):
+        assert PROM_DEFAULT_COMMISSION_PERCENT == 25.0
+
+    # ── Case 1: confirmed mapping keeps using its own commission ────────────
+    def test_confirmed_mapping_uses_commission_compensation(self):
+        # Product 106566: 147.06 UAH in the real Prom category 71106 @ 19.81 %
+        resolver = self._Resolver(price=18339)
+        price = calculate_prom_export_price(14706, "71106", resolver, self.NO_MARKUP)
+        assert price == 183.39
+
+    def test_confirmed_mapping_ignores_fallback_rate(self):
+        resolver = self._Resolver(price=18339)
+        assert calculate_prom_export_price(
+            14706, "71106", resolver, self.NO_MARKUP) != 196.08
+
+    # ── Case 2: missing mapping -> 25 % fallback ────────────────────────────
+    def test_no_rule_for_category_uses_25_percent_fallback(self):
+        resolver = self._Resolver(price=None)
+        assert calculate_prom_export_price(
+            10000, "999999", resolver, self.NO_MARKUP) == 133.33
+
+    def test_no_external_category_uses_25_percent_fallback(self):
+        resolver = self._Resolver(price=None)
+        assert calculate_prom_export_price(
+            10000, None, resolver, self.NO_MARKUP) == 133.33
+
+    def test_empty_external_category_uses_25_percent_fallback(self):
+        resolver = self._Resolver(price=None)
+        assert calculate_prom_export_price(
+            10000, "", resolver, self.NO_MARKUP) == 133.33
+
+    def test_resolver_without_rules_uses_25_percent_fallback(self):
+        resolver = self._Resolver(price=None, has_rules=False)
+        assert calculate_prom_export_price(
+            10000, "71106", resolver, self.NO_MARKUP) == 133.33
+
+    def test_none_resolver_uses_25_percent_fallback(self):
+        assert calculate_prom_export_price(
+            10000, "71106", None, self.NO_MARKUP) == 133.33
+
+    # ── Case 3: the generic markup must NOT silently replace the fallback ───
+    def test_zero_default_markup_does_not_replace_fallback(self):
+        resolver = self._Resolver(price=None)
+        price = calculate_prom_export_price(
+            10000, "999999", resolver, self.NO_MARKUP)
+        assert price == 133.33
+        assert price != 100.0  # markup 0 % would have produced this
+
+    def test_smaller_default_markup_does_not_replace_fallback(self):
+        resolver = self._Resolver(price=None)
+        price = calculate_prom_export_price(
+            10000, "999999", resolver, self.OTHER_MARKUP)
+        assert price == 133.33
+        assert price != 130.0  # markup 30 % would have produced this
+
+    def test_fixed_markup_does_not_replace_fallback(self):
+        resolver = self._Resolver(price=None)
+        price = calculate_prom_export_price(10000, "999999", resolver, {
+            "price_markup_type": "fixed",
+            "price_markup_value": 10.0,
+            "price_rounding": 0,
+        })
+        assert price == 133.33
+
+    # ── Case 4: gross-up, not multiplication ───────────────────────────────
+    def test_fallback_is_gross_up_not_multiplication(self):
+        base = 10000  # 100.00 UAH
+        price = calculate_prom_default_commission_price(base)
+        assert price == 133.33
+        assert price != 125.0  # cost * 1.25 would under-recover the commission
+
+    def test_fallback_recovers_the_base_price_after_commission(self):
+        base = 10000
+        price = calculate_prom_default_commission_price(base)
+        net = (Decimal(str(price)) * (Decimal("1") - Decimal("25") / Decimal("100")))
+        assert abs(float(net) - 100.00) <= 0.01
+
+    # ── Case 5: rounding / Decimal correctness ──────────────────────────────
+    def test_fallback_rounds_to_whole_kopecks(self):
+        # 10000 / 0.75 = 13333.333... -> 13333 kopecks -> 133.33 UAH
+        assert calculate_prom_default_commission_price(10000) == 133.33
+
+    def test_fallback_has_no_one_kopeck_float_drift(self):
+        assert calculate_prom_default_commission_price(10001) == 133.35
+        assert calculate_prom_default_commission_price(10002) == 133.36
+
+    def test_fallback_accepts_string_prices(self):
+        assert calculate_prom_default_commission_price("14706") == 196.08
+
+    def test_fallback_accepts_comma_decimal_separator(self):
+        assert calculate_prom_default_commission_price("14706,5") == 196.09
+
+    def test_zero_and_negative_base_prices(self):
+        assert calculate_prom_default_commission_price(0) == 0.0
+        assert calculate_prom_default_commission_price(-1000) == 0.0
+
+    def test_unmapped_reference_product(self):
+        # Product 106566 with no Prom category: 147.06 / 0.75 = 196.08
+        resolver = self._Resolver(price=None)
+        assert calculate_prom_export_price(
+            14706, None, resolver, self.NO_MARKUP) == 196.08
+
+    # ── Regression guard: Rozetka must be untouched ────────────────────────
+    def test_rozetka_still_uses_configured_markup_fallback(self):
+        resolver = self._Resolver(price=None)
+        assert calculate_rozetka_export_price(
+            10000, None, resolver, self.OTHER_MARKUP) == 130.0
+
+    def test_rozetka_still_uses_commission_when_rule_exists(self):
+        resolver = self._Resolver(price=12195)
+        assert calculate_rozetka_export_price(
+            10000, "X", resolver, self.NO_MARKUP) == 121.95
+
+    def test_prom_and_rozetka_fallbacks_deliberately_differ(self):
+        resolver = self._Resolver(price=None)
+        prom = calculate_prom_export_price(
+            10000, "999999", resolver, self.OTHER_MARKUP)
+        rozetka = calculate_rozetka_export_price(
+            10000, "999999", resolver, self.OTHER_MARKUP)
+        assert prom == 133.33
+        assert rozetka == 130.0
+        assert prom != rozetka
+
+    # ── The fallback must be visible to the Prom payload applicator ─────────
+    def test_apply_prom_export_settings_uses_fallback(self):
+        from app.channels.export_settings import apply_prom_export_settings
+        resolver = self._Resolver(price=None)
+        payload = apply_prom_export_settings(
+            {"price": 10000, "external_category_id": None},
+            self.NO_MARKUP,
+            resolver,
+        )
+        assert payload["export_price"] == 133.33

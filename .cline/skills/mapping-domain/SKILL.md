@@ -250,3 +250,126 @@ Before reporting completion, verify:
 - independent state
 - correct API parameters
 - no cross-context leakage
+## Marketplace Category Mapping Audit & Commission Fallback Policy
+
+Applies to **outbound** channel category mapping (`channel_category_mappings` for
+`channel_id = 1 rozetka`, `2 prom`, `19 google`) and to commission resolution
+(`rozetka_category_pricing_rules`, `prom_category_pricing_rules`).
+
+### Mandatory algorithm
+
+When auditing or creating a channel category mapping, follow this order. Do not
+skip to a mapping just to make validation pass.
+
+1. **Find the correct external category first.** Start from the internal category
+   and its real product composition, not from an ID that happens to be free.
+2. **Verify the candidate against the real products.** Use the FULL
+   `product_categories JOIN products` set of the internal category — never the
+   export feed, a sample, or only the products that already carry a mapping.
+3. **Obtain the commission from the ACTIVE pricing rule** through the correct
+   resolver path: exact category → parent → grandparent → … → root → None.
+   Never take a rate from a superseded import.
+4. **If the mapping is confirmed — use it** and its real commission.
+5. **If the category is mixed** (several product types needing different
+   categories), determine whether it can be split safely or whether an existing
+   internal category already fits. Do not average types into one mapping.
+6. **If the correct category cannot be established — STOP searching.** Do not
+   spend unbounded time and **never assign a random or invented external ID**.
+7. **For price calculation use the maximum safe fallback commission of that
+   marketplace** (see the table below), applied with the existing formula
+   `cost / (1 - commission)` — never `cost * (1 + commission)`.
+8. **Record the category/product on a manual-review list** and continue auditing
+   the next category. Never silently drop it.
+9. **Keep `price calculated` and `export ready` distinct.** A fallback rate makes
+   a price computable; it does NOT remove the requirement for an external
+   category. A product whose category has no `external_category_id` still fails
+   `ISSUE_MISSING_CATEGORY_MAPPING` and must not be exported.
+10. **Never write product prices in bulk** without explicit approval.
+11. **Record every decision** in an audit report: confidence, old and proposed
+    mapping, old and proposed commission, product counts, and the reason.
+12. **Before applying bulk changes**: preflight, back up the affected rows,
+    assert expected row counts, and prepare a rollback plan. A versioned Alembic
+    migration must abort on any unexpected pre-state rather than apply partially.
+
+### Classification vocabulary
+
+Use exactly these states when reporting:
+
+| State | Meaning |
+| --- | --- |
+| `CONFIRMED` | mapping is unambiguously correct |
+| `SPLIT_REQUIRED` | internal category mixes product types needing different mappings |
+| `WRONG` | assigned category is semantically incorrect |
+| `MEDIUM` | several defensible candidates; needs a human decision |
+| `NO_SAFE_CATEGORY` | the correct external category cannot be established |
+
+Allowed remediations: `KEEP_MAPPING`, `CHANGE_MAPPING`,
+`REUSE_EXISTING_INTERNAL_CATEGORY`, `SPLIT_INTERNAL_CATEGORY`,
+`FALLBACK_MAX_COMMISSION`, `NONE`.
+
+### Confidence thresholds used in practice
+
+- name/score match ≥ 0.95 to a different, better-rated category → `WRONG`
+- ≥ 0.60 → `CHANGE_MAPPING` is safe to propose
+- 0.30 … 0.60 → `MEDIUM`, manual confirmation required
+- below 0.30 or no candidate → `NO_SAFE_CATEGORY` + fallback
+- homogeneity: dominant product type < 35 % across ≥ 12 distinct types →
+  `SPLIT_REQUIRED`; < 55 % → `MEDIUM`
+
+> Name similarity is only a **candidate finder**. It is never proof. Confirm every
+> `WRONG`, `MEDIUM` and `NO_SAFE_CATEGORY` against real product names.
+>
+> Do not use name-token overlap between the internal category name and product
+> names as a homogeneity metric: product titles rarely restate the category name,
+> which produces massive false `SPLIT_REQUIRED` counts. Use the dominant product
+> type instead.
+
+### Dangling vs wrong — do not conflate
+
+An `external_category_id` that is absent from `channel_external_categories` is a
+**taxonomy-sync gap**, not automatically a wrong mapping. If that ID carries its
+own active pricing rule and the rule name matches the internal category, the
+mapping is **correct** and only the taxonomy cache is stale. Re-point the mapping
+only when a *better-matching rated category* actually exists.
+
+### Commission fallback — PER MARKETPLACE, NEVER GLOBAL
+
+**Never hardcode one commission for all channels.** Each marketplace's fallback is
+derived from **its own** active pricing import and must be re-derived whenever a
+new import is activated.
+
+| Channel | Confirmed rate source | Fallback when nothing resolves |
+| --- | --- | --- |
+| Prom.ua | active `prom_category_pricing_rules` | **25 %** — agreed business rule (rev. 063) |
+| Rozetka | active `rozetka_category_pricing_rules` | **25 %** — max physical-goods rate in Rozetka import id=5 (2026-09-29); p99 = 25 %. 35 % applies only to warranty services, 30 % only to pyrotechnics |
+
+The equal numbers are a **coincidence of the data**. Rozetka's value comes from
+Rozetka's rules, Prom's from the business decision. Do not introduce a shared
+`DEFAULT_COMMISSION` constant.
+
+Fallback rules for every channel:
+
+- use the existing formula `cost / (1 - commission)`;
+- never `cost * (1 + commission)` — it under-recovers;
+- fire only when no rule resolves anywhere in the hierarchy;
+- a smaller `price_markup_value` (default `0.0`) must never silently replace the
+  fallback;
+- the fallback does not unblock export for an unmapped category.
+
+### Namespace sanity check (Prom.ua vs Rozetka)
+
+Before assuming an ID namespace is trustworthy, check it:
+
+```sql
+SELECT (external_id::bigint < 90000) AS seeded_range,
+       fetched_at IS NULL          AS not_fetched,
+       count(*)
+  FROM channel_external_categories
+ WHERE channel_id = :ch
+ GROUP BY 1, 2;
+```
+
+`fetched_at IS NULL` on a large block means locally seeded IDs — verify them
+against the real pricing import before trusting any ID-based match. Rozetka's
+`8xxxx` range is real (4 760 fetched nodes, 670 active rules); Prom.ua's
+`1001–2040` block was seeded and collided with the real classifier IDs.
