@@ -15,6 +15,7 @@ from typing import Optional
 
 import psycopg2
 import psycopg2.extras
+from psycopg2.errors import UndefinedTable
 
 from app.core.db_connect import DB
 
@@ -29,16 +30,48 @@ BLOCKING_PHASES = frozenset({PHASE_RELEASE_PENDING, PHASE_MIGRATING})
 
 _REAL_DICT = psycopg2.extras.RealDictCursor
 
+# SQL to bootstrap the deployment_control table when it does not yet exist
+# (before migration 064 has run).  Mirrors the schema from
+# migrations/versions/064_deployment_pipeline_safety.py.
+_BOOTSTRAP_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS deployment_control (
+    id          INTEGER NOT NULL,
+    phase       VARCHAR(32) NOT NULL DEFAULT 'idle',
+    release_token VARCHAR(64),
+    reason      TEXT,
+    blocked_since TIMESTAMP,
+    updated_at  TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (id),
+    CONSTRAINT deployment_control_singleton CHECK (id = 1)
+)
+"""
+_BOOTSTRAP_ROW_SQL = """
+INSERT INTO deployment_control (id, phase) VALUES (1, 'idle')
+ON CONFLICT (id) DO NOTHING
+"""
+
 
 def _conn():
     return psycopg2.connect(DB)
+
+
+def _bootstrap_table(conn) -> None:
+    """Create the deployment_control table and idle row if they don't exist."""
+    cur = conn.cursor()
+    cur.execute(_BOOTSTRAP_TABLE_SQL)
+    cur.execute(_BOOTSTRAP_ROW_SQL)
+    conn.commit()
 
 
 def get_deploy_state() -> dict:
     conn = _conn()
     try:
         cur = conn.cursor(cursor_factory=_REAL_DICT)
-        cur.execute("SELECT * FROM deployment_control WHERE id = 1")
+        try:
+            cur.execute("SELECT * FROM deployment_control WHERE id = 1")
+        except UndefinedTable:
+            conn.rollback()
+            return {"phase": PHASE_IDLE, "release_token": None, "reason": None}
         row = cur.fetchone()
         if not row:
             return {"phase": PHASE_IDLE, "release_token": None, "reason": None}
@@ -52,12 +85,29 @@ def new_release_token() -> str:
 
 
 def arm_release(release_token: str, reason: Optional[str] = None) -> tuple[bool, str]:
-    """Arm a release: idle → release_pending. Idempotent for same token."""
+    """Arm a release: idle → release_pending. Idempotent for same token.
+
+    If the ``deployment_control`` table does not yet exist (first deploy before
+    migration 064), it is bootstrapped automatically so the release gate can
+    proceed.  Migration 064 must use ``IF NOT EXISTS`` to stay idempotent.
+    """
     conn = _conn()
     try:
         conn.autocommit = False
         cur = conn.cursor(cursor_factory=_REAL_DICT)
-        cur.execute("SELECT phase, release_token FROM deployment_control WHERE id = 1 FOR UPDATE")
+        try:
+            cur.execute(
+                "SELECT phase, release_token FROM deployment_control WHERE id = 1 FOR UPDATE"
+            )
+        except UndefinedTable:
+            conn.rollback()
+            conn.autocommit = True
+            _bootstrap_table(conn)
+            conn.autocommit = False
+            cur = conn.cursor(cursor_factory=_REAL_DICT)
+            cur.execute(
+                "SELECT phase, release_token FROM deployment_control WHERE id = 1 FOR UPDATE"
+            )
         row = cur.fetchone()
         if not row:
             conn.rollback()
