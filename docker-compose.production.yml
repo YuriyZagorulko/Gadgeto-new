@@ -120,12 +120,23 @@ services:
       - /bin/sh
       - -c
       - |
-        set -e
         TOKEN="$${DEPLOY_RELEASE_TOKEN:-local}"
-        trap 'python -m app.cli release-gate fail --reason migrate_failed' ERR
-        python -m app.cli release-gate enter-migrate --token "$$TOKEN"
-        python -m alembic -c migrations/alembic.ini upgrade head
-        python -m app.cli release-gate complete
+        ec=0
+        python -m app.cli release-gate enter-migrate --token "$$TOKEN" || ec=$$?
+        if [ "$$ec" -ne 0 ]; then
+          python -m app.cli release-gate fail --reason migrate_failed || true
+          exit "$$ec"
+        fi
+        python -m alembic -c migrations/alembic.ini upgrade head || ec=$$?
+        if [ "$$ec" -ne 0 ]; then
+          python -m app.cli release-gate fail --reason migrate_failed || true
+          exit "$$ec"
+        fi
+        python -m app.cli release-gate complete || ec=$$?
+        if [ "$$ec" -ne 0 ]; then
+          python -m app.cli release-gate fail --reason migrate_failed || true
+          exit "$$ec"
+        fi
     depends_on:
       release-gate:
         condition: service_completed_successfully
