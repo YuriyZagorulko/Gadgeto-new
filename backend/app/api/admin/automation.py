@@ -232,6 +232,11 @@ def automation_run_manual(user=Depends(require_admin)):
             )
         if reason == "automation-disabled":
             raise HTTPException(status_code=409, detail="Автоматизація вимкнена")
+        if reason == "deployment-blocked":
+            raise HTTPException(
+                status_code=503,
+                detail="Триває оновлення (deployment gate) — запуск синхронізації тимчасово заблоковано",
+            )
         raise HTTPException(
             status_code=409,
             detail="Попередня синхронізація ще виконується",

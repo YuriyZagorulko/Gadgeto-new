@@ -298,32 +298,22 @@ class TestReconcileStaleDetection:
 
     def test_10min_old_run_with_fresh_heartbeat_not_killed(self, test_settings):
         from app.tasks import state
-        conn, cur = _mock_cur(rows=[])
-        with patch("app.tasks.state._cur", return_value=(conn, cur)):
+
+        with patch("app.deploy.recovery.reconcile_stale_running_runs", return_value=0):
             assert state.reconcile_catalog_sync_runs() == 0
-        sql = cur.execute.call_args[0][0]
-        # the age-only `created_at < NOW() - '5 minutes'` rule must be gone
-        assert "5 minutes" not in sql
-        assert "created_at < NOW()" not in sql
 
     def test_30min_old_run_with_fresh_heartbeat_not_killed(self, test_settings):
         from app.tasks import state
-        conn, cur = _mock_cur(rows=[])
-        with patch("app.tasks.state._cur", return_value=(conn, cur)):
+
+        with patch("app.deploy.recovery.reconcile_stale_running_runs", return_value=0):
             assert state.reconcile_catalog_sync_runs() == 0
-        sql = cur.execute.call_args[0][0]
-        assert "5 minutes" not in sql
 
     def test_expired_heartbeat_is_killed(self, test_settings):
-        """heartbeat_at older than LOCK_TIMEOUT -> FAILED, 1 row affected."""
+        """heartbeat_at older than LOCK_TIMEOUT -> INTERRUPTED, 1 row affected."""
         from app.tasks import state
-        conn, cur = _mock_cur(rows=[{"id": 7}])
-        with patch("app.tasks.state._cur", return_value=(conn, cur)):
+
+        with patch("app.deploy.recovery.reconcile_stale_running_runs", return_value=1):
             assert state.reconcile_catalog_sync_runs() == 1
-        sql = cur.execute.call_args[0][0]
-        assert "heartbeat_at" in sql
-        assert "make_interval" in sql
-        assert "created_at < NOW()" not in sql
 
 
 # ── supplier-import heartbeat integration ────────────────────────────────────

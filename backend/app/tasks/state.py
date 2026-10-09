@@ -33,6 +33,7 @@ RUN_SUCCEEDED = "SUCCEEDED"
 RUN_PARTIAL = "PARTIAL"
 RUN_FAILED = "FAILED"
 RUN_SKIPPED = "SKIPPED"
+RUN_INTERRUPTED = "INTERRUPTED"
 
 _TRUTHY = {"true", "1", "yes", "on", "так"}
 
@@ -399,39 +400,14 @@ def finish_catalog_run(run_id: int, status: str,
 
 
 def reconcile_catalog_sync_runs() -> int:
-    """Mark RUNNING runs whose heartbeat is older than the lock timeout as
-    FAILED (worker/container restart safety). Returns the affected count.
+    """Mark RUNNING runs with expired heartbeat as INTERRUPTED (recoverable).
 
-    Staleness is derived ONLY from `heartbeat_at` (driven by the supplier
-    import / channel export tasks) compared to the configurable
-    `CATALOG_SYNC_LOCK_TIMEOUT`.  A healthy sync never stops heartbeating,
-    so a run that is simply long-running (e.g. DC-Link ~9k products, well
-    over 5 minutes) is never marked stale merely for being old.
-
-    A previous age-only rule (`created_at < NOW() - interval '5 minutes'`)
-    was a false positive: it aborted in-flight imports whose supplier task
-    was still working but had not yet emitted a second heartbeat.
+    Staleness uses `heartbeat_at` vs `CATALOG_SYNC_LOCK_TIMEOUT` so long but
+    healthy pipelines are never flagged merely for duration.
     """
-    timeout_sec = int(settings.CATALOG_SYNC_LOCK_TIMEOUT)
-    reason = json.dumps(
-        {"reason": "Catalog sync interrupted: worker heartbeat expired"},
-        ensure_ascii=False,
-    )
-    conn, cur = _cur()
-    try:
-        cur.execute(
-            "UPDATE catalog_sync_runs SET status = 'FAILED', finished_at = NOW(),"
-            " error_details_json = %s, updated_at = NOW()"
-            " WHERE status = 'RUNNING'"
-            "   AND (heartbeat_at IS NULL"
-            "        OR heartbeat_at < NOW() - make_interval(secs => %s))"
-            " RETURNING id",
-            (reason, timeout_sec),
-        )
-        affected = [r["id"] for r in cur.fetchall()]
-        return len(affected)
-    finally:
-        conn.close()
+    from app.deploy.recovery import reconcile_stale_running_runs
+
+    return reconcile_stale_running_runs()
 
 
 def _duration(started, finished) -> Optional[int]:

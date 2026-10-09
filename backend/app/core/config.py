@@ -189,6 +189,17 @@ class Settings(BaseSettings):
     CATALOG_SYNC_MAX_RETRIES: int = Field(default=3, ge=0)
     # Base countdown (seconds) for exponential backoff: 60, 120, 240, ...
     CATALOG_SYNC_RETRY_BACKOFF: int = Field(default=60, ge=1)
+    # Redis broker visibility (seconds). Must exceed longest expected Celery task
+    # runtime; heartbeat-based recovery handles real worker crashes sooner.
+    CELERY_VISIBILITY_TIMEOUT: int = Field(default=12 * 3600, ge=3600)
+    # Release gate: max wait for idle pipeline (Coolify pre-deploy hook).
+    DEPLOY_GATE_WAIT_TIMEOUT_SEC: int = Field(default=6 * 3600, ge=60)
+    DEPLOY_GATE_POLL_INTERVAL_SEC: int = Field(default=30, ge=5)
+    # Celery warm shutdown budget (seconds); Docker stop_grace_period should exceed this.
+    CELERY_WORKER_SHUTDOWN_TIMEOUT: int = Field(default=900, ge=60)
+    # Production Celery worker concurrency (supplier/marketplace tasks are separate
+    # Celery messages; this bounds parallel tasks per worker process).
+    CELERY_WORKER_CONCURRENCY: int = Field(default=1, ge=1, le=16)
     # Optional public base URL baked into exported image URLs. When empty the
     # existing manual-export behaviour is preserved (URLs passed through).
     CATALOG_SYNC_PUBLIC_BASE_URL: str = Field(default="")

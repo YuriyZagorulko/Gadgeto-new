@@ -43,21 +43,63 @@ Coolify host (192.168.1.107)
 ## Release process (ordered, fail-fast)
 
 ```
-db ──► migrate ──► bootstrap ──► backend ──► frontend / admin
-                   (creates first admin only after schema is current)
-              ──► celery-worker / celery-beat
+db ──► release-gate (arm) ──► migrate ──► bootstrap ──► backend ──► frontend / admin
+                              (alembic + gate)              ──► celery-worker / celery-beat
 ```
 
 1. `db` must be `service_healthy` before anything else starts.
-2. `migrate` (`alembic -c migrations/alembic.ini upgrade head`) depends on a
-   healthy DB and runs once (`restart: "no"`). It is the single source of
-   truth for schema drift — the API/worker images do NOT run alembic.
-3. `bootstrap` (`python -m app.cli create-admin`) depends on
+2. **`release-gate`** one-shot arms the PostgreSQL `deployment_control` row
+   (`release_pending`) so **new** catalog-sync pipelines cannot start during
+   the release window.
+3. `migrate` runs `release-gate enter-migrate` → `alembic upgrade head` →
+   `release-gate complete` (or `fail` on error). It depends on
+   `release-gate: service_completed_successfully`.
+4. `migrate` is the single source of truth for schema drift — API/worker
+   images do NOT run alembic on boot.
+5. `bootstrap` (`python -m app.cli create-admin`) depends on
    `migrate: condition: service_completed_successfully`, so an admin exists
    before the API accepts its first request.
-4. `backend` / `celery-*` depend on `migrate` completing; `frontend` / `admin`
+6. `backend` / `celery-*` depend on `migrate` completing; `frontend` / `admin`
    depend on `backend`.
-5. Image tags = git SHA; Coolify redeploys the groups above atomically.
+7. Image tags = git SHA; Coolify redeploys the groups above atomically.
+
+### Long-running catalog sync (multi-hour pipelines)
+
+Automatic catalog sync is a **single protected pipeline**: supplier imports
+(Celery chord) → marketplace exports (chord). State is durable in PostgreSQL
+(`catalog_sync_runs`, `import_jobs`); Redis is broker + lock only.
+
+**Coolify pre-deployment command (required for multi-hour jobs):** run while the
+*old* stack is still up, *before* Compose recreates containers:
+
+```bash
+docker compose -f docker-compose.production.yml run --rm release-gate \
+  python -m app.cli release-gate wait-for-idle --timeout 21600
+```
+
+(or the equivalent `python -m app.cli release-gate wait-for-idle` on the host
+with `DATABASE_URL` pointing at production). Exit code **0** = safe to deploy;
+**2** = pipeline still active (Coolify should abort/retry the release).
+
+In-compose `release-gate arm` alone **does not** wait for an active worker —
+Docker may stop `celery-worker` before `migrate`. The pre-hook is what prevents
+silent interruption.
+
+| Control | Purpose |
+|---|---|
+| `deployment_control.phase` | `idle` / `release_pending` / `migrating` / `failed` |
+| Partial unique index on `catalog_sync_runs` | At most one `RUNNING` pipeline |
+| `GET /admin/deployment/status` | Operator visibility |
+| Worker SIGTERM → `pipeline-worker-shutdown` | Marks run `INTERRUPTED` (recoverable), releases lock |
+| `CELERY_VISIBILITY_TIMEOUT` (default 12h) | Redis message visibility ≥ max task length |
+| Worker `stop_grace_period` 960s | Bounded drain; not a substitute for pre-hook wait |
+
+**Migration compatibility policy:** apply backward-compatible DDL while old
+images could still run; use expand-and-contract for breaking changes. Never
+drop/rename columns still read by the previous release until workers are idle.
+Contract migrations only after a successful idle gate + deploy.
+
+**Staging verification:** `docs/staging/DEPLOYMENT_DURING_PIPELINE.md`.
 
 ## ⚠️ KNOWN BLOCKER — clean-database migration chain is broken
 
@@ -165,7 +207,11 @@ Deployment requirements:
   (they are inlined into the client bundle).
 - Environment variables live in Coolify **"Environment Variables"** per service,
   not in the repo. Never commit real secrets (verify with `gitleaks`/pre-commit).
-- Persistent volumes: `postgres_data`, `redis_data`, `media_data`, `beat_data`.
+- Persistent volumes: `postgres_data`, `redis_data`, `media_data`,
+  `beat_schedule_data` (Celery Beat schedule file only — not application code).
+- Optional: `DEPLOY_RELEASE_TOKEN`, `CELERY_WORKER_CONCURRENCY`,
+  `CELERY_VISIBILITY_TIMEOUT`, `CELERY_WORKER_SHUTDOWN_TIMEOUT`,
+  `DEPLOY_GATE_WAIT_TIMEOUT_SEC`.
 - The production domain (`gadgeto.com.ua`) is **not** pointed at the new stack
   until cut-over is explicitly approved (keeps the legacy WordPress fallback).
 

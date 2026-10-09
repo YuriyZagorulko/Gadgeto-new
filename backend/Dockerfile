@@ -18,8 +18,10 @@ RUN pip install --no-cache-dir -r requirements.txt && \
 
 # Copy application code
 COPY backend/app/ ./app/
+COPY backend/scripts/ ./scripts/
 COPY migrations/ ./migrations/
 COPY backend/pyproject.toml .
+RUN chmod +x /app/scripts/celery_worker_entrypoint.sh
 
 # Entrypoint: exec the container command (e.g. `celery -A app.tasks worker -B`
 # in docker-compose) or fall back to the FastAPI (uvicorn) API server.

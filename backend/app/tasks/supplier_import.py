@@ -11,8 +11,10 @@ import logging
 
 from app.core.config import settings
 from app.imports.registry import SUPPLIERS
+from app.deploy.pipeline_guard import assert_pipeline_run_active, claim_import_job_for_task
 from app.tasks import state
 from app.tasks.celery_app import celery_app
+from celery.exceptions import Reject
 
 logger = logging.getLogger("tasks.supplier_import")
 
@@ -50,6 +52,23 @@ def _execute_supplier_import(task, supplier_code, job_id, supplier_id,
 
     entry = SUPPLIERS.get(supplier_code)
     name = entry["name"] if entry else supplier_code
+
+    if run_id:
+        ok, why = assert_pipeline_run_active(run_id)
+        if not ok:
+            logger.warning("Import for %s skipped — pipeline inactive: %s", supplier_code, why)
+            return {"status": "SKIPPED", "supplier": supplier_code,
+                    "job_id": job_id, "reason": why}
+
+    celery_id = str(getattr(task.request, "id", "") or "")
+    claim = claim_import_job_for_task(job_id, celery_id)
+    if claim == "already_done":
+        return {"status": "SUCCEEDED", "supplier": supplier_code,
+                "job_id": job_id, "stats": {}, "note": "already completed"}
+    if claim in ("lost", "terminal", "missing"):
+        logger.warning("Import job %s not claimable (%s)", job_id, claim)
+        raise Reject(f"import job {job_id} not claimable: {claim}", requeue=False)
+
     state.append_run_log(run_id, "INFO", f"{name} import started")
 
     try:

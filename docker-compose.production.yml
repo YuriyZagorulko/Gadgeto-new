@@ -73,6 +73,34 @@ services:
   # FAILS FAST and `backend`/`celery-*` never start (no race with replicas).
   # Coolify has no native "release command", so this dedicated service is the
   # deterministic, single-run, observable migration mechanism.
+  # Arms the DB release gate before schema migration (blocks new pipelines during deploy).
+  release-gate:
+    restart: "no"
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: gadgeto-release-gate
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-gadgeto}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gadgeto}
+      - ENVIRONMENT=production
+      - SECRET_KEY=${SECRET_KEY}
+      - DEPLOY_RELEASE_TOKEN=${DEPLOY_RELEASE_TOKEN:-${COOLIFY_RESOURCE_UUID:-local}}
+    command:
+      - python
+      - -m
+      - app.cli
+      - release-gate
+      - arm
+      - --token
+      - ${DEPLOY_RELEASE_TOKEN:-${COOLIFY_RESOURCE_UUID:-local}}
+    depends_on:
+      db:
+        condition: service_healthy
+        restart: "no"
+
   migrate:
     restart: "no"
     build:
@@ -87,8 +115,20 @@ services:
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-gadgeto}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gadgeto}
       - ENVIRONMENT=production
       - SECRET_KEY=${SECRET_KEY}   # REQUIRED — Coolify secret; no committed default
-    command: ["python", "-m", "alembic", "-c", "migrations/alembic.ini", "upgrade", "head"]
+      - DEPLOY_RELEASE_TOKEN=${DEPLOY_RELEASE_TOKEN:-${COOLIFY_RESOURCE_UUID:-local}}
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        TOKEN="$${DEPLOY_RELEASE_TOKEN:-local}"
+        trap 'python -m app.cli release-gate fail --reason migrate_failed' ERR
+        python -m app.cli release-gate enter-migrate --token "$$TOKEN"
+        python -m alembic -c migrations/alembic.ini upgrade head
+        python -m app.cli release-gate complete
     depends_on:
+      release-gate:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
         restart: "no"
@@ -219,18 +259,13 @@ services:
       # default and breaks the production feed.
       - FRONTEND_URL=https://gadgeto.com.ua
       - CATALOG_SYNC_PUBLIC_BASE_URL=https://gadgeto.com.ua
+      - CELERY_WORKER_CONCURRENCY=${CELERY_WORKER_CONCURRENCY:-1}
+      - CELERY_VISIBILITY_TIMEOUT=${CELERY_VISIBILITY_TIMEOUT:-43200}
+      - CELERY_WORKER_SHUTDOWN_TIMEOUT=${CELERY_WORKER_SHUTDOWN_TIMEOUT:-900}
+    stop_grace_period: 960s
     command:
       - /bin/sh
-      - -c
-      - |
-        cd /app &&
-        celery -A app.tasks worker
-        --loglevel=info
-        --concurrency=1
-        --max-tasks-per-child=1
-        --without-heartbeat
-        --without-gossip
-        --without-mingle
+      - /app/scripts/celery_worker_entrypoint.sh
     volumes:
       - media_data:/app/media
       # Same shared feed directory as `backend`: the scheduled export phase runs
@@ -271,6 +306,7 @@ services:
         celery -A app.tasks beat
         --loglevel=info
         --pidfile=/tmp/celery-beat.pid
+        --schedule /var/lib/celerybeat/celerybeat-schedule
         --scheduler celery.beat.PersistentScheduler
     depends_on:
       migrate:
@@ -278,8 +314,7 @@ services:
       redis:
         condition: service_started
     volumes:
-      # Persist the beat schedule + celery beat state.
-      - beat_data:/app
+      - beat_schedule_data:/var/lib/celerybeat
     restart: unless-stopped
 
   # ── Frontend storefront (Next.js, production build) ───────────────────────
@@ -360,4 +395,4 @@ volumes:
   media_data:
   # Shared generated feed directory (backend + celery-worker → /app/static).
   exports_data:
-  beat_data:
+  beat_schedule_data:

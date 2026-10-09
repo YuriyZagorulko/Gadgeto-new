@@ -122,7 +122,8 @@ C. executing a migration
 D. stamping Alembic history
 E. manually modifying the database.
 
-Detailed migration workflow is in `database-migrations` skill.
+Detailed migration workflow (including production precondition rules) is in
+`.cline/skills/database-migrations/SKILL.md` 
 
 ## 7. Supplier Import Safety
 

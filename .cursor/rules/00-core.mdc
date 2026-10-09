@@ -113,6 +113,13 @@ Domain skills are the source of truth for domain-specific:
 5. If the required behavior is not defined by the relevant skill and cannot be established safely from the existing implementation, **stop and ask for clarification instead of guessing**.
 6. When modifying a domain covered by a skill, verify the final implementation against that skill before reporting completion.
 
+### Database migrations (Alembic)
+
+Any work that **creates, modifies, or executes** Alembic revisions MUST read
+`.cursor/skills/database-migrations/SKILL.md` first (Cline:
+`.cline/skills/database-migrations/SKILL.md`), including production
+precondition, concurrency, and testing rules.
+
 ### Mapping
 
 Any work involving:

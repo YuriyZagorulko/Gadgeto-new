@@ -42,6 +42,12 @@ def _execute_feed_export(channel_code: str, run_id: int) -> dict:
     task - never the event loop).  The feed itself re-resolves all export
     gates/stock/prices from the DB, so product pre-selection is unnecessary.
     """
+    from app.deploy.pipeline_guard import assert_pipeline_run_active
+
+    if run_id:
+        ok, why = assert_pipeline_run_active(run_id)
+        if not ok:
+            return {"channel": channel_code, "status": "SKIPPED", "reason": why}
     generate = get_feed_generator(channel_code)
     if generate is None:
         return {
@@ -83,6 +89,13 @@ def _execute_feed_export(channel_code: str, run_id: int) -> dict:
 
 def _execute_channel_export(channel_code: str, run_id: int,
                             triggered_by_user_id: int = 0) -> dict:
+    from app.deploy.pipeline_guard import assert_pipeline_run_active
+
+    if run_id:
+        ok, why = assert_pipeline_run_active(run_id)
+        if not ok:
+            return {"channel": channel_code, "status": "SKIPPED", "reason": why}
+
     from app.channels.export_run import (
         ExportRunBusy,
         ExportSelectionEmpty,

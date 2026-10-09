@@ -24,6 +24,9 @@ celery_app = Celery(
     ],
 )
 
+_visibility = int(settings.CELERY_VISIBILITY_TIMEOUT or 12 * 3600)
+_broker_opts = {"visibility_timeout": _visibility}
+
 celery_app.conf.update(
     task_serializer="json",
     accept_content=["json"],
@@ -32,8 +35,12 @@ celery_app.conf.update(
     enable_utc=True,
     broker_connection_retry_on_startup=True,
     task_acks_late=True,
+    task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
     worker_max_tasks_per_child=1,  # importers are long-running + hold DB conns
+    worker_soft_shutdown_timeout=int(settings.CELERY_WORKER_SHUTDOWN_TIMEOUT or 900),
+    broker_transport_options=_broker_opts,
+    result_backend_transport_options=_broker_opts,
     result_expires=86400,
     task_ignore_result=False,
 )

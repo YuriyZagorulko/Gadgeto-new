@@ -6,7 +6,7 @@ from . import media, pricing, export, export_mapping, category_attributes, conte
 from . import prom_pricing
 from . import channels_prom
 from . import channels_google
-from . import automation, reviews, back_in_stock
+from . import automation, deployment, reviews, back_in_stock
 from . import analytics
 from . import orders_sync
 
@@ -38,6 +38,7 @@ router.include_router(rozetka_pricing.router, prefix="", tags=["admin-rozetka-pr
 router.include_router(prom_pricing.router, prefix="", tags=["admin-prom-pricing"])
 router.include_router(export_history.router, prefix="", tags=["admin-export-history"])
 router.include_router(automation.router, prefix="", tags=["admin-automation"])
+router.include_router(deployment.router, prefix="", tags=["admin-deployment"])
 router.include_router(reviews.router, prefix="", tags=["admin-reviews"])
 router.include_router(back_in_stock.router, prefix="", tags=["admin-back-in-stock"])
 router.include_router(channels_prom.router, prefix="", tags=["admin-prom-channel"])

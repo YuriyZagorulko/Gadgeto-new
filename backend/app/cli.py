@@ -175,6 +175,94 @@ def _find_alembic_ini() -> str | None:
     return None
 
 
+def _release_token_from_env(explicit: str | None) -> str:
+    if explicit:
+        return explicit
+    for key in ("DEPLOY_RELEASE_TOKEN", "COOLIFY_RESOURCE_UUID", "SOURCE_COMMIT"):
+        val = os.getenv(key)
+        if val:
+            return val[:64]
+    return "local-dev"
+
+
+def release_gate_arm(token: str | None = None, reason: str | None = None) -> int:
+    from app.deploy.coordination import arm_release, new_release_token
+
+    tok = _release_token_from_env(token) or new_release_token()
+    ok, msg = arm_release(tok, reason or "release armed")
+    print(f"[release-gate] arm token={tok[:8]}… → {msg}")
+    return 0 if ok else 2
+
+
+def release_gate_wait_for_idle(timeout_sec: int | None = None) -> int:
+    import time
+
+    from app.core.config import settings
+    from app.deploy.coordination import get_deploy_state, is_protected_pipeline_active
+
+    timeout = int(timeout_sec or settings.DEPLOY_GATE_WAIT_TIMEOUT_SEC)
+    poll = int(settings.DEPLOY_GATE_POLL_INTERVAL_SEC)
+    deadline = time.time() + timeout
+    print(f"[release-gate] waiting up to {timeout}s for idle pipeline…")
+    while time.time() < deadline:
+        if not is_protected_pipeline_active():
+            print("[release-gate] pipeline idle")
+            return 0
+        state = get_deploy_state()
+        print(
+            f"[release-gate] still active (phase={state.get('phase')}) — sleeping {poll}s",
+        )
+        time.sleep(poll)
+    print("[release-gate] ERROR: timeout waiting for pipeline idle")
+    return 2
+
+
+def release_gate_enter_migrate(token: str | None = None) -> int:
+    from app.deploy.coordination import enter_migrating, is_protected_pipeline_active
+    from app.deploy.recovery import reconcile_stale_running_runs
+
+    tok = _release_token_from_env(token)
+    reconcile_stale_running_runs()
+    if is_protected_pipeline_active():
+        print("[release-gate] ERROR: protected pipeline still RUNNING — run pre-deploy wait")
+        return 2
+    ok, msg = enter_migrating(tok)
+    print(f"[release-gate] enter-migrate → {msg}")
+    return 0 if ok else 2
+
+
+def release_gate_complete() -> int:
+    from app.deploy.coordination import complete_release
+
+    complete_release()
+    print("[release-gate] release complete → idle")
+    return 0
+
+
+def release_gate_fail(reason: str) -> int:
+    from app.deploy.coordination import fail_release
+
+    fail_release(reason)
+    print(f"[release-gate] marked failed: {reason}")
+    return 2
+
+
+def release_gate_reset() -> int:
+    from app.deploy.coordination import reset_failed_to_idle
+
+    ok, msg = reset_failed_to_idle("cli reset")
+    print(f"[release-gate] reset → {msg}")
+    return 0 if ok else 2
+
+
+def pipeline_worker_shutdown() -> int:
+    from app.deploy.recovery import on_worker_shutdown
+
+    result = on_worker_shutdown()
+    print(f"[pipeline-worker-shutdown] {result}")
+    return 0
+
+
 def verify_head() -> int:
     """Read-only: confirm Alembic has exactly one head (no branching)."""
     try:
@@ -211,6 +299,27 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("create-admin", help="Create the first admin user (idempotent).")
     sub.add_parser("verify-head", help="Read-only: confirm Alembic has a single head.")
     sub.add_parser("check", help="Liveness: env + database connectivity.")
+
+    rg = sub.add_parser("release-gate", help="Deployment release gate commands.")
+    rg_sub = rg.add_subparsers(dest="rg_command")
+    arm_p = rg_sub.add_parser("arm", help="Arm release (block new pipelines).")
+    arm_p.add_argument("--token", default=None)
+    arm_p.add_argument("--reason", default=None)
+    wait_p = rg_sub.add_parser(
+        "wait-for-idle",
+        help="Wait for protected pipeline idle (Coolify pre-deploy hook).",
+    )
+    wait_p.add_argument("--timeout", type=int, default=None)
+    mig_p = rg_sub.add_parser("enter-migrate", help="Enter migrating phase.")
+    mig_p.add_argument("--token", default=None)
+    rg_sub.add_parser("complete", help="Return deployment control to idle.")
+    fail_p = rg_sub.add_parser("fail", help="Mark deployment gate failed.")
+    fail_p.add_argument("--reason", required=True)
+    rg_sub.add_parser("reset", help="Reset failed deployment gate to idle.")
+    sub.add_parser(
+        "pipeline-worker-shutdown",
+        help="Mark in-flight pipeline interrupted on worker SIGTERM.",
+    )
     return parser
 
 
@@ -223,6 +332,24 @@ def main(argv: list[str] | None = None) -> int:
         return verify_head()
     if args.command == "check":
         return check()
+    if args.command == "release-gate":
+        rc = getattr(args, "rg_command", None)
+        if rc == "arm":
+            return release_gate_arm(args.token, args.reason)
+        if rc == "wait-for-idle":
+            return release_gate_wait_for_idle(args.timeout)
+        if rc == "enter-migrate":
+            return release_gate_enter_migrate(args.token)
+        if rc == "complete":
+            return release_gate_complete()
+        if rc == "fail":
+            return release_gate_fail(args.reason)
+        if rc == "reset":
+            return release_gate_reset()
+        print("[release-gate] ERROR: missing subcommand (arm|wait-for-idle|…)")
+        return 2
+    if args.command == "pipeline-worker-shutdown":
+        return pipeline_worker_shutdown()
     parser.print_help()
     return 2
 

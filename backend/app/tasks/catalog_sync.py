@@ -29,6 +29,13 @@ from app.tasks import state
 from app.tasks.celery_app import celery_app
 from app.tasks.channel_export import export_channel
 from app.tasks.lock import CatalogSyncLock
+from app.deploy.coordination import deployment_allows_new_pipeline
+from app.deploy.pipeline_guard import (
+    STAGE_EXPORT,
+    assert_pipeline_run_active,
+    set_pipeline_stage,
+    try_claim_catalog_sync_run,
+)
 from app.tasks.supplier_import import import_supplier
 
 logger = logging.getLogger("tasks.catalog_sync")
@@ -145,6 +152,12 @@ def _start_catalog_sync(trigger: str,
         )
         return {"status": "skipped", "reason": "lock-backend-unavailable"}
 
+    deploy_ok, deploy_reason = deployment_allows_new_pipeline()
+    if not deploy_ok:
+        logger.info("Catalog sync blocked during deployment (%s)", deploy_reason)
+        return {"status": "skipped", "reason": "deployment-blocked",
+                "detail": deploy_reason}
+
     if not lock.acquire(token, timeout):
         run_id = state.create_catalog_run(
             trigger, triggered_by_user_id, lock_token=token,
@@ -157,7 +170,23 @@ def _start_catalog_sync(trigger: str,
         return {"status": "skipped", "run_id": run_id,
                 "reason": "previous catalog sync is still running"}
 
-    run_id = state.create_catalog_run(trigger, triggered_by_user_id, lock_token=token)
+    run_id, claim = try_claim_catalog_sync_run(trigger, triggered_by_user_id, token)
+    if claim != "claimed" or not run_id:
+        lock.release(token)
+        if claim.startswith("blocked"):
+            return {"status": "skipped", "reason": "deployment-blocked",
+                    "detail": claim}
+        run_id = state.create_catalog_run(
+            trigger, triggered_by_user_id, lock_token=token,
+            status=state.RUN_SKIPPED,
+            error_details={"reason": "Previous catalog sync is still running"},
+        )
+        state.append_run_log(
+            run_id, "WARNING", "Skipped: concurrent catalog sync claim failed",
+        )
+        return {"status": "skipped", "run_id": run_id,
+                "reason": "previous catalog sync is still running"}
+
     state.append_run_log(run_id, "INFO", "Starting catalog sync")
 
     suppliers = state.resolve_enabled_suppliers()
@@ -195,6 +224,12 @@ def after_supplier_imports(results: list, run_id: int) -> dict:
     if not run or run["status"] != state.RUN_RUNNING:
         return {"status": run["status"] if run else "unknown", "run_id": run_id}
 
+    ok, why = assert_pipeline_run_active(run_id)
+    if not ok:
+        state.append_run_log(run_id, "WARNING",
+                             f"Supplier phase callback ignored: {why}")
+        return {"status": "ignored", "run_id": run_id, "reason": why}
+
     state.append_run_log(run_id, "INFO", "All suppliers completed")
     failed = [r for r in results if r.get("status") == "FAILED"]
 
@@ -230,6 +265,7 @@ def after_supplier_imports(results: list, run_id: int) -> dict:
         return {"status": "SUCCEEDED", "run_id": run_id, "exports": []}
 
     state.append_run_log(run_id, "INFO", "Export phase started")
+    set_pipeline_stage(run_id, STAGE_EXPORT)
     export_sigs = [
         export_channel.s(channel_code=c["code"], run_id=run_id,
                          triggered_by_user_id=run.get("triggered_by_user_id"))
@@ -248,6 +284,12 @@ def after_channel_exports(results: list, run_id: int) -> dict:
     run = state.load_catalog_run(run_id)
     if not run or run["status"] != state.RUN_RUNNING:
         return {"status": run["status"] if run else "unknown", "run_id": run_id}
+
+    ok, why = assert_pipeline_run_active(run_id)
+    if not ok:
+        state.append_run_log(run_id, "WARNING",
+                             f"Export phase callback ignored: {why}")
+        return {"status": "ignored", "run_id": run_id, "reason": why}
 
     state.append_run_log(run_id, "INFO", "All exports completed")
 

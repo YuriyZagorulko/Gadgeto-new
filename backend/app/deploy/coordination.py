@@ -1,0 +1,188 @@
+"""Durable deployment phase coordination (PostgreSQL singleton row).
+
+Phases:
+  idle              — normal operation; new pipelines allowed.
+  release_pending   — release armed; new pipelines blocked; wait for idle.
+  migrating         — alembic running; new pipelines blocked.
+  failed            — migrate/release failed; operator must reset to idle.
+"""
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+
+import psycopg2
+import psycopg2.extras
+
+from app.core.db_connect import DB
+
+logger = logging.getLogger("deploy.coordination")
+
+PHASE_IDLE = "idle"
+PHASE_RELEASE_PENDING = "release_pending"
+PHASE_MIGRATING = "migrating"
+PHASE_FAILED = "failed"
+
+BLOCKING_PHASES = frozenset({PHASE_RELEASE_PENDING, PHASE_MIGRATING})
+
+_REAL_DICT = psycopg2.extras.RealDictCursor
+
+
+def _conn():
+    return psycopg2.connect(DB)
+
+
+def get_deploy_state() -> dict:
+    conn = _conn()
+    try:
+        cur = conn.cursor(cursor_factory=_REAL_DICT)
+        cur.execute("SELECT * FROM deployment_control WHERE id = 1")
+        row = cur.fetchone()
+        if not row:
+            return {"phase": PHASE_IDLE, "release_token": None, "reason": None}
+        return dict(row)
+    finally:
+        conn.close()
+
+
+def new_release_token() -> str:
+    return uuid.uuid4().hex
+
+
+def arm_release(release_token: str, reason: Optional[str] = None) -> tuple[bool, str]:
+    """Arm a release: idle → release_pending. Idempotent for same token."""
+    conn = _conn()
+    try:
+        conn.autocommit = False
+        cur = conn.cursor(cursor_factory=_REAL_DICT)
+        cur.execute("SELECT phase, release_token FROM deployment_control WHERE id = 1 FOR UPDATE")
+        row = cur.fetchone()
+        if not row:
+            conn.rollback()
+            return False, "deployment_control row missing"
+        phase = row["phase"]
+        existing = row["release_token"]
+        if phase == PHASE_IDLE:
+            cur.execute(
+                "UPDATE deployment_control SET phase = %s, release_token = %s,"
+                " reason = %s, blocked_since = NOW(), updated_at = NOW() WHERE id = 1",
+                (PHASE_RELEASE_PENDING, release_token, reason),
+            )
+            conn.commit()
+            return True, "armed"
+        if phase == PHASE_RELEASE_PENDING and existing == release_token:
+            conn.commit()
+            return True, "already_armed"
+        if phase == PHASE_MIGRATING and existing == release_token:
+            conn.commit()
+            return True, "migrating"
+        conn.rollback()
+        return False, f"blocked: phase={phase} token={existing}"
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def enter_migrating(release_token: str) -> tuple[bool, str]:
+    conn = _conn()
+    try:
+        conn.autocommit = False
+        cur = conn.cursor(cursor_factory=_REAL_DICT)
+        cur.execute("SELECT phase, release_token FROM deployment_control WHERE id = 1 FOR UPDATE")
+        row = cur.fetchone()
+        if not row:
+            conn.rollback()
+            return False, "missing deployment_control"
+        if row["phase"] not in (PHASE_RELEASE_PENDING, PHASE_MIGRATING):
+            conn.rollback()
+            return False, f"invalid phase {row['phase']}"
+        if row["release_token"] and row["release_token"] != release_token:
+            conn.rollback()
+            return False, "release token mismatch"
+        cur.execute(
+            "UPDATE deployment_control SET phase = %s, updated_at = NOW() WHERE id = 1",
+            (PHASE_MIGRATING,),
+        )
+        conn.commit()
+        return True, "migrating"
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def complete_release() -> None:
+    conn = _conn()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE deployment_control SET phase = %s, release_token = NULL,"
+            " reason = NULL, blocked_since = NULL, updated_at = NOW() WHERE id = 1",
+            (PHASE_IDLE,),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def fail_release(reason: str) -> None:
+    conn = _conn()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE deployment_control SET phase = %s, reason = %s, updated_at = NOW()"
+            " WHERE id = 1",
+            (PHASE_FAILED, reason),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def reset_failed_to_idle(operator_note: str = "") -> tuple[bool, str]:
+    conn = _conn()
+    try:
+        conn.autocommit = False
+        cur = conn.cursor(cursor_factory=_REAL_DICT)
+        cur.execute("SELECT phase FROM deployment_control WHERE id = 1 FOR UPDATE")
+        row = cur.fetchone()
+        if not row or row["phase"] != PHASE_FAILED:
+            conn.rollback()
+            return False, "not in failed phase"
+        cur.execute(
+            "UPDATE deployment_control SET phase = %s, release_token = NULL,"
+            " reason = %s, blocked_since = NULL, updated_at = NOW() WHERE id = 1",
+            (PHASE_IDLE, operator_note or "operator reset"),
+        )
+        conn.commit()
+        return True, "idle"
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def deployment_allows_new_pipeline() -> tuple[bool, str]:
+    state = get_deploy_state()
+    phase = state.get("phase") or PHASE_IDLE
+    if phase in BLOCKING_PHASES:
+        return False, f"deployment phase {phase}"
+    if phase == PHASE_FAILED:
+        return False, "deployment phase failed — operator reset required"
+    return True, "ok"
+
+
+def is_protected_pipeline_active() -> bool:
+    """True when a catalog sync pipeline is in progress (DB source of truth)."""
+    from app.tasks import state as task_state
+
+    run = task_state.get_running_catalog_run()
+    if run:
+        return True
+    return False

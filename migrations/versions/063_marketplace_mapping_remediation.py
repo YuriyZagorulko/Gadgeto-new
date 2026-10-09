@@ -465,8 +465,52 @@ _ACCEPTED_ROZETKA_MAPPING = [
 
 # ── Precondition checks ────────────────────────────────────────────
 
+def _planned_product_moves():
+    """Product IDs this migration moves, grouped by source category."""
+    by_src: dict[int, set[int]] = {}
+    for src, _tgt, pids in MOVE_TO_EXISTING:
+        by_src.setdefault(src, set()).update(pids)
+    for (_name, _slug, _parent, pids, *_rest), src in zip(
+        NEW_CATEGORIES, (875, 894, 1009),
+    ):
+        by_src.setdefault(src, set()).update(pids)
+    return by_src
+
+
+def _check_category_mapping(conn, channel_id: int, cid: int, expected_ext: str | None):
+    row = conn.execute(_text("SELECT name FROM categories WHERE id=:c"), {"c": cid}).fetchone()
+    if row is None:
+        _fail(f"category {cid} not found")
+    got = conn.execute(_text(
+        "SELECT external_category_id FROM channel_category_mappings"
+        " WHERE channel_id=:ch AND internal_category_id=:c"
+    ), {"ch": channel_id, "c": cid}).scalar()
+    if got != expected_ext:
+        _fail(f"cat {cid} ({row[0]}) maps to {got!r}, expected {expected_ext!r}")
+
+
+def _check_move_products(conn, by_src: dict[int, set[int]]):
+    """Each listed product must exist and be linked only to its source category."""
+    for src, pids in by_src.items():
+        for pid in pids:
+            links = _scalar(conn, "SELECT count(*) FROM product_categories WHERE product_id=:p", {"p": pid})
+            linked = _scalar(
+                conn,
+                "SELECT count(*) FROM product_categories"
+                " WHERE product_id=:p AND category_id=:c",
+                {"p": pid, "c": src},
+            )
+            if links != 1 or linked != 1:
+                _fail(f"product {pid} has {links} links ({linked} to src {src})")
+
+
 def _check_preconditions(conn):
-    """Abort unless database is in audited pre-migration state."""
+    """Abort unless invariants required for DML hold (not brittle audit counts).
+
+    Exact product totals (e.g. 108 in category 875) were audit snapshots only.
+    This migration moves explicit product IDs and remaps categories; extra
+    products in a source category do not invalidate the remediation.
+    """
     ch_p = _scalar(conn, "SELECT id FROM channels WHERE code='prom'")
     if ch_p != 2:
         _fail(f"prom channel id is {ch_p!r}")
@@ -484,22 +528,9 @@ def _check_preconditions(conn):
             {"p": pid})
         if cnt != 1:
             _fail(f"prom cat {pid!r} has {cnt} active rules")
-    for cid, (ep, ee) in PRECONDITIONS.items():
-        row = conn.execute(_text(
-            "SELECT c.name, (SELECT count(*) FROM product_categories"
-            " WHERE category_id=c.id) AS px FROM categories c WHERE c.id=:c"
-        ), {"c": cid}).fetchone()
-        if row is None:
-            _fail(f"cat {cid} not found")
-        n, p = row[0], row[1]
-        if p != ep:
-            _fail(f"cat {cid} ({n}) has {p} products, expected {ep}")
-        got = conn.execute(_text(
-            "SELECT external_category_id FROM channel_category_mappings"
-            " WHERE channel_id=2 AND internal_category_id=:c"
-        ), {"c": cid}).scalar()
-        if got != ee:
-            _fail(f"cat {cid} ({n}) maps to {got!r}, expected {ee!r}")
+    for cid, (_ep, ee) in PRECONDITIONS.items():
+        _check_category_mapping(conn, PROM_CHANNEL_ID, cid, ee)
+    _check_move_products(conn, _planned_product_moves())
     for cid, ee in REUSE_PRECONDITIONS.items():
         row = conn.execute(_text("SELECT name FROM categories WHERE id=:c"), {"c": cid}).fetchone()
         if row is None:
@@ -516,35 +547,11 @@ def _check_preconditions(conn):
     for slug in REQUIRED_FREE_SLUGS:
         if _scalar(conn, "SELECT count(*) FROM categories WHERE slug=:s", {"s": slug}):
             _fail(f"slug {slug!r} taken")
-    planned = list(MOVE_TO_EXISTING) + [
-        (src, None, pids)
-        for (_n,_s,_p,pids,*_r), src in zip(NEW_CATEGORIES, (875, 894, 1009))
-    ]
-    for src, _t, pids in planned:
-        for pid in pids:
-            links = _scalar(conn, "SELECT count(*) FROM product_categories WHERE product_id=:p", {"p": pid})
-            linked = _scalar(conn, "SELECT count(*) FROM product_categories WHERE product_id=:p AND category_id=:c", {"p": pid, "c": src})
-            if links != 1 or linked != 1:
-                _fail(f"product {pid} has {links} links ({linked} to {src})")
     for name, slug, *_ in NEW_CATEGORIES:
         if _scalar(conn, "SELECT count(*) FROM categories WHERE name=:n OR slug=:s", {"n": name, "s": slug}):
             _fail(f"cat {name} / slug {slug!r} exists")
-    for cid, (ee, ep) in NO_SAFE_CATEGORY.items():
-        row = conn.execute(_text(
-            "SELECT c.name, (SELECT count(*) FROM product_categories"
-            " WHERE category_id=c.id) AS px FROM categories c WHERE c.id=:c"
-        ), {"c": cid}).fetchone()
-        if row is None:
-            _fail(f"NO_SAFE_CATEGORY {cid} not found")
-        n, p = row[0], row[1]
-        if p != ep:
-            _fail(f"cat {cid} ({n}) has {p} products, expected {ep}")
-        got = conn.execute(_text(
-            "SELECT external_category_id FROM channel_category_mappings"
-            " WHERE channel_id=2 AND internal_category_id=:c"
-        ), {"c": cid}).scalar()
-        if got != ee:
-            _fail(f"cat {cid} ({n}) maps to {got!r}, expected {ee!r}")
+    for cid, (ee, _ep) in NO_SAFE_CATEGORY.items():
+        _check_category_mapping(conn, PROM_CHANNEL_ID, cid, ee)
     for cid, ee in ROZETKA_CURRENT_MAPPINGS.items():
         got = conn.execute(_text(
             "SELECT external_category_id FROM channel_category_mappings"
