@@ -7,8 +7,16 @@ import { PageHeader, Button, Badge, LoadingState, useToast } from '@/components/
 type PromStatus = {
   configured: boolean;
   channel: { id: number; is_enabled: boolean } | null;
-  last_export: { id: number; created_at: string; status: string } | null;
+  last_export: {
+    id: number;
+    created_at?: string;
+    started_at?: string | null;
+    finished_at?: string | null;
+    status: string;
+    progress?: { import_id?: string | number; feed_url?: string } | null;
+  } | null;
   feed_path: string;
+  feed_url?: string | null;
 };
 
 type TestResult = { ok: boolean; shop_info?: Record<string, unknown>; detail?: string };
@@ -79,7 +87,7 @@ export default function PromChannelPage() {
   };
 
   const handleCopyFeedUrl = () => {
-    const fullUrl = window.location.origin + FEED_URL;
+    const fullUrl = status?.feed_url || (window.location.origin + FEED_URL);
     navigator.clipboard.writeText(fullUrl).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -129,7 +137,7 @@ export default function PromChannelPage() {
         <p className="text-sm text-gray-600 mb-3">Фід для імпорту товарів у Prom.ua у форматі Yandex Market.</p>
         <div className="flex items-center gap-3 mb-4">
           <code className="text-sm bg-gray-50 px-3 py-1.5 rounded border border-gray-200 flex-1 truncate">
-            {window.location.origin + FEED_URL}
+            {status?.feed_url || (window.location.origin + FEED_URL)}
           </code>
           <Button variant="secondary" onClick={handleCopyFeedUrl}>
             {copied ? 'Скопійовано' : 'Копіювати'}
@@ -168,6 +176,12 @@ export default function PromChannelPage() {
               <span className="text-gray-500 w-24">ID:</span>
               <span className="font-mono">{status.last_export.id}</span>
             </div>
+            {status.last_export.progress?.import_id != null && (
+              <div className="flex gap-2">
+                <span className="text-gray-500 w-24">Prom job:</span>
+                <span className="font-mono">{String(status.last_export.progress.import_id)}</span>
+              </div>
+            )}
           </div>
         ) : (
           <p className="text-sm text-gray-400">Експортів ще не було</p>

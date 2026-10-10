@@ -97,3 +97,51 @@ class CatalogSyncLock:
 
 def new_lock_token() -> str:
     return uuid.uuid4().hex
+
+
+class ChannelExportLock:
+    """Per-channel SET NX EX lock so a feed/API export cannot overlap itself.
+
+    Catalog-sync already holds ``CatalogSyncLock`` for the whole cycle; this
+    extra lock covers a manual Celery/API export racing the automated one
+    (two Prom ``import_url`` jobs or two Google fetches for the same feed).
+    """
+
+    def __init__(self, channel_code: str, client=None):
+        code = (channel_code or "").strip().lower()
+        self.key = f"channel_export:{code}"
+        self._client = client
+
+    def _redis(self):
+        if self._client is None:
+            self._client = get_redis_client()
+        return self._client
+
+    def acquire(self, token: str, timeout: int) -> bool:
+        try:
+            r = self._redis()
+            return bool(r.set(self.key, token, nx=True, ex=timeout))
+        except Exception as exc:
+            # Fail OPEN: the catalog-sync lock already serialises the cycle.
+            # A Redis blip must not skip Prom/Google; only a held lock does.
+            logger.error(
+                "Redis unavailable while acquiring channel export lock %s: %s",
+                self.key, exc,
+            )
+            return True
+
+    def release(self, token: str) -> bool:
+        r = self._redis()
+        try:
+            try:
+                return bool(r.eval(_RELEASE_LUA, 1, self.key, token))
+            except Exception:
+                actual = r.get(self.key)
+                if actual == token:
+                    return bool(r.delete(self.key))
+                return False
+        except Exception as exc:
+            logger.warning(
+                "Could not release channel export lock %s: %s", self.key, exc,
+            )
+            return False

@@ -17,6 +17,10 @@ def fake_channel(monkeypatch):
         lambda code: {"id": 2, "code": "prom", "name": "Prom.ua",
                       "is_enabled": True},
     )
+    monkeypatch.setattr(
+        "app.deploy.pipeline_guard.assert_pipeline_run_active",
+        lambda run_id: (True, "ok"),
+    )
 
 
 def test_export_channel_prom_generates_feed(fake_channel, monkeypatch):
@@ -40,6 +44,13 @@ def test_export_channel_prom_generates_feed(fake_channel, monkeypatch):
         "app.tasks.channel_export.state.append_run_log", lambda *a, **k: None)
     monkeypatch.setattr(
         "app.tasks.channel_export.state.touch_catalog_run", lambda *a, **k: None)
+    monkeypatch.setattr(
+        channel_export, "_publish_feed_channel",
+        lambda code, feed, run_id=0: {"status": "SUCCEEDED", "import_id": "42"},
+    )
+    monkeypatch.setattr(channel_export, "_record_feed_run", lambda *a, **k: 11)
+    monkeypatch.setattr(
+        channel_export.state, "merge_channel_export_progress", lambda *a, **k: True)
 
     result = channel_export._execute_channel_export("prom", run_id=7)
 
@@ -47,6 +58,7 @@ def test_export_channel_prom_generates_feed(fake_channel, monkeypatch):
     assert result["status"] == "SUCCEEDED"
     assert result["products"] == 5424
     assert result["feed_path"] == "static/exports/prom.xml"
+    assert result["import_id"] == "42"
     assert generated["public_base_url"] == "https://example.com"
 
 
@@ -68,6 +80,9 @@ def test_export_channel_prom_failure_is_isolated(fake_channel, monkeypatch):
         lambda rid, level, msg: logged.append((level, msg)))
     monkeypatch.setattr(
         "app.tasks.channel_export.state.touch_catalog_run", lambda *a, **k: None)
+    monkeypatch.setattr(channel_export, "_record_feed_run", lambda *a, **k: None)
+    monkeypatch.setattr(
+        channel_export.state, "merge_channel_export_progress", lambda *a, **k: True)
 
     result = channel_export._execute_channel_export("prom", run_id=7)
 

@@ -19,4 +19,19 @@ class PromApiAuthError(PromApiError):
     """Raised when authentication fails (wrong / revoked token)."""
 
 
-__all__ = ["PROM_NOT_CONFIGURED_MESSAGE", "PromNotConfiguredError", "PromApiError", "PromApiAuthError"]
+class PromApiRateLimitError(PromApiError):
+    """Raised on HTTP 429 from Prom.ua."""
+
+
+class PromApiTimeoutError(PromApiError):
+    """Raised when a Prom.ua request or import-status poll times out."""
+
+
+__all__ = [
+    "PROM_NOT_CONFIGURED_MESSAGE",
+    "PromNotConfiguredError",
+    "PromApiError",
+    "PromApiAuthError",
+    "PromApiRateLimitError",
+    "PromApiTimeoutError",
+]

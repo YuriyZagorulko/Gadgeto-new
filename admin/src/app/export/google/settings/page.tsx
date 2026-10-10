@@ -220,8 +220,13 @@ export default function GoogleSettingsPage() {
           </div>
         </dl>
         <p className="text-xs text-gray-500 mt-2">
-          Gadgeto не автентифікується в Google і не завантажує товари через Content
-          API. Підключення виконується вручну всередині Merchant Center.
+          URL-фід — єдине джерело товарів. Якщо задано
+          {' '}<code>GOOGLE_MERCHANT_ACCOUNT_ID</code>,
+          {' '}<code>GOOGLE_MERCHANT_DATASOURCE_ID</code> і
+          {' '}<code>GOOGLE_MERCHANT_ACCESS_TOKEN</code>, автоматичний цикл
+          викликає <code>datasources.fetch</code> для вже налаштованого джерела.
+          Без цих змінних Google забирає файл за власним розкладом — генерація
+          файлу не є доказом обробки товарів.
         </p>
       </div>
 

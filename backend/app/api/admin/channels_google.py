@@ -41,6 +41,12 @@ router = APIRouter(prefix="/channels/google", tags=["admin-google-channel"])
 GOOGLE_CHANNEL_CODE = "google"
 
 
+def _merchant_api_configured() -> bool:
+    from app.channels.google.merchant_fetch import is_merchant_api_configured
+
+    return is_merchant_api_configured()
+
+
 def _channel_or_404(cur) -> dict:
     cur.execute("SELECT * FROM channels WHERE code = %s", (GOOGLE_CHANNEL_CODE,))
     row = cur.fetchone()
@@ -134,9 +140,9 @@ def google_status(user=Depends(require_admin)):
         "taxonomy_file": taxonomy_file_path(),
         "last_export": last,
         "last_successful_export": last_success,
-        # Gadgeto generates a feed file; it does not talk to Merchant Center.
-        # Stated explicitly so no UI can imply an OAuth/API connection exists.
-        "merchant_center_connected": False,
+        # True only when Merchant API credentials are actually configured.
+        # The URL feed remains the single product source either way.
+        "merchant_center_connected": _merchant_api_configured(),
     }
 
 

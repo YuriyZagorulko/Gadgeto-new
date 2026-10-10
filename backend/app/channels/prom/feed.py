@@ -81,10 +81,15 @@ def generate_feed(
             f.write(xml_bytes)
         logger.info("Feed written to %s (%d products, %d categories)",
                     output_path, len(products), len(categories))
+        from app.channels.prom.import_job import public_feed_url
+
+        feed_url = public_feed_url(public_base_url or image_base)
         return {
             "product_count": len(products),
             "categories_count": len(categories),
             "path": output_path,
+            "url": feed_url or None,
+            "url_path": FEED_URL_PATH,
         }
     finally:
         conn.close()

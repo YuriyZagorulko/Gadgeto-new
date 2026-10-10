@@ -61,6 +61,8 @@ def record_feed_export_run(
     result: dict,
     user_id: Optional[int] = None,
     duration_seconds: Optional[float] = None,
+    status: str = "SUCCEEDED",
+    extra: Optional[dict] = None,
 ) -> Optional[int]:
     """Persist one completed feed export into ``sync_runs``.
 
@@ -79,12 +81,15 @@ def record_feed_export_run(
     catalog_total = stats.get("catalog_total", exported)
     skipped = stats.get("skipped", 0)
 
+    run_status = (status or "SUCCEEDED").strip().upper() or "SUCCEEDED"
     payload = {
         "feed_path": result.get("path"),
         "feed_url": result.get("url"),
         "stats": stats,
         "generated_at": result.get("generated_at"),
     }
+    if extra:
+        payload.update(extra)
 
     duration_sec = float(duration_seconds or 0.0)
 
@@ -99,7 +104,7 @@ def record_feed_export_run(
                         processed_count, created_count, skipped_count,
                         progress_json, current_stage, triggered_by_user_id,
                         started_at, finished_at, created_at, updated_at)
-                   VALUES (%s, %s, 'SUCCEEDED', %s, %s, %s, %s, %s,
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s,
                            'feed export', %s,
                            NOW() - make_interval(secs => GREATEST(%s, 0)),
                            NOW(), NOW(), NOW())
@@ -107,6 +112,7 @@ def record_feed_export_run(
                 (
                     channel_id,
                     FEED_RUN_TYPE,
+                    run_status,
                     catalog_total,
                     exported,
                     exported,

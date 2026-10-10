@@ -266,12 +266,20 @@ def after_supplier_imports(results: list, run_id: int) -> dict:
 
     state.append_run_log(run_id, "INFO", "Export phase started")
     set_pipeline_stage(run_id, STAGE_EXPORT)
+    export_refs = [
+        {"channel": c["code"], "name": c.get("name") or c["code"],
+         "status": "QUEUED", "started_at": None, "finished_at": None,
+         "error": None, "run_id": None}
+        for c in channels
+    ]
     export_sigs = [
         export_channel.s(channel_code=c["code"], run_id=run_id,
                          triggered_by_user_id=run.get("triggered_by_user_id"))
         for c in channels
     ]
-    state.update_catalog_run_progress(run_id, {"phase": "export"})
+    state.update_catalog_run_progress(
+        run_id, {"phase": "export", "exports": export_refs},
+    )
     _enqueue_exports(export_sigs, run_id)
     return {"status": "EXPORT_PHASE", "run_id": run_id,
             "channels": [c["code"] for c in channels]}
@@ -295,7 +303,11 @@ def after_channel_exports(results: list, run_id: int) -> dict:
 
     export_info = [
         {"channel": r.get("channel"), "status": r.get("status"),
-         "run_id": r.get("run_id"), "error": r.get("error")}
+         "run_id": r.get("run_id"), "error": r.get("error"),
+         "started_at": r.get("started_at"), "finished_at": r.get("finished_at"),
+         "import_id": r.get("import_id"),
+         "merchant_processing": r.get("merchant_processing"),
+         "feed_url": r.get("feed_url")}
         for r in results
     ]
     state.merge_catalog_run_progress(

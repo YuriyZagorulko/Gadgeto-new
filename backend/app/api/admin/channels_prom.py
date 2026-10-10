@@ -20,9 +20,6 @@ logger = logging.getLogger("admin.prom")
 
 router = APIRouter(prefix="/channels/prom", tags=["admin-prom-channel"])
 
-PROM_CHANNEL_ID = 2
-
-
 def _prom_or_404():
     """Raise 404 if Prom.ua is not configured."""
     if not is_prom_configured():
@@ -35,6 +32,10 @@ def _prom_or_404():
 @router.get("/status")
 def prom_status(user=Depends(require_admin)):
     """Return Prom.ua channel status."""
+    import json
+
+    from app.channels.prom.import_job import public_feed_url
+
     _prom_or_404()
     conn, cur = admin_cursor()
     try:
@@ -46,13 +47,23 @@ def prom_status(user=Depends(require_admin)):
             return {"configured": True, "channel": None,
                     "message": "Канал Prom.ua не знайдено в БД"}
 
-        # Check last feed generation (last export run for channel)
         cur.execute(
-            """SELECT id, created_at, status FROM export_runs
-               WHERE channel_id = %s ORDER BY id DESC LIMIT 1""",
-            (PROM_CHANNEL_ID,),
+            """SELECT id, status, started_at, finished_at, created_at,
+                      progress_json
+                 FROM sync_runs
+                WHERE channel_id = %s AND run_type = 'EXPORT'
+                ORDER BY id DESC LIMIT 1""",
+            (channel["id"],),
         )
         last_export = cur.fetchone()
+        last_payload = dict(last_export) if last_export else None
+        if last_payload and last_payload.get("progress_json"):
+            try:
+                last_payload["progress"] = json.loads(last_payload["progress_json"])
+            except (ValueError, TypeError):
+                last_payload["progress"] = None
+        elif last_payload:
+            last_payload["progress"] = None
 
         return {
             "configured": True,
@@ -60,8 +71,9 @@ def prom_status(user=Depends(require_admin)):
                 "id": channel["id"],
                 "is_enabled": channel["is_enabled"],
             },
-            "last_export": dict(last_export) if last_export else None,
+            "last_export": last_payload,
             "feed_path": FEED_PATH,
+            "feed_url": public_feed_url() or None,
         }
     finally:
         conn.close()

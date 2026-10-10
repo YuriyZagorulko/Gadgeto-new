@@ -162,6 +162,19 @@ class Settings(BaseSettings):
     # Bearer token for the Prom.ua Public API.  Set PROM_TOKEN in .env.
     # The integration is considered configured when PROM_TOKEN is non-empty.
     PROM_TOKEN: str = Field(default="")
+    # Public YML URL Prom.ua should fetch. Empty →
+    # ``{CATALOG_SYNC_PUBLIC_BASE_URL}/static/exports/prom.xml``.
+    PROM_FEED_PUBLIC_URL: str = Field(default="")
+    PROM_IMPORT_POLL_INTERVAL_SEC: int = Field(default=5, ge=1, le=120)
+    PROM_IMPORT_POLL_TIMEOUT_SEC: int = Field(default=900, ge=30, le=6 * 3600)
+
+    # ── Google Merchant Center (optional fetch of the existing URL feed) ──
+    # When all three are set, catalog-sync calls datasources.fetch on the
+    # EXISTING Merchant data source after rewriting the feed file.  Empty
+    # values keep the URL-feed integration (Google's own scheduled fetch).
+    GOOGLE_MERCHANT_ACCOUNT_ID: str = Field(default="")
+    GOOGLE_MERCHANT_DATASOURCE_ID: str = Field(default="")
+    GOOGLE_MERCHANT_ACCESS_TOKEN: str = Field(default="")
 
     # Supplier feeds (temporary working storage path)
     SUPPLIER_FEEDS_DIR: str = Field(default="/data/feeds")

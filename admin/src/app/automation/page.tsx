@@ -52,6 +52,19 @@ function intervalLabel(h: number): string {
   return h === 1 ? 'Кожну годину' : `Кожні ${h} ${hoursWord(h)}`;
 }
 
+type ChannelExportResult = {
+  channel: string;
+  name?: string;
+  status?: string;
+  run_id?: number;
+  error?: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  import_id?: string | number | null;
+  merchant_processing?: string | null;
+  feed_url?: string | null;
+};
+
 type AutomationStatus = {
   enabled: boolean;
   interval_hours: number;
@@ -62,7 +75,7 @@ type AutomationStatus = {
     started_at: string | null; finished_at: string | null;
     progress_json: string | null;
     suppliers: Array<{ code: string; name: string; status?: string; error?: string; }>;
-    exports: Array<{ channel: string; status?: string; run_id?: number; error?: string; }>;
+    exports: Array<ChannelExportResult>;
     logs: Array<{ level: string; message: string; created_at: string; }>;
   } | null;
   last_run: {
@@ -71,7 +84,7 @@ type AutomationStatus = {
     progress_json: string | null;
     error_details_json: string | null;
     suppliers: Array<{ code: string; name: string; status?: string; error?: string; }>;
-    exports: Array<{ channel: string; status?: string; run_id?: number; error?: string; }>;
+    exports: Array<ChannelExportResult>;
   } | null;
   next_run_at: string | null;
   lock: {
@@ -87,7 +100,7 @@ type AutomationHistoryItem = {
   id: number; status: string; trigger: string;
   started_at: string | null; finished_at: string | null;
   suppliers: Array<{ code: string; name: string; status?: string; error?: string; }>;
-  exports: Array<{ channel: string; status?: string; run_id?: number; error?: string; }>;
+  exports: Array<ChannelExportResult>;
   error_details_json: string | null;
   progress_json: string | null;
 };
@@ -603,6 +616,20 @@ function AutomationPanel() {
               {fmtShortDateTime(statusData.last_run.started_at)}
             </span>
           </div>
+          {statusData.last_run.exports?.length ? (
+            <div className="mt-2 space-y-1">
+              {statusData.last_run.exports.map((e) => (
+                <div key={e.channel} className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className={e.status === 'SUCCEEDED' ? 'text-green-600' : e.status === 'PARTIAL' ? 'text-amber-600' : e.status === 'FAILED' ? 'text-red-600' : 'text-gray-400'}>
+                    {e.status === 'SUCCEEDED' ? '\u2713' : e.status === 'FAILED' ? '\u2717' : '\u22EF'}
+                  </span>
+                  <span className="font-medium">{e.name || e.channel}</span>
+                  {e.status && <span className="text-gray-400">({e.status})</span>}
+                  {e.error && <span className="text-red-500">{String(e.error)}</span>}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       )}
 
@@ -679,11 +706,19 @@ function AutomationPanel() {
                         )) : <div className="pl-4 text-gray-400">Немає даних</div>}
                         <div className="font-medium text-gray-500 mt-2">Експорт:</div>
                         {r.exports?.length ? r.exports.map((e) => (
-                          <div key={e.channel} className="flex gap-3 pl-4">
+                          <div key={e.channel} className="flex flex-wrap gap-3 pl-4">
                             <span className={e.status === 'SUCCEEDED' ? 'text-green-600' : e.status === 'PARTIAL' ? 'text-amber-600' : e.status === 'FAILED' ? 'text-red-600' : 'text-gray-400'}>
                               {e.status === 'SUCCEEDED' ? '\u2713' : e.status === 'FAILED' ? '\u2717' : '\u22EF'}
                             </span>
-                            <span>{e.channel}</span>
+                            <span>{e.name || e.channel}</span>
+                            {e.status && <span className="text-gray-400">({e.status})</span>}
+                            {e.started_at && <span className="text-gray-400">{fmtShortDateTime(e.started_at)} → {fmtShortDateTime(e.finished_at)}</span>}
+                            {e.import_id != null && e.import_id !== '' && (
+                              <span className="text-gray-500">Prom job #{e.import_id}</span>
+                            )}
+                            {e.merchant_processing && e.merchant_processing !== 'fetch_accepted' && (
+                              <span className="text-amber-700">Google: {e.merchant_processing}</span>
+                            )}
                             {e.run_id && e.channel === 'rozetka' && (
                               <Link href={`/export/rozetka/history/${e.run_id}`} className="text-blue-600 hover:text-blue-800 ml-1" title="Переглянути звіт">
                                 (run #{e.run_id})

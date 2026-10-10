@@ -11,10 +11,17 @@ are ever made.
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, Optional
 
 import httpx
 
+from app.channels.prom.errors import (
+    PromApiAuthError,
+    PromApiError,
+    PromApiRateLimitError,
+    PromApiTimeoutError,
+)
 from app.core.config import settings
 
 logger = logging.getLogger("prom.client")
@@ -31,6 +38,14 @@ _DEFAULT_TIMEOUT = 30.0
 # Bulk operation timeout (larger because of payload size)
 _BULK_TIMEOUT = 60.0
 
+# Never log tokens / Authorization values if they leak into an exception.
+_BEARER_RE = re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-+=/]+")
+
+
+def redact_secrets(text: str) -> str:
+    """Strip bearer tokens from a string that may be logged or stored."""
+    return _BEARER_RE.sub("Bearer [redacted]", text or "")
+
 
 
 def is_prom_configured() -> bool:
@@ -42,14 +57,6 @@ def is_prom_configured() -> bool:
 def is_prom_enabled() -> bool:
     """Alias: Prom.ua is considered enabled when configured."""
     return is_prom_configured()
-
-
-class PromApiError(Exception):
-    """Generic Prom.ua API error."""
-
-
-class PromApiAuthError(PromApiError):
-    """Raised when authentication fails (wrong / revoked token)."""
 
 
 class PromApiClient:
@@ -68,6 +75,12 @@ class PromApiClient:
             )
         self._base_url = base_url.rstrip("/")
         self._token = token
+
+    async def __aenter__(self) -> "PromApiClient":
+        return self
+
+    async def __aexit__(self, *exc) -> bool:
+        return False
 
     async def _request(
         self,
@@ -92,29 +105,39 @@ class PromApiClient:
                     json=json_body, params=params,
                 )
         except httpx.TimeoutException as e:
-            raise PromApiError(f"Prom.ua request timed out: {e}") from e
+            raise PromApiTimeoutError(
+                f"Prom.ua request timed out: {redact_secrets(str(e))}"
+            ) from e
         except httpx.RequestError as e:
-            raise PromApiError(f"Prom.ua network error: {e}") from e
+            raise PromApiError(
+                f"Prom.ua network error: {redact_secrets(str(e))}"
+            ) from e
 
+        body = redact_secrets((resp.text or "")[:500])
         if resp.status_code == 401:
             raise PromApiAuthError("Prom.ua auth failed (token rejected).")
         if resp.status_code == 403:
             raise PromApiError("Prom.ua access denied (403).")
+        if resp.status_code == 429:
+            raise PromApiRateLimitError(
+                f"Prom.ua rate limited (429): {body}")
         if resp.status_code >= 500:
             raise PromApiError(
-                f"Prom.ua server error ({resp.status_code}): {resp.text[:500]}")
+                f"Prom.ua server error ({resp.status_code}): {body}")
         try:
             resp.raise_for_status()
         except httpx.HTTPStatusError as e:
             raise PromApiError(
-                f"Prom.ua HTTP {resp.status_code}: {resp.text[:500]}") from e
+                f"Prom.ua HTTP {resp.status_code}: {body}") from e
 
         if not resp.text.strip():
             return {}
         try:
             return resp.json()
         except ValueError as e:
-            raise PromApiError(f"Invalid JSON from Prom.ua: {e}") from e
+            raise PromApiError(
+                f"Invalid JSON from Prom.ua: {redact_secrets(str(e))}"
+            ) from e
 
     async def test_connection(self) -> dict:
         """Verify the token by calling GET /groups/list?limit=1.
@@ -124,11 +147,27 @@ class PromApiClient:
         return await self._request("GET", "/groups/list", params={"limit": 1})
 
     async def trigger_import_by_url(self, file_url: str) -> dict:
-        """Trigger a full catalog import from a YML/CSV file URL (POST /products/import_url)."""
+        """Trigger a full catalog import from a YML/CSV file URL.
+
+        Official Prom.ua Public API: ``POST /products/import_url``.
+        Prom fetches the already-published Gadgeto YML feed; this is the
+        operation that matches the cabinet "import from URL" action.
+        ``POST /products/import_file`` would upload a file body instead and
+        is not used — the public feed URL is the existing source of truth.
+        """
         return await self._request(
             "POST", "/products/import_url",
             json_body={"url": file_url},
             timeout=_BULK_TIMEOUT,
+        )
+
+    async def get_import_status(self, import_id: str) -> dict:
+        """Poll a previously started import (GET /products/import/status/{id})."""
+        import_id = str(import_id or "").strip()
+        if not import_id:
+            raise PromApiError("Prom.ua import status requires an import id.")
+        return await self._request(
+            "GET", f"/products/import/status/{import_id}",
         )
 
     async def update_products_prices_and_quantities_bulk(
@@ -191,7 +230,10 @@ __all__ = [
     "PromApiClient",
     "PromApiError",
     "PromApiAuthError",
+    "PromApiRateLimitError",
+    "PromApiTimeoutError",
     "is_prom_configured",
     "is_prom_enabled",
+    "redact_secrets",
     "_CHUNK_SIZE",
 ]

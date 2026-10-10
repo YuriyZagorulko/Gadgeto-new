@@ -102,6 +102,10 @@ def test_google_takes_the_feed_branch_of_the_export_task(monkeypatch):
     assert "rozetka" not in channel_export.FEED_CHANNEL_CODES
 
     monkeypatch.setattr(
+        "app.deploy.pipeline_guard.assert_pipeline_run_active",
+        lambda run_id: (True, "ok"),
+    )
+    monkeypatch.setattr(
         channel_export.state, "get_channel_by_code",
         lambda code: {"id": 9, "code": "google", "name": "Google Merchant",
                       "is_enabled": True},
@@ -111,6 +115,9 @@ def test_google_takes_the_feed_branch_of_the_export_task(monkeypatch):
     )
     monkeypatch.setattr(channel_export.state, "append_run_log", lambda *a, **k: None)
     monkeypatch.setattr(channel_export.state, "touch_catalog_run", lambda *a, **k: None)
+    monkeypatch.setattr(channel_export, "_record_feed_run", lambda *a, **k: 8)
+    monkeypatch.setattr(
+        channel_export.state, "merge_channel_export_progress", lambda *a, **k: True)
 
     captured = {}
 
@@ -137,6 +144,10 @@ def test_google_feed_failure_is_isolated(monkeypatch):
     from app.tasks import channel_export
 
     monkeypatch.setattr(
+        "app.deploy.pipeline_guard.assert_pipeline_run_active",
+        lambda run_id: (True, "ok"),
+    )
+    monkeypatch.setattr(
         channel_export.state, "get_channel_by_code",
         lambda code: {"id": 9, "code": "google", "name": "Google Merchant",
                       "is_enabled": True},
@@ -147,6 +158,9 @@ def test_google_feed_failure_is_isolated(monkeypatch):
         channel_export.state, "append_run_log",
         lambda rid, level, msg: logged.append((level, msg)),
     )
+    monkeypatch.setattr(channel_export, "_record_feed_run", lambda *a, **k: None)
+    monkeypatch.setattr(
+        channel_export.state, "merge_channel_export_progress", lambda *a, **k: True)
     # The feed generator is resolved through the channel registry at call
     # time, so that is the seam to patch. Patching
     # "app.channels.google.feed.generate_feed" had no effect: the module-level
