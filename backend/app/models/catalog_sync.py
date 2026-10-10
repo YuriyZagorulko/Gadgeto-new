@@ -45,6 +45,8 @@ class CatalogSyncRun(Base):
     progress_json = Column(Text, nullable=True)
     error_details_json = Column(Text, nullable=True)
     lock_token = Column(String(64), nullable=True)
+    owner_token = Column(String(64), nullable=True)
+    pipeline_stage = Column(String(20), nullable=True)
     heartbeat_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)

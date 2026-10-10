@@ -160,7 +160,7 @@ def _start_catalog_sync(trigger: str,
 
     if not lock.acquire(token, timeout):
         run_id = state.create_catalog_run(
-            trigger, triggered_by_user_id, lock_token=token,
+            trigger, triggered_by_user_id, lock_token=None,
             status=state.RUN_SKIPPED,
             error_details={"reason": "Previous catalog sync is still running"},
         )
@@ -170,49 +170,66 @@ def _start_catalog_sync(trigger: str,
         return {"status": "skipped", "run_id": run_id,
                 "reason": "previous catalog sync is still running"}
 
-    run_id, claim = try_claim_catalog_sync_run(trigger, triggered_by_user_id, token)
-    if claim != "claimed" or not run_id:
-        lock.release(token)
-        if claim.startswith("blocked"):
-            return {"status": "skipped", "reason": "deployment-blocked",
-                    "detail": claim}
-        run_id = state.create_catalog_run(
-            trigger, triggered_by_user_id, lock_token=token,
-            status=state.RUN_SKIPPED,
-            error_details={"reason": "Previous catalog sync is still running"},
+    run_id: Optional[int] = None
+    try:
+        run_id, claim = try_claim_catalog_sync_run(
+            trigger, triggered_by_user_id, token,
         )
-        state.append_run_log(
-            run_id, "WARNING", "Skipped: concurrent catalog sync claim failed",
+
+        if claim != "claimed" or not run_id:
+            lock.release(token)
+            if claim.startswith("blocked"):
+                return {"status": "skipped", "reason": "deployment-blocked",
+                        "detail": claim}
+            skipped_id = state.create_catalog_run(
+                trigger, triggered_by_user_id, lock_token=None,
+                status=state.RUN_SKIPPED,
+                error_details={"reason": "Previous catalog sync is still running"},
+            )
+            state.append_run_log(
+                skipped_id, "WARNING",
+                "Skipped: concurrent catalog sync claim failed",
+            )
+            return {"status": "skipped", "run_id": skipped_id,
+                    "reason": "previous catalog sync is still running"}
+
+        state.append_run_log(run_id, "INFO", "Starting catalog sync")
+
+        suppliers = state.resolve_enabled_suppliers()
+        if not suppliers:
+            state.append_run_log(run_id, "INFO",
+                                 "No enabled suppliers — nothing to sync")
+            state.finish_catalog_run(run_id, state.RUN_SUCCEEDED,
+                                     {"note": "no enabled suppliers"})
+            _release_run_lock(state.load_catalog_run(run_id))
+            return {"status": "succeeded", "run_id": run_id, "suppliers": []}
+
+        import_sigs = []
+        supplier_refs = []
+        for s in suppliers:
+            job_id = state.create_import_job(s["id"], "full", triggered_by_user_id)
+            supplier_refs.append({"code": s["code"], "name": s["name"],
+                                  "job_id": job_id, "status": "QUEUED"})
+            import_sigs.append(import_supplier.s(
+                supplier_code=s["code"], job_id=job_id,
+                supplier_id=s["id"], run_id=run_id))
+
+        state.update_catalog_run_progress(
+            run_id, {"phase": "import", "suppliers": supplier_refs, "exports": []},
         )
-        return {"status": "skipped", "run_id": run_id,
-                "reason": "previous catalog sync is still running"}
-
-    state.append_run_log(run_id, "INFO", "Starting catalog sync")
-
-    suppliers = state.resolve_enabled_suppliers()
-    if not suppliers:
-        state.append_run_log(run_id, "INFO", "No enabled suppliers — nothing to sync")
-        state.finish_catalog_run(run_id, state.RUN_SUCCEEDED,
-                                 {"note": "no enabled suppliers"})
-        _release_run_lock(state.load_catalog_run(run_id))
-        return {"status": "succeeded", "run_id": run_id, "suppliers": []}
-
-    import_sigs = []
-    supplier_refs = []
-    for s in suppliers:
-        job_id = state.create_import_job(s["id"], "full", triggered_by_user_id)
-        supplier_refs.append({"code": s["code"], "name": s["name"],
-                              "job_id": job_id, "status": "QUEUED"})
-        import_sigs.append(import_supplier.s(
-            supplier_code=s["code"], job_id=job_id,
-            supplier_id=s["id"], run_id=run_id))
-
-    state.update_catalog_run_progress(
-        run_id, {"phase": "import", "suppliers": supplier_refs, "exports": []},
-    )
-    _enqueue_imports(import_sigs, run_id)
-    return {"status": "started", "run_id": run_id,
-            "suppliers": [s["code"] for s in suppliers]}
+        _enqueue_imports(import_sigs, run_id)
+        return {"status": "started", "run_id": run_id,
+                "suppliers": [s["code"] for s in suppliers]}
+    except Exception as exc:
+        if run_id:
+            state.finish_catalog_run(
+                run_id, state.RUN_FAILED,
+                {"error": str(exc), "phase": "startup"},
+            )
+            _release_run_lock(state.load_catalog_run(run_id))
+        else:
+            lock.release(token)
+        raise
 @celery_app.task(name="app.tasks.catalog_sync.after_supplier_imports")
 def after_supplier_imports(results: list, run_id: int) -> dict:
     """Runs once all supplier import tasks finished (success or fail).
