@@ -634,6 +634,8 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
 
         # Build structured result_stats from the shared ImportStats.
         result_stats = stats.merge_runner_stats(runner)
+        if content_stats:
+            result_stats["content"] = content_stats
 
         # Determine the DB status: map new statuses to the importjobstatus enum.
         # COMPLETED -> SUCCEEDED, COMPLETED_WITH_WARNINGS -> SUCCEEDED (stored

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api, qs } from '@/lib/api';
 import { formatDateTime, IMPORT_STATUS_LABELS, importStatusTone } from '@/lib/format';
+import { resolveImportProgress } from '@/lib/importProgress';
 import { PageHeader, Button, Table, Th, Td, Badge, LoadingState, ErrorState, useToast, ConfirmDialog } from '@/components/ui';
 
 type Supplier = {
@@ -22,7 +23,14 @@ type ImportLog = { id: number; level: string; message: string; item_ref: string 
 type ImportProgress = {
   id: number; status: string; supplier_name: string | null; supplier_code: string | null;
   current_stage: string | null; started_at: string | null; finished_at: string | null;
-  progress?: { stage: string; total: number; processed: number; created: number; updated: number; skipped: number; failed: number; message: string } | null;
+  total_count?: number; processed_count?: number; created_count?: number;
+  updated_count?: number; failed_count?: number;
+  progress?: {
+    stage: string; total: number; processed: number; created: number; updated: number;
+    skipped: number; failed: number; message: string;
+    content?: Record<string, unknown>;
+    price?: { total?: number; processed?: number; updated?: number };
+  } | null;
   stats?: Record<string, unknown> | null;
   error_details?: { error: string } | null;
   logs: ImportLog[];
@@ -37,6 +45,7 @@ const FIXED_SUPPLIERS = [
 ] as const;
 
 const TYPE_LABELS: Record<string, string> = { full: 'Повний', prices: 'Ціни', stock: 'Залишки' };
+const nf = new Intl.NumberFormat('uk-UA');
 
 const normStatus = (s: string): string => (s || '').toLowerCase();
 
@@ -193,6 +202,23 @@ export default function SuppliersPage() {
   const isDone = importProgress?.status === 'SUCCEEDED';
   const isFailed = importProgress?.status === 'FAILED';
   const isTerminal = !isRunning && !!importProgress?.status;
+  const liveProg = importProgress
+    ? resolveImportProgress({
+        status: (importProgress.status || '').toLowerCase(),
+        current_stage: importProgress.current_stage,
+        current_item: importProgress.current_item,
+        total_count: importProgress.total_count,
+        processed_count: importProgress.processed_count,
+        progress: importProgress.progress,
+      })
+    : null;
+  const priceSnap = (importProgress?.progress as { price?: { total?: number; processed?: number } } | undefined)?.price;
+  const priceProcessed = (liveProg?.kind === 'content' ? priceSnap?.processed : undefined)
+    ?? importProgress?.processed_count
+    ?? 0;
+  const priceTotal = (liveProg?.kind === 'content' ? priceSnap?.total : undefined)
+    ?? importProgress?.total_count
+    ?? 0;
 
   const logLines = importProgress?.logs || [];
 
@@ -291,39 +317,60 @@ export default function SuppliersPage() {
                   {isFailed && <Badge tone="red">Помилка</Badge>}
                 </div>
 
-                {/* Progress bar */}
-                {progress && progress.total > 0 && (
+                {/* Price pass progress (content pass uses separate counters). */}
+                {isRunning && liveProg?.kind === 'price' && liveProg.total > 0 && (
                   <div className="mb-4">
+                    <div className="flex justify-between text-xs text-gray-500 mb-1">
+                      <span>Ціни: {nf.format(liveProg.processed)} / {nf.format(liveProg.total)}</span>
+                      {liveProg.percent != null && <span>{liveProg.percent}%</span>}
+                    </div>
                     <div className="w-full bg-gray-200 rounded-full h-3">
                       <div
-                        className={`h-3 rounded-full transition-all duration-500 ${
-                          isFailed ? 'bg-red-500' : isDone ? 'bg-green-500' : 'bg-blue-500'
-                        }`}
-                        style={{ width: `${Math.min(100, Math.round(progress.processed / progress.total * 100))}%` }}
+                        className="h-3 rounded-full transition-all duration-500 bg-blue-500"
+                        style={{ width: `${liveProg.percent ?? 0}%` }}
                       />
                     </div>
                   </div>
                 )}
 
-                {/* Counters */}
+                {isRunning && liveProg?.kind === 'content' && (
+                  <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm">
+                    <div className="font-medium text-blue-800">Контент-імпорт (характеристики)</div>
+                    <div className="text-xs text-blue-700 mt-1 space-y-0.5">
+                      {liveProg.page != null && <div>сторінка {nf.format(liveProg.page)}</div>}
+                      {liveProg.pagesFetched != null && (
+                        <div>оброблено сторінок: {nf.format(liveProg.pagesFetched)}</div>
+                      )}
+                      {liveProg.matched != null && (
+                        <div>знайдено в каталозі: {nf.format(liveProg.matched)}</div>
+                      )}
+                      {liveProg.attributesWritten != null && (
+                        <div>записано атрибутів: {nf.format(liveProg.attributesWritten)}</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Counters: job columns hold the price-pass totals after completion. */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4 text-sm">
                   <div>
-                    <span className="text-gray-500">Оброблено:</span>
+                    <span className="text-gray-500">Оброблено (ціни):</span>
                     <span className="font-medium ml-1">
-                      {progress?.processed ?? 0}{progress?.total ? ` / ${progress.total}` : ''}
+                      {nf.format(priceProcessed)}
+                      {priceTotal > 0 && <> / {nf.format(priceTotal)}</>}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-500">Створено:</span>
-                    <span className="font-medium ml-1 text-green-700">{progress?.created ?? 0}</span>
+                    <span className="font-medium ml-1 text-green-700">{nf.format(importProgress.created_count ?? 0)}</span>
                   </div>
                   <div>
                     <span className="text-gray-500">Оновлено:</span>
-                    <span className="font-medium ml-1 text-blue-700">{progress?.updated ?? 0}</span>
+                    <span className="font-medium ml-1 text-blue-700">{nf.format(importProgress.updated_count ?? 0)}</span>
                   </div>
                   <div>
                     <span className="text-gray-500">Помилок:</span>
-                    <span className="font-medium ml-1 text-red-700">{progress?.failed ?? 0}</span>
+                    <span className="font-medium ml-1 text-red-700">{nf.format(importProgress.failed_count ?? 0)}</span>
                   </div>
                 </div>
 
@@ -340,11 +387,11 @@ export default function SuppliersPage() {
                   </div>
                 )}
 
-                {/* Stats on completion */}
-                {isDone && importProgress.stats && (
-                  <div className="mb-3 p-3 bg-green-50 border border-green-200 rounded text-sm">
-                    <strong>Статистика:</strong>
-                    <pre className="mt-1 text-xs whitespace-pre-wrap">{JSON.stringify(importProgress.stats, null, 2)}</pre>
+                {isDone && importProgress.stats?.content && (
+                  <div className="mb-3 p-3 bg-green-50 border border-green-200 rounded text-sm text-green-900">
+                    <strong>Контент-імпорт:</strong>{' '}
+                    товарів оновлено {nf.format(Number(importProgress.stats.content.products_updated) || 0)},{' '}
+                    атрибутів записано {nf.format(Number(importProgress.stats.content.attributes_written) || 0)}
                   </div>
                 )}
 

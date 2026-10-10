@@ -250,8 +250,12 @@ test('stage labels cover the content and failed stages', () => {
 
 // ── the components must not reintroduce a blind processed/total render ────
 
-test('both import pages route progress through the helper', () => {
-  for (const rel of ['src/app/imports/history/page.tsx', 'src/app/imports/[id]/page.tsx']) {
+test('import UI pages route progress through the helper', () => {
+  for (const rel of [
+    'src/app/imports/history/page.tsx',
+    'src/app/imports/[id]/page.tsx',
+    'src/app/imports/suppliers/page.tsx',
+  ]) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.ok(src.includes("from '@/lib/importProgress'"), rel);
     assert.ok(src.includes('resolveImportProgress('), rel);

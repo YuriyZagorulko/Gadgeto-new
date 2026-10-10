@@ -1,7 +1,7 @@
 """Admin imports API (history, details, launching the EXISTING import runner)."""
 import json
 from dataclasses import asdict, is_dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Depends
 from pydantic import BaseModel
@@ -18,6 +18,42 @@ router = APIRouter()
 
 IMPORT_STATUSES = ("QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "ABORTED", "STALE", "CANCELLED")
 IMPORT_TYPES = ("full", "prices", "stock")
+
+# import_jobs.* timestamps are written with SQL NOW() from app containers (UTC).
+# Serialize as UTC ISO with a Z suffix so browsers convert to local time correctly.
+_IMPORT_TS_FIELDS = frozenset({
+    "started_at", "finished_at", "created_at", "updated_at",
+    "heartbeat_at", "last_activity_at",
+})
+
+
+def _utc_iso(value) -> Optional[str]:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        dt = value
+    else:
+        text = str(value).strip()
+        if not text:
+            return None
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt.isoformat().replace("+00:00", "Z")
+
+
+def _serialize_import_timestamps(row: dict) -> dict:
+    for key in _IMPORT_TS_FIELDS:
+        if key in row:
+            row[key] = _utc_iso(row.get(key))
+    logs = row.get("logs")
+    if isinstance(logs, list):
+        for entry in logs:
+            if isinstance(entry, dict) and "created_at" in entry:
+                entry["created_at"] = _utc_iso(entry["created_at"])
+    return row
 
 
 def _parse_job(row: dict) -> dict:
@@ -80,7 +116,7 @@ def list_jobs(
             ORDER BY j.id DESC
             LIMIT %s OFFSET %s
         """, params + [per_page, (page - 1) * per_page])
-        items = [_parse_job(r) for r in cur.fetchall()]
+        items = [_serialize_import_timestamps(_parse_job(r)) for r in cur.fetchall()]
         for item in items:
             item["percent"] = _progress_percent(item)
         return {"items": items, "total": total, "page": page, "per_page": per_page}
@@ -127,13 +163,13 @@ def get_job(jid: int, user: dict = Depends(require_admin)):
         job = cur.fetchone()
         if not job:
             raise HTTPException(status_code=404, detail="Імпорт не знайдено")
-        job = _parse_job(job)
+        job = _serialize_import_timestamps(_parse_job(job))
         job["percent"] = _progress_percent(job)
 
         cur.execute("""SELECT id, level, message, item_ref, created_at
                        FROM import_logs WHERE job_id = %s ORDER BY id DESC LIMIT 200""", (jid,))
         job["logs"] = cur.fetchall()
-        return job
+        return _serialize_import_timestamps(job)
     finally:
         conn.close()
 
@@ -321,7 +357,7 @@ def get_import_progress(jid: int, user: dict = Depends(require_admin)):
             for r in cur.fetchall()
         ]
 
-        return result
+        return _serialize_import_timestamps(result)
     finally:
         conn.close()
 
@@ -567,7 +603,7 @@ def get_job_report(jid: int, user: dict = Depends(require_admin)):
         cur.execute("""SELECT id, level, message, item_ref, created_at
                        FROM import_logs WHERE job_id = %s ORDER BY id DESC LIMIT 500""", (jid,))
         report["logs"] = cur.fetchall()
-        return report
+        return _serialize_import_timestamps(report)
     finally:
         conn.close()
 
@@ -647,6 +683,10 @@ def _build_import_report(job: dict, stats: dict) -> dict:
     report["has_errors"] = bool(report["errors"])
     report["has_data_skips"] = bool(report["skipped_unpriced"])
 
+    content = stats.get("content") or {}
+    if content:
+        report["content_stats"] = content
+
     raw = (job.get("status") or "").strip().upper()
     if raw == "SUCCEEDED":
         if has_unmapped or report["skipped_unpriced"]:
@@ -668,13 +708,24 @@ def _build_import_report(job: dict, stats: dict) -> dict:
     return report
 
 
-def _calc_duration(started: Optional[str], finished: Optional[str]) -> Optional[int]:
+def _calc_duration(started, finished) -> Optional[int]:
     """Duration in seconds, or None."""
     if not started:
         return None
     try:
-        a = datetime.fromisoformat(started)
-        b = datetime.fromisoformat(finished) if finished else datetime.utcnow()
+        a = started if isinstance(started, datetime) else datetime.fromisoformat(
+            str(started).replace("Z", "+00:00")
+        )
+        if finished:
+            b = finished if isinstance(finished, datetime) else datetime.fromisoformat(
+                str(finished).replace("Z", "+00:00")
+            )
+        else:
+            b = datetime.now(timezone.utc)
+        if a.tzinfo is None:
+            a = a.replace(tzinfo=timezone.utc)
+        if b.tzinfo is None:
+            b = b.replace(tzinfo=timezone.utc)
         return int((b - a).total_seconds())
     except (ValueError, TypeError):
         return None

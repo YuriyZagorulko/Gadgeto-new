@@ -77,6 +77,13 @@ supplier_code: string | null;
   has_unmapped: boolean;
   has_errors: boolean;
   has_data_skips: boolean;
+  content_stats?: {
+    pages_fetched?: number;
+    wares_matched?: number;
+    wares_received?: number;
+    attributes_written?: number;
+    products_updated?: number;
+  } | null;
   logs: LogEntry[];
   error_message?: string;
 }
@@ -634,10 +641,10 @@ const handleMappingSave = async () => {
         </div>
       )}
 
-      {/* Summary cards */}
+      {/* Summary cards — price pass (ERC feed). Full imports also run a content pass below. */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <StatCard label="Всього" value={report.total_count} />
-        <StatCard label="Оброблено" value={report.processed_count} />
+        <StatCard label="Всього у фіді" value={report.total_count} />
+        <StatCard label="Оброблено (ціни)" value={report.processed_count} />
         <StatCard label="Створено" value={report.created_count} />
         <StatCard label="Оновлено" value={report.updated_count} />
         <StatCard label="Пропущено" value={report.skipped_count} />
@@ -645,6 +652,15 @@ const handleMappingSave = async () => {
         <StatCard label="Попереджень" value={report.warning_count} highlight={report.warning_count > 0} />
         <StatCard label="Немаппінгу" value={report.unmapped_categories_count + report.unmapped_attributes_count + report.unmapped_attribute_values_count} highlight={report.has_unmapped} />
       </div>
+
+      {report.content_stats && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <StatCard label="Сторінок контенту" value={report.content_stats.pages_fetched ?? 0} />
+          <StatCard label="Знайдено в каталозі" value={report.content_stats.wares_matched ?? 0} />
+          <StatCard label="Товарів з контентом" value={report.content_stats.products_updated ?? 0} />
+          <StatCard label="Атрибутів записано" value={report.content_stats.attributes_written ?? 0} />
+        </div>
+      )}
 
       {/* Supplier items skipped because the supplier published no price */}
       {report.skipped_unpriced > 0 && (
