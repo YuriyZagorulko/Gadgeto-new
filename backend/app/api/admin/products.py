@@ -213,16 +213,22 @@ def delete_product(pid: int, user: dict = Depends(require_admin)):
     - product_images, product_categories, product_attributes,
       product_variations, product_reviews, product_related are owned by
       the product → delete those rows.
-    - Physical image/media files are deleted only when no other product
-      references them (handled by _cleanup_product_media).
+    - Local media files are removed only after ``product_images`` rows are
+      deleted and no other product or homepage slide references the URL
+      (``release_product_media_urls``).
     """
     conn, cur = admin_cursor()
     try:
-        # 1. Clean up associated media (files + DB refs)
-        _cleanup_product_media(cur, pid)
+        cur.execute("SELECT url FROM product_images WHERE product_id=%s", (pid,))
+        media_urls = [r["url"] for r in cur.fetchall() if r.get("url")]
 
-        # 2. Product-owned records
+        # 1. Product-owned records (images first, then release unreferenced files)
         cur.execute("DELETE FROM product_images WHERE product_id=%s", (pid,))
+        from app.services.media_lifecycle import release_product_media_urls
+
+        release_product_media_urls(cur, media_urls)
+
+        # 2. Remaining product-owned records
         cur.execute("DELETE FROM product_categories WHERE product_id=%s", (pid,))
         cur.execute("DELETE FROM product_attributes WHERE product_id=%s", (pid,))
         cur.execute("DELETE FROM product_variations WHERE product_id=%s", (pid,))
@@ -247,47 +253,6 @@ def delete_product(pid: int, user: dict = Depends(require_admin)):
         conn.close()
 
 
-def _cleanup_product_media(cur, pid: int):
-    """For each physical file referenced by the deleted product, check whether
-    any *other* product still references it. If not, delete the file + its
-    media_files row.  Shared media (used by ≥2 products) is kept."""
-    import os
-    from app.core.config import settings
-
-    # Collect (url, media_id, storage_path) for this product's images
-    cur.execute(
-        """SELECT pi.url, pi.media_id, mf.storage_path
-           FROM product_images pi
-           LEFT JOIN media_files mf ON mf.id = pi.media_id
-           WHERE pi.product_id = %s""",
-        (pid,),
-    )
-    images = cur.fetchall()
-
-    for img in images:
-        url = img["url"]
-        media_id = img.get("media_id")
-        storage_path = img.get("storage_path")
-
-        if media_id and storage_path:
-            # Check if any other product_image references the same media_file
-            cur.execute(
-                "SELECT COUNT(*) AS cnt FROM product_images WHERE media_id=%s AND product_id != %s",
-                (media_id, pid),
-            )
-            ref_count = cur.fetchone()["cnt"]
-            if ref_count == 0:
-                # No other reference → safe to delete both the file and the DB record
-                abs_path = os.path.join(settings.MEDIA_DIR, storage_path)
-                if os.path.exists(abs_path):
-                    try:
-                        os.remove(abs_path)
-                    except OSError:
-                        pass  # file may already be gone; continue
-                cur.execute("DELETE FROM media_files WHERE id=%s", (media_id,))
-        # The product_image row itself is deleted by the caller
-
-
 class BulkDelete(BaseModel):
     ids: List[int]
 
@@ -299,9 +264,13 @@ def bulk_delete_products(data: BulkDelete, user: dict = Depends(require_admin)):
         raise HTTPException(status_code=400, detail="Список ID порожній")
     conn, cur = admin_cursor()
     try:
+        from app.services.media_lifecycle import release_product_media_urls
+
         for pid in data.ids:
-            _cleanup_product_media(cur, pid)
+            cur.execute("SELECT url FROM product_images WHERE product_id=%s", (pid,))
+            media_urls = [r["url"] for r in cur.fetchall() if r.get("url")]
             cur.execute("DELETE FROM product_images WHERE product_id=%s", (pid,))
+            release_product_media_urls(cur, media_urls)
             cur.execute("DELETE FROM product_categories WHERE product_id=%s", (pid,))
             cur.execute("DELETE FROM product_attributes WHERE product_id=%s", (pid,))
             cur.execute("DELETE FROM product_variations WHERE product_id=%s", (pid,))

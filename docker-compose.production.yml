@@ -202,6 +202,8 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:-["https://gadgeto.com.ua","https://admin.gadgeto.com.ua"]}
       - FRONTEND_URL=https://gadgeto.com.ua
       - MEDIA_DIR=/app/media
+      - PRODUCT_IMAGES_STORAGE_MODE=${PRODUCT_IMAGES_STORAGE_MODE:-local}
+      - PRODUCT_IMAGES_STORAGE_PATH=${PRODUCT_IMAGES_STORAGE_PATH:-/app/media}
       - SUPPLIER_FEEDS_DIR=/data/feeds
       # ERC supplier (connect.erc.ua Web Services)
       - ERC_LOGIN=${ERC_LOGIN:-}
@@ -270,6 +272,9 @@ services:
       # default and breaks the production feed.
       - FRONTEND_URL=https://gadgeto.com.ua
       - CATALOG_SYNC_PUBLIC_BASE_URL=https://gadgeto.com.ua
+      - MEDIA_DIR=/app/media
+      - PRODUCT_IMAGES_STORAGE_MODE=${PRODUCT_IMAGES_STORAGE_MODE:-local}
+      - PRODUCT_IMAGES_STORAGE_PATH=${PRODUCT_IMAGES_STORAGE_PATH:-/app/media}
       - CELERY_WORKER_CONCURRENCY=${CELERY_WORKER_CONCURRENCY:-1}
       - CELERY_VISIBILITY_TIMEOUT=${CELERY_VISIBILITY_TIMEOUT:-43200}
       - CELERY_WORKER_SHUTDOWN_TIMEOUT=${CELERY_WORKER_SHUTDOWN_TIMEOUT:-900}
@@ -403,6 +408,8 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  # Product images: replace with Coolify bind mount /mnt/gadgeto-images:/app/media
+  # on backend + celery-worker before PRODUCT_IMAGES_STORAGE_MODE=local in prod.
   media_data:
   # Shared generated feed directory (backend + celery-worker → /app/static).
   exports_data:

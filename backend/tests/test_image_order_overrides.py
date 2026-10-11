@@ -54,6 +54,8 @@ class FakeImageCursor:
         u = s.upper()
         if "INFORMATION_SCHEMA" in u:
             self._pending = [{"column_name": "media_id"}]
+        elif "FROM PRODUCT_IMAGES" in u and "SELECT" in u and "PATH" in u:
+            self._pending = [dict(r) for r in self._sorted()]
         elif u.startswith("SELECT ID, URL"):
             self._pending = [dict(r) for r in self._sorted()]
         elif u.startswith("SELECT ID FROM PRODUCT_IMAGES WHERE PRODUCT_ID=%S ORDER BY"):
@@ -64,11 +66,17 @@ class FakeImageCursor:
             self.rows = [r for r in self.rows if r["id"] not in ids]
             self._pending = []
         elif u.startswith("UPDATE PRODUCT_IMAGES SET URL="):
-            url, media_id, row_id = params
+            if len(params) == 4:
+                url, media_id, path, row_id = params
+            else:
+                url, media_id, row_id = params
+                path = None
             for r in self.rows:
                 if r["id"] == row_id:
                     r["url"] = url
                     r["media_id"] = media_id
+                    if path is not None:
+                        r["path"] = path
         elif u.startswith("UPDATE PRODUCT_IMAGES SET SORT_ORDER="):
             for r in self.rows:
                 if r["id"] == params[1]:
@@ -77,6 +85,15 @@ class FakeImageCursor:
             for r in self.rows:
                 if r["id"] == params[1]:
                     r["supplier_sort_order"] = params[0]
+        elif u.startswith("INSERT INTO PRODUCT_IMAGES (PRODUCT_ID, URL, PATH, MEDIA_ID"):
+            product_id, url, path, media_id, sort_order, supplier_sort_order = params
+            self.rows.append(_img(self._next_id, url, sort_order,
+                                  media_id=media_id, supplier=True))
+            self.rows[-1]["path"] = path
+            self.rows[-1]["supplier_sort_order"] = supplier_sort_order
+            self.rows[-1]["product_id"] = product_id
+            self._next_id += 1
+            self._pending = []
         elif u.startswith("INSERT INTO PRODUCT_IMAGES (PRODUCT_ID, URL, MEDIA_ID"):
             product_id, url, media_id, sort_order, supplier_sort_order = params
             self.rows.append(_img(self._next_id, url, sort_order,

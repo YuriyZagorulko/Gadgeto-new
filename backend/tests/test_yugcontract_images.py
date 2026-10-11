@@ -226,11 +226,23 @@ class _FakeCursor:
     def execute(self, sql, params=None):
         s = " ".join(str(sql).split())
         u = s.upper()
-        if u.startswith("SELECT ID, URL, MEDIA_ID"):
+        if "FROM PRODUCT_IMAGES" in u and "SELECT" in u and "PATH" in u:
+            self._pending = [dict(r) for r in self._sorted()]
+        elif u.startswith("SELECT ID, URL, MEDIA_ID"):
             self._pending = [dict(r) for r in self._sorted()]
         elif u.startswith("DELETE FROM PRODUCT_IMAGES WHERE ID = ANY"):
             ids = set(params[0])
             self.rows = [r for r in self.rows if r["id"] not in ids]
+            self._pending = []
+        elif u.startswith("INSERT INTO PRODUCT_IMAGES (PRODUCT_ID, URL, PATH, MEDIA_ID"):
+            product_id, url, path, media_id, sort_order, supplier_sort_order = params
+            self.rows.append({
+                "id": self._next, "product_id": product_id, "url": url, "path": path,
+                "media_id": media_id, "sort_order": sort_order,
+                "is_primary": False, "is_supplier_image": True,
+                "is_suppressed": False, "supplier_sort_order": supplier_sort_order,
+            })
+            self._next += 1
             self._pending = []
         elif u.startswith("INSERT INTO PRODUCT_IMAGES (PRODUCT_ID, URL, MEDIA_ID"):
             product_id, url, media_id, sort_order, supplier_sort_order = params

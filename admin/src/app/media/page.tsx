@@ -35,7 +35,15 @@ type MediaDetail = {
 type ListResp = { items: MediaRow[]; total: number; page: number; pages: number };
 type StatsResp = {
   total: number; total_size: number; used: number; unused: number;
+  category_products: number; category_other: number;
+  cleanup_candidates: number; cleanup_candidates_size: number;
   orphaned: number; orphaned_size: number;
+};
+
+type CleanupPreview = { count: number; total_size: number };
+type CleanupResult = {
+  deleted: number; deleted_size: number; skipped: number;
+  errors: string[]; message?: string;
 };
 
 function formatSize(bytes: number): string {
@@ -56,8 +64,14 @@ const TYPES = [
   { value: 'image/gif', label: 'GIF' },
 ];
 
+const CATEGORY_FILTERS = [
+  { value: 'all', label: 'Усі' },
+  { value: 'products', label: 'Зображення товарів' },
+  { value: 'other', label: 'Інші зображення' },
+];
+
 const STATUS_FILTERS = [
-  { value: 'all', label: 'Усі' }, { value: 'used', label: 'Використовується' },
+  { value: 'all', label: 'Усі статуси' }, { value: 'used', label: 'Використовується' },
   { value: 'unused', label: 'Не використовується' }, { value: 'missing', label: 'Файл відсутній' },
 ];
 
@@ -71,6 +85,7 @@ export default function MediaPage() {
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [mimeFilter, setMimeFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const [usageFilter, setUsageFilter] = useState('all');
   const [sort, setSort] = useState('created_at');
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
@@ -84,17 +99,20 @@ export default function MediaPage() {
   const [confirmDelete, setConfirmDelete] = useState<MediaRow[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmCleanup, setConfirmCleanup] = useState(false);
+  const [cleanupPreview, setCleanupPreview] = useState<CleanupPreview | null>(null);
 
   const fetchData = useCallback(() => {
     setLoading(true); setError('');
     api.get<ListResp>('/media' + qs({
       page, per_page: perPage, search: appliedSearch || undefined,
-      mime_type: mimeFilter || undefined, usage: usageFilter, sort, order,
+      mime_type: mimeFilter || undefined,
+      category: categoryFilter,
+      usage: usageFilter, sort, order,
     }))
       .then((d) => setData(d))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [page, perPage, appliedSearch, mimeFilter, usageFilter, sort, order]);
+  }, [page, perPage, appliedSearch, mimeFilter, categoryFilter, usageFilter, sort, order]);
 
   useEffect(() => { fetchData(); }, [fetchData, tick]);
   useEffect(() => {
@@ -127,12 +145,36 @@ export default function MediaPage() {
     finally { setBusy(false); }
   };
 
+  const openCleanupDialog = async () => {
+    setBusy(true);
+    try {
+      const p = await api.get<CleanupPreview>('/media/cleanup-unused/preview');
+      if (p.count === 0) {
+        toast.push('info', 'Немає медіа без привʼязки для видалення');
+        return;
+      }
+      setCleanupPreview(p);
+      setConfirmCleanup(true);
+    } catch (e: unknown) { toast.push('error', (e as Error).message); }
+    finally { setBusy(false); }
+  };
+
   const doCleanup = async () => {
     setBusy(true);
     try {
-      const d = await api.post<{ deleted: number; deleted_size: number; errors: string[] }>('/media/cleanup-unused', {});
-      toast.push('success', 'Очищено ' + d.deleted + ' файлів (' + formatSize(d.deleted_size) + ')');
-      setConfirmCleanup(false); setTick((t) => t + 1);
+      const d = await api.post<CleanupResult>('/media/cleanup-unused', {});
+      if (d.message && d.deleted === 0) {
+        toast.push('info', d.message);
+      } else {
+        const errPart = d.errors?.length ? ', помилок: ' + d.errors.length : '';
+        toast.push(
+          'success',
+          'Видалено ' + d.deleted + ' (' + formatSize(d.deleted_size) + ')'
+            + (d.skipped ? ', пропущено: ' + d.skipped : '')
+            + errPart,
+        );
+      }
+      setConfirmCleanup(false); setCleanupPreview(null); setTick((t) => t + 1);
     } catch (e: unknown) { toast.push('error', (e as Error).message); }
     finally { setBusy(false); }
   };
@@ -153,7 +195,9 @@ export default function MediaPage() {
               {stats.unused > 0 && ' · ' + stats.unused + ' невикористаних'}
             </span>
           )}
-          <Button variant="secondary" onClick={() => setConfirmCleanup(true)}>Очистити невикористані</Button>
+          <Button variant="secondary" onClick={openCleanupDialog} disabled={busy}>
+            Очистити медіа без привʼязки
+          </Button>
           <Button variant="secondary" onClick={() => setTick((t) => t + 1)}>Оновити</Button>
         </div>
       } />
@@ -171,6 +215,18 @@ export default function MediaPage() {
             {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </Select>
         </div>
+        <div className="w-52">
+          <label className="block text-xs text-gray-500 mb-1">Призначення</label>
+          <Select value={categoryFilter} onChange={(e) => { setPage(1); setCategoryFilter(e.target.value); }}>
+            {CATEGORY_FILTERS.map((f) => {
+              const count = stats && f.value === 'products' ? stats.category_products
+                : stats && f.value === 'other' ? stats.category_other
+                : stats ? stats.total : null;
+              const suffix = count != null && f.value !== 'all' ? ` (${count})` : '';
+              return <option key={f.value} value={f.value}>{f.label}{suffix}</option>;
+            })}
+          </Select>
+        </div>
         <div className="w-44">
           <label className="block text-xs text-gray-500 mb-1">Статус</label>
           <Select value={usageFilter} onChange={(e) => { setPage(1); setUsageFilter(e.target.value); }}>
@@ -179,7 +235,8 @@ export default function MediaPage() {
         </div>
         <Button variant="secondary" onClick={() => { setPage(1); setAppliedSearch(search); }}>Застосувати</Button>
         <Button variant="ghost" onClick={() => {
-          setSearch(''); setAppliedSearch(''); setMimeFilter(''); setUsageFilter('all'); setPage(1);
+          setSearch(''); setAppliedSearch(''); setMimeFilter('');
+          setCategoryFilter('all'); setUsageFilter('all'); setPage(1);
         }}>Скинути</Button>
       </div>
 
@@ -339,10 +396,13 @@ export default function MediaPage() {
         confirmLabel="Видалити" danger busy={busy} onConfirm={doDeleteSelected}
         onCancel={() => setConfirmDelete(null)} />
 
-      <ConfirmDialog open={confirmCleanup} title="Очистити невикористані медіа?"
-        message="Будуть видалені всі локальні медіафайли, які не використовуються жодним товаром."
-        confirmLabel="Очистити" danger busy={busy} onConfirm={doCleanup}
-        onCancel={() => setConfirmCleanup(false)} />
+      <ConfirmDialog open={confirmCleanup} title="Очистити медіа без привʼязки?"
+        message={cleanupPreview
+          ? `Буде видалено ${cleanupPreview.count} файл(ів) (~${formatSize(cleanupPreview.total_size)}). `
+            + 'Залишаться файли, привʼязані до товарів або слайдера головної. Продовжити?'
+          : ''}
+        confirmLabel="Видалити" danger busy={busy} onConfirm={doCleanup}
+        onCancel={() => { setConfirmCleanup(false); setCleanupPreview(null); }} />
     </div>
   );
 }

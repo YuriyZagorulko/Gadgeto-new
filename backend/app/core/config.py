@@ -3,6 +3,7 @@ Application configuration using Pydantic settings.
 All sensitive values must come from environment variables.
 """
 
+import os
 from functools import lru_cache
 from typing import Annotated, List
 
@@ -108,6 +109,19 @@ class Settings(BaseSettings):
     # Media
     MEDIA_DIR: str = Field(default="./media")
     MEDIA_BASE_URL: str = Field(default="/media")
+    # Product image persistence (see docs/PRODUCT_IMAGE_STORAGE.md)
+    PRODUCT_IMAGES_STORAGE_MODE: str = Field(default="supplier_url")
+    # Host path for local product images. When set and mode=local, overrides
+    # MEDIA_DIR for filesystem storage (public URLs still use MEDIA_BASE_URL).
+    PRODUCT_IMAGES_STORAGE_PATH: str = Field(default="")
+
+    def resolved_media_dir(self) -> str:
+        """Absolute filesystem root for uploaded product images."""
+        mode = (self.PRODUCT_IMAGES_STORAGE_MODE or "supplier_url").strip().lower()
+        raw = (self.PRODUCT_IMAGES_STORAGE_PATH or "").strip()
+        if mode == "local" and raw:
+            return os.path.abspath(raw)
+        return os.path.abspath(self.MEDIA_DIR)
 
     # Supplier credentials (never commit real values)
     SUPPLIER_ITLINK_USERNAME: str = Field(default="")
@@ -216,6 +230,22 @@ class Settings(BaseSettings):
     # Optional public base URL baked into exported image URLs. When empty the
     # existing manual-export behaviour is preserved (URLs passed through).
     CATALOG_SYNC_PUBLIC_BASE_URL: str = Field(default="")
+
+    @model_validator(mode="after")
+    def _validate_product_image_storage(self) -> "Settings":
+        mode = (self.PRODUCT_IMAGES_STORAGE_MODE or "supplier_url").strip().lower()
+        if mode not in ("local", "supplier_url"):
+            raise ValueError(
+                "PRODUCT_IMAGES_STORAGE_MODE must be 'local' or 'supplier_url'"
+            )
+        if mode == "local":
+            root = self.resolved_media_dir()
+            if not os.path.isabs(root):
+                raise ValueError(
+                    "PRODUCT_IMAGES_STORAGE_MODE=local requires an absolute "
+                    "PRODUCT_IMAGES_STORAGE_PATH or MEDIA_DIR"
+                )
+        return self
 
     @model_validator(mode="after")
     def _require_real_secret_key_in_production(self) -> "Settings":

@@ -49,6 +49,24 @@ USAGE_EXPR = (
     "(SELECT COUNT(*) FROM product_images pi WHERE pi.url = m.url) "
     "+ (SELECT COUNT(*) FROM homepage_slides hs WHERE hs.image = m.url)"
 )
+PRODUCT_USAGE_EXPR = (
+    "(SELECT COUNT(*) FROM product_images pi WHERE pi.url = m.url)"
+)
+SLIDE_USAGE_EXPR = (
+    "(SELECT COUNT(*) FROM homepage_slides hs WHERE hs.image = m.url)"
+)
+
+
+def _category_sql(category: str) -> str:
+    if category == "products":
+        return (
+            "EXISTS (SELECT 1 FROM product_images pi WHERE pi.url = m.url)"
+        )
+    if category == "other":
+        return (
+            "NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.url = m.url)"
+        )
+    return "1=1"
 
 
 def db():
@@ -74,7 +92,7 @@ def save_upload(body: bytes, mime: str) -> dict:
     ext = EXT_BY_MIME[mime]
     filename = uuid.uuid4().hex + ext
     rel_path = f"products/{filename}"
-    abs_path = os.path.join(settings.MEDIA_DIR, rel_path)
+    abs_path = os.path.join(settings.resolved_media_dir(), rel_path)
     os.makedirs(os.path.dirname(abs_path), exist_ok=True)
     with open(abs_path, "wb") as f:
         f.write(body)
@@ -155,7 +173,7 @@ def delete_media_if_unreferenced(cur, url: str) -> bool:
     if _refs_in_use(media_ref_counts(cur, url)):
         return False  # still used elsewhere → keep the file
 
-    abs_path = os.path.join(settings.MEDIA_DIR, row["storage_path"])
+    abs_path = os.path.join(settings.resolved_media_dir(), row["storage_path"])
     if os.path.exists(abs_path):
         try:
             os.remove(abs_path)
@@ -183,6 +201,8 @@ def list_media(
     page: int = Query(1, ge=1),
     per_page: int = Query(24, ge=1, le=100),
     search: Optional[str] = None,
+    mime_type: Optional[str] = None,
+    category: str = Query("all", pattern="^(all|products|other)$"),
     usage: str = Query("all", pattern="^(all|used|unused|missing)$"),
     sort: str = Query("created_at", pattern="^(created_at|filename|size_bytes|mime_type|width|height|usage_count)$"),
     order: str = Query("desc", pattern="^(asc|desc)$"),
@@ -192,10 +212,13 @@ def list_media(
     try:
         # Usage spans every registry storing a media URL (product galleries +
         # homepage slider), so a slide image is never listed as "unused".
-        conds, params = ["1=1"], []
+        conds, params = [_category_sql(category)], []
         if search:
             conds.append("m.filename ILIKE %s")
             params.append(f"%{search}%")
+        if mime_type:
+            conds.append("m.mime_type = %s")
+            params.append(mime_type)
         if usage == "used":
             conds.append(f"{USAGE_EXPR} > 0")
         elif usage == "unused":
@@ -214,7 +237,9 @@ def list_media(
                     "width": "m.width", "height": "m.height",
                     "usage_count": USAGE_EXPR}[sort]
         cur.execute(
-            f"""SELECT m.*, {USAGE_EXPR} AS usage_count
+            f"""SELECT m.*, {USAGE_EXPR} AS usage_count,
+                       {PRODUCT_USAGE_EXPR} AS product_usage_count,
+                       {SLIDE_USAGE_EXPR} AS slide_usage_count
                 {base_sql}
                 ORDER BY {sort_col} {direction}, m.id DESC
                 LIMIT %s OFFSET %s""",
@@ -224,12 +249,12 @@ def list_media(
         # Compute status: USED / UNUSED / MISSING_FILE
         for item in items:
             if item["usage_count"] > 0:
-                if os.path.exists(os.path.join(settings.MEDIA_DIR, item["storage_path"])):
+                if os.path.exists(os.path.join(settings.resolved_media_dir(), item["storage_path"])):
                     item["status"] = "used"
                 else:
                     item["status"] = "missing"
             else:
-                if os.path.exists(os.path.join(settings.MEDIA_DIR, item["storage_path"])):
+                if os.path.exists(os.path.join(settings.resolved_media_dir(), item["storage_path"])):
                     item["status"] = "unused"
                 else:
                     item["status"] = "missing"
@@ -254,8 +279,24 @@ def media_stats(user: dict = Depends(require_admin)):
                           OR EXISTS (SELECT 1 FROM homepage_slides hs WHERE hs.image=m.url)""")
         used = cur.fetchone()["used"]
 
+        cur.execute(
+            """SELECT COUNT(*) AS c FROM media_files m
+               WHERE EXISTS (SELECT 1 FROM product_images pi WHERE pi.url = m.url)"""
+        )
+        category_products = cur.fetchone()["c"]
+        cur.execute(
+            """SELECT COUNT(*) AS c FROM media_files m
+               WHERE NOT EXISTS (
+                     SELECT 1 FROM product_images pi WHERE pi.url = m.url)"""
+        )
+        category_other = cur.fetchone()["c"]
+
+        from app.services.media_lifecycle import preview_orphan_cleanup
+
+        cleanup_preview = preview_orphan_cleanup(cur)
+
         orphaned_count, orphaned_size = 0, 0
-        products_dir = os.path.join(settings.MEDIA_DIR, "products")
+        products_dir = os.path.join(settings.resolved_media_dir(), "products")
         if os.path.isdir(products_dir):
             cur.execute("SELECT storage_path FROM media_files")
             known = {r["storage_path"] for r in cur.fetchall()}
@@ -268,9 +309,18 @@ def media_stats(user: dict = Depends(require_admin)):
                     except OSError:
                         pass
 
-        return {"total": row["total"], "total_size": int(row["total_size"]),
-                "used": used, "unused": row["total"] - used,
-                "orphaned": orphaned_count, "orphaned_size": orphaned_size}
+        return {
+            "total": row["total"],
+            "total_size": int(row["total_size"]),
+            "used": used,
+            "unused": row["total"] - used,
+            "category_products": category_products,
+            "category_other": category_other,
+            "cleanup_candidates": cleanup_preview["count"],
+            "cleanup_candidates_size": cleanup_preview["total_size"],
+            "orphaned": orphaned_count,
+            "orphaned_size": orphaned_size,
+        }
     finally:
         conn.close()
 
@@ -284,9 +334,9 @@ def scan_storage(user: dict = Depends(require_admin)):
         known = {r["storage_path"] for r in cur.fetchall()}
         missing_on_disk, orphans = [], []
         for path in known:
-            if not os.path.exists(os.path.join(settings.MEDIA_DIR, path)):
+            if not os.path.exists(os.path.join(settings.resolved_media_dir(), path)):
                 missing_on_disk.append(path)
-        products_dir = os.path.join(settings.MEDIA_DIR, "products")
+        products_dir = os.path.join(settings.resolved_media_dir(), "products")
         if os.path.isdir(products_dir):
             for fn in sorted(os.listdir(products_dir)):
                 rel = f"products/{fn}"
@@ -337,7 +387,7 @@ def delete_media(media_id: int, user: dict = Depends(require_admin)):
         if _refs_in_use(counts):
             raise HTTPException(409, _in_use_message(counts))
 
-        abs_path = os.path.join(settings.MEDIA_DIR, m["storage_path"])
+        abs_path = os.path.join(settings.resolved_media_dir(), m["storage_path"])
         if os.path.exists(abs_path):
             try:
                 os.remove(abs_path)
@@ -349,54 +399,44 @@ def delete_media(media_id: int, user: dict = Depends(require_admin)):
         conn.close()
 
 
+@router.get("/media/cleanup-unused/preview")
+def cleanup_unused_media_preview(user: dict = Depends(require_admin)):
+    """Preview orphan media eligible for manual cleanup (no deletions)."""
+    conn, cur = admin_cursor()
+    try:
+        from app.services.media_lifecycle import preview_orphan_cleanup
+
+        preview = preview_orphan_cleanup(cur)
+        return {"ok": True, **preview}
+    finally:
+        conn.close()
+
+
 @router.post("/media/cleanup-unused")
 def cleanup_unused_media(user: dict = Depends(require_admin)):
-    """Delete all media_files that have ZERO product_image references.
+    """Delete media with no product_images and no homepage_slides references.
 
-    Workflow:
-    1. Identify unreferenced media (no product_images row with matching URL).
-    2. Delete physical file if it exists.
-    3. Delete the media_files DB row.
-
-    Returns stats about what was deleted.
+    Re-checks each row before delete; runs in batches. Skips temp/partial files.
     """
     conn, cur = admin_cursor()
     try:
-        cur.execute(
-            """SELECT mf.id, mf.storage_path, mf.url, mf.filename
-               FROM media_files mf
-               WHERE NOT EXISTS (
-                   SELECT 1 FROM product_images pi WHERE pi.url = mf.url
-               )
-                 AND NOT EXISTS (
-                   SELECT 1 FROM homepage_slides hs WHERE hs.image = mf.url
-               )"""
+        from app.services.media_lifecycle import (
+            execute_orphan_cleanup,
+            preview_orphan_cleanup,
         )
-        rows = cur.fetchall()
-        deleted_count = 0
-        deleted_size = 0
-        errors = []
 
-        for row in rows:
-            media_id = row["id"]
-            storage_path = row["storage_path"]
-            abs_path = os.path.join(settings.MEDIA_DIR, storage_path)
-            if os.path.exists(abs_path):
-                try:
-                    deleted_size += os.path.getsize(abs_path)
-                    os.remove(abs_path)
-                except OSError as e:
-                    errors.append(f"{storage_path}: {e}")
-                    continue
-            cur.execute("DELETE FROM media_files WHERE id=%s", (media_id,))
-            deleted_count += 1
-
-        return {
-            "ok": True,
-            "deleted": deleted_count,
-            "deleted_size": deleted_size,
-            "errors": errors,
-        }
+        preview = preview_orphan_cleanup(cur)
+        if preview["count"] == 0:
+            return {
+                "ok": True,
+                "deleted": 0,
+                "deleted_size": 0,
+                "skipped": 0,
+                "errors": [],
+                "message": "Немає медіа без привʼязки для видалення",
+            }
+        result = execute_orphan_cleanup(cur, batch_size=100)
+        return {"ok": True, **result}
     finally:
         conn.close()
 
@@ -426,7 +466,7 @@ def bulk_delete_media(body: MediaBulkDelete, user: dict = Depends(require_admin)
                 skipped += 1
                 errors.append(f"ID {mid}: використовується у {_in_use_where(counts)}")
                 continue
-            abs_path = os.path.join(settings.MEDIA_DIR, m["storage_path"])
+            abs_path = os.path.join(settings.resolved_media_dir(), m["storage_path"])
             if os.path.exists(abs_path):
                 try:
                     os.remove(abs_path)

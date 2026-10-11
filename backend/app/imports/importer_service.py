@@ -439,10 +439,15 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
             if sup_row:
                 if sup_row[0]:
                     sup_config = json.loads(sup_row[0])
-                    image_storage_mode = sup_config.get("image_storage_mode", "supplier_url")
+                    image_storage_mode = sup_config.get(
+                        "image_storage_mode", "supplier_url"
+                    )
                 supplier_enabled = bool(sup_row[1])
         except Exception:
             pass
+        from app.services.image_storage_mode import effective_image_storage_mode
+
+        image_storage_mode = effective_image_storage_mode(image_storage_mode)
 
         # When the supplier is disabled, force all products to out-of-stock
         # so the storefront never shows them as available.

@@ -320,6 +320,11 @@ def build_parser() -> argparse.ArgumentParser:
         "pipeline-worker-shutdown",
         help="Mark in-flight pipeline interrupted on worker SIGTERM.",
     )
+    from app.commands import migrate_product_images as mpi
+    from app.commands import cleanup_orphan_media as com
+
+    mpi.add_cli_subparser(sub)
+    com.add_cli_subparser(sub)
     return parser
 
 
@@ -350,6 +355,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.command == "pipeline-worker-shutdown":
         return pipeline_worker_shutdown()
+    if args.command == "migrate-product-images":
+        from app.commands import migrate_product_images as mpi
+
+        return mpi.run_cli(args)
+    if args.command == "cleanup-orphan-media":
+        from app.commands import cleanup_orphan_media as com
+
+        return com.run_cli(args)
     parser.print_help()
     return 2
 

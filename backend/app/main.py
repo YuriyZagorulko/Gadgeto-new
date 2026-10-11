@@ -39,7 +39,10 @@ mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("image/avif", ".avif")
 mimetypes.add_type("image/svg+xml", ".svg")
 
-media_dir = config.settings.MEDIA_DIR
+from app.services.product_image_storage import validate_storage_at_startup
+
+validate_storage_at_startup()
+media_dir = config.settings.resolved_media_dir()
 os.makedirs(media_dir, exist_ok=True)
 app.mount("/media", StaticFiles(directory=media_dir), name="media")
 

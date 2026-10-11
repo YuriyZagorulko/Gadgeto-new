@@ -1,0 +1,488 @@
+"""Product image local storage service tests (no real supplier HTTP)."""
+
+from __future__ import annotations
+
+import io
+import os
+import threading
+from unittest.mock import MagicMock
+
+import pytest
+import requests
+
+from app.core.config import Settings, get_settings
+from app.imports.import_runner import ImportRunner
+from app.services import product_image_storage as pis
+from app.services.product_image_storage import (
+    FetchFailure,
+    StoredImage,
+    detect_mime,
+    download_and_store,
+    validate_remote_url,
+)
+
+
+# Minimal 1x1 PNG
+PNG_1X1 = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
+    b"\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde"
+    b"\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00\x01\x01\x01\x00"
+    b"\x18\xdd\x8d\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+
+
+class FakeMediaCursor:
+    def __init__(self):
+        self.media: dict[int, dict] = {}
+        self.failures: list[dict] = []
+        self._next = 1
+        self._pending = None
+
+    def execute(self, sql, params=None):
+        s = " ".join(sql.split()).upper()
+        if "FROM MEDIA_FILES WHERE SOURCE_URL" in s:
+            url = params[0]
+            for row in self.media.values():
+                if row.get("source_url") == url:
+                    self._pending = row
+                    return
+            self._pending = None
+        elif "FROM MEDIA_FILES WHERE SHA256" in s:
+            h = params[0]
+            for row in self.media.values():
+                if row.get("sha256") == h:
+                    self._pending = row
+                    return
+            self._pending = None
+        elif "INSERT INTO MEDIA_FILES" in s:
+            (
+                filename,
+                storage_path,
+                url,
+                mime,
+                size,
+                width,
+                height,
+                sha256,
+                source_url,
+            ) = params
+            mid = self._next
+            self._next += 1
+            self.media[mid] = {
+                "id": mid,
+                "filename": filename,
+                "storage_path": storage_path,
+                "url": url,
+                "mime_type": mime,
+                "size_bytes": size,
+                "width": width,
+                "height": height,
+                "sha256": sha256,
+                "source_url": source_url,
+            }
+            self._pending = {"id": mid}
+        elif "UPDATE MEDIA_FILES SET SOURCE_URL" in s:
+            mid, src = params[1], params[0]
+            if mid in self.media and not self.media[mid].get("source_url"):
+                self.media[mid]["source_url"] = src
+            self._pending = None
+        elif "INSERT INTO PRODUCT_IMAGE_FETCH_FAILURES" in s:
+            self.failures.append({"params": params})
+            self._pending = None
+        elif "DELETE FROM PRODUCT_IMAGE_FETCH_FAILURES" in s:
+            self._pending = None
+        else:
+            self._pending = None
+
+    def fetchone(self):
+        return self._pending
+
+
+@pytest.fixture
+def media_root(tmp_path, monkeypatch):
+    root = tmp_path / "media"
+    root.mkdir()
+    root_str = str(root)
+    monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_MODE", "local")
+    monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_PATH", root_str)
+    monkeypatch.setenv("MEDIA_DIR", root_str)
+    get_settings.cache_clear()
+    from app.core import config
+
+    fresh = get_settings()
+    monkeypatch.setattr(config, "settings", fresh)
+    monkeypatch.setattr(pis, "settings", fresh)
+    yield root
+    get_settings.cache_clear()
+
+
+def _mock_response(body: bytes, status=200, url=None):
+    resp = MagicMock()
+    resp.status_code = status
+    resp.url = url or "https://cdn.example.com/a.png"
+    resp.close = MagicMock()
+
+    def iter_content(chunk_size=65536):
+        yield body
+
+    resp.iter_content = iter_content
+    return resp
+
+
+def test_detect_mime_png():
+    assert detect_mime(PNG_1X1[:32]) == "image/png"
+
+
+def test_ssrf_blocks_localhost():
+    assert validate_remote_url("http://127.0.0.1/x.jpg") is not None
+    assert validate_remote_url("http://localhost/x.jpg") is not None
+
+
+def test_successful_download_and_store(media_root, monkeypatch):
+    cur = FakeMediaCursor()
+    url = "https://cdn.example.com/product.png"
+
+    def http_get(u, timeout, stream):
+        assert u == url
+        return _mock_response(PNG_1X1, url=url)
+
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+    out = download_and_store(url, cur, http_get=http_get)
+    assert isinstance(out, StoredImage)
+    assert out.url.startswith("/media/products/")
+    path = media_root / out.storage_path
+    assert path.is_file()
+    assert path.read_bytes() == PNG_1X1
+
+
+def test_reimport_same_url_no_duplicate_file(media_root, monkeypatch):
+    cur = FakeMediaCursor()
+    url = "https://cdn.example.com/dup.png"
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+
+    def http_get(u, timeout, stream):
+        return _mock_response(PNG_1X1, url=u)
+
+    first = download_and_store(url, cur, http_get=http_get)
+    second = download_and_store(url, cur, http_get=http_get)
+    assert isinstance(first, StoredImage)
+    assert isinstance(second, StoredImage)
+    assert first.media_id == second.media_id
+    assert len(list((media_root / "products").glob("*.png"))) == 1
+
+
+def test_http_404_is_permanent(media_root, monkeypatch):
+    cur = FakeMediaCursor()
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+
+    def http_get(u, timeout, stream):
+        return _mock_response(b"", status=404, url=u)
+
+    out = download_and_store("https://cdn.example.com/missing.png", cur, http_get=http_get)
+    assert isinstance(out, FetchFailure)
+    assert out.code == "http_404"
+
+
+def test_invalid_magic_rejected(media_root, monkeypatch):
+    cur = FakeMediaCursor()
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+
+    def http_get(u, timeout, stream):
+        return _mock_response(b"not-an-image", url=u)
+
+    out = download_and_store("https://cdn.example.com/bad.bin", cur, http_get=http_get)
+    assert isinstance(out, FetchFailure)
+    assert out.code == "invalid_format"
+    assert not list((media_root / "products").glob("*"))
+
+
+def test_partial_file_not_left_as_final(media_root, monkeypatch):
+    cur = FakeMediaCursor()
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+
+    class HugeBody:
+        def iter_content(self, chunk_size=65536):
+            yield b"\x89PNG\r\n\x1a\n"
+            yield b"x" * (pis.MAX_BYTES + 1)
+
+    resp = MagicMock()
+    resp.status_code = 200
+    resp.url = "https://cdn.example.com/huge.png"
+    resp.iter_content = HugeBody().iter_content
+    resp.close = MagicMock()
+
+    out = download_and_store(
+        "https://cdn.example.com/huge.png",
+        cur,
+        http_get=lambda u, timeout, stream: resp,
+    )
+    assert isinstance(out, FetchFailure)
+    assert out.code == "too_large"
+    products = media_root / "products"
+    assert not any(p.suffix == ".png" and not p.name.startswith(".") for p in products.iterdir())
+
+
+def test_disk_write_error_handled(media_root, monkeypatch):
+    cur = FakeMediaCursor()
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+    real_open = open
+
+    def fail_open(path, mode="r", *a, **kw):
+        if str(path).endswith(".part") and "w" in mode:
+            raise OSError(28, "No space left on device")
+        return real_open(path, mode, *a, **kw)
+
+    monkeypatch.setattr("builtins.open", fail_open)
+
+    def http_get(u, timeout, stream):
+        return _mock_response(PNG_1X1, url=u)
+
+    out = download_and_store("https://cdn.example.com/x.png", cur, http_get=http_get)
+    assert isinstance(out, FetchFailure)
+    assert out.code == "disk_error"
+
+
+def test_parallel_downloads_same_url(media_root, monkeypatch):
+    cur = FakeMediaCursor()
+    url = "https://cdn.example.com/parallel.png"
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+    calls = {"n": 0}
+    lock = threading.Lock()
+
+    def http_get(u, timeout, stream):
+        with lock:
+            calls["n"] += 1
+        return _mock_response(PNG_1X1, url=u)
+
+    results = []
+
+    def worker():
+        results.append(download_and_store(url, cur, http_get=http_get))
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    stored = [r for r in results if isinstance(r, StoredImage)]
+    assert len(stored) >= 1
+    assert len(list((media_root / "products").glob("*.png"))) == 1
+
+
+def test_import_preserves_local_without_path_via_media_source(monkeypatch):
+    """Legacy row: local url + media_id, path NULL, source only on media_files."""
+    feed = "https://cdn.example.com/legacy.jpg"
+    existing = [
+        {
+            "id": 10,
+            "url": "/media/products/deadbeef.jpg",
+            "path": None,
+            "media_id": 5,
+            "media_source_url": feed,
+            "sort_order": 0,
+            "is_supplier_image": True,
+            "is_suppressed": False,
+        }
+    ]
+
+    class Cur:
+        def __init__(self):
+            self.rows = list(existing)
+            self._pending = []
+            self.deleted = False
+
+        def execute(self, sql, params=None):
+            s = " ".join(sql.split()).upper()
+            if "FROM PRODUCT_IMAGES" in s and "SELECT" in s and "PATH" in s:
+                self._pending = list(self.rows)
+            elif "DELETE FROM PRODUCT_IMAGES" in s:
+                ids = set(params[0]) if params and params[0] else set()
+                if ids:
+                    self.deleted = True
+                    self.rows = [r for r in self.rows if r["id"] not in ids]
+            elif "UPDATE PRODUCT_IMAGES SET URL=" in s:
+                url, media_id, path, rid = params
+                for r in self.rows:
+                    if r["id"] == rid:
+                        r.update(url=url, media_id=media_id, path=path)
+            elif "UPDATE PRODUCT_IMAGES SET PATH=" in s:
+                path, rid = params
+                for r in self.rows:
+                    if r["id"] == rid:
+                        r["path"] = path
+            elif "SELECT COUNT(*)" in s:
+                self._pending = [{"cnt": 1}]
+            elif "UPDATE PRODUCT_IMAGES SET IS_PRIMARY" in s:
+                pass
+            elif "UPDATE PRODUCT_IMAGES SET SUPPLIER_SORT_ORDER" in s:
+                pass
+            elif "INSERT INTO PRODUCT_IMAGES" in s:
+                pass
+            else:
+                self._pending = []
+
+        def fetchone(self):
+            if self._pending:
+                r = self._pending[0]
+                self._pending = self._pending[1:]
+                return r
+            return None
+
+        def fetchall(self):
+            out = list(self._pending)
+            self._pending = []
+            return out
+
+    cur = Cur()
+    monkeypatch.setattr(
+        "app.imports.image_helper.download_supplier_image",
+        lambda *a, **k: None,
+    )
+    ImportRunner(supplier_id=1, supplier_code="t", image_storage_mode="local")._upsert_images(
+        cur, 1, [feed]
+    )
+    assert cur.rows[0]["url"].startswith("/media/")
+    assert cur.rows[0]["media_id"] == 5
+    assert not cur.deleted
+    assert len(cur.rows) == 1
+
+
+def test_import_preserves_local_when_download_fails(monkeypatch):
+    """Transient supplier outage must not replace a working local image row."""
+
+    class Row:
+        def __init__(self, **kw):
+            self._d = kw
+
+        def __getitem__(self, k):
+            return self._d[k]
+
+        def get(self, k, default=None):
+            return self._d.get(k, default)
+
+    feed = "https://cdn.example.com/orig.jpg"
+    existing = [
+        {
+            "id": 10,
+            "url": "/media/products/abc.jpg",
+            "path": feed,
+            "media_id": 5,
+            "sort_order": 0,
+            "is_supplier_image": True,
+            "is_suppressed": False,
+        }
+    ]
+
+    class Cur:
+        def __init__(self):
+            self.rows = list(existing)
+            self._pending = []
+
+        def execute(self, sql, params=None):
+            s = " ".join(sql.split()).upper()
+            if "FROM PRODUCT_IMAGES" in s and "SELECT" in s and "PATH" in s:
+                self._pending = list(self.rows)
+            elif "DELETE FROM PRODUCT_IMAGES" in s:
+                pass
+            elif "UPDATE PRODUCT_IMAGES SET URL=" in s:
+                pass
+            elif "INSERT INTO PRODUCT_IMAGES" in s:
+                pass
+            elif "SELECT COUNT(*)" in s:
+                self._pending = [{"cnt": 1}]
+            elif "UPDATE PRODUCT_IMAGES SET IS_PRIMARY" in s:
+                pass
+            elif "UPDATE PRODUCT_IMAGES SET SUPPLIER_SORT_ORDER" in s:
+                pass
+            else:
+                self._pending = []
+
+        def fetchone(self):
+            if self._pending:
+                r = self._pending[0]
+                self._pending = self._pending[1:]
+                return r
+            return None
+
+        def fetchall(self):
+            out = list(self._pending)
+            self._pending = []
+            return out
+
+    cur = Cur()
+    monkeypatch.setattr(
+        "app.imports.image_helper.download_supplier_image",
+        lambda *a, **k: None,
+    )
+    runner = ImportRunner(
+        supplier_id=1, supplier_code="t", image_storage_mode="local"
+    )
+    runner._upsert_images(cur, 1, [feed])
+    assert cur.rows[0]["url"] == "/media/products/abc.jpg"
+    assert cur.rows[0]["media_id"] == 5
+
+
+def test_import_records_failure_on_download_error(media_root, monkeypatch):
+    """Failed fetch should be recorded when product_id is supplied."""
+    from app.services.product_image_storage import download_and_store, FetchFailure
+
+    recorded = []
+
+    class Cur:
+        def execute(self, sql, params=None):
+            if "PRODUCT_IMAGE_FETCH_FAILURES" in " ".join(sql.split()).upper():
+                recorded.append(params)
+
+        def fetchone(self):
+            return None
+
+        def fetchall(self):
+            return []
+
+    monkeypatch.setattr(
+        "app.services.product_image_storage.validate_remote_url",
+        lambda u: None,
+    )
+
+    def boom(u, timeout, stream):
+        raise requests.exceptions.ConnectionError("offline")
+
+    out = download_and_store(
+        "https://cdn.example.com/x.png",
+        Cur(),
+        product_id=42,
+        http_get=boom,
+    )
+    assert isinstance(out, FetchFailure)
+    assert recorded, "expected product_image_fetch_failures INSERT"
+
+
+def test_effective_mode_global_local(monkeypatch):
+    monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_MODE", "local")
+    get_settings.cache_clear()
+    from app.core import config
+    from app.services import image_storage_mode as ism
+    from app.services.image_storage_mode import effective_image_storage_mode
+
+    fresh = get_settings()
+    monkeypatch.setattr(config, "settings", fresh)
+    monkeypatch.setattr(ism, "settings", fresh)
+    assert effective_image_storage_mode("supplier_url") == "local"
+    get_settings.cache_clear()
+
+
+def test_homepage_still_requires_image_url():
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[1] / "app/api/v1/homepage.py"
+    text = src.read_text(encoding="utf-8")
+    assert "NULLIF(BTRIM(i.url), '') IS NOT NULL" in text
+
+
+def test_local_media_url_compatible_with_storefront_rewrite():
+    """Local images use /media/... which Next.js rewrites to the backend."""
+    from pathlib import Path
+
+    cfg = Path(__file__).resolve().parents[2] / "frontend/next.config.js"
+    text = cfg.read_text(encoding="utf-8")
+    assert "/media/:path*" in text

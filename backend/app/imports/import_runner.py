@@ -86,6 +86,34 @@ def _manual_flags(cur) -> set:
         return set()
 
 
+def _supplier_source_key(row, default=None):
+    """Normalized supplier URL for matching (``path`` or ``media_files.source_url``)."""
+    path = _row_get(row, "path")
+    if path and str(path).strip():
+        return str(path).strip()
+    src = _row_get(row, "media_source_url")
+    if src and str(src).strip():
+        return str(src).strip()
+    return default
+
+
+def _is_local_image_row(row) -> bool:
+    if _row_get(row, "media_id"):
+        return True
+    url = (_row_get(row, "url") or "").strip()
+    return url.startswith("/media/")
+
+
+def _would_downgrade_local_row(row, stored_url, media_id) -> bool:
+    """True if applying (stored_url, media_id) would replace a working local image."""
+    if not _is_local_image_row(row):
+        return False
+    if media_id is not None:
+        return False
+    su = (stored_url or "").strip()
+    return su.startswith("http://") or su.startswith("https://")
+
+
 def _row_get(row, key, default=None):
     """Read a column from a cursor row (dict- or sequence-cursor safe)."""
     if row is None:
@@ -1151,7 +1179,7 @@ class ImportRunner:
                 (product_id, a_id, av_id, attr_value),
             )
 
-    def _resolve_supplier_image(self, cur, feed_url):
+    def _resolve_supplier_image(self, cur, feed_url, existing_row=None, product_id=None):
         """Resolve one feed image URL to (stored_url, media_id).
 
         The feed URL is first run through ``_normalize_supplier_image_url`` so a
@@ -1162,18 +1190,61 @@ class ImportRunner:
         sha256, so re-importing the same picture yields the SAME media_id —
         that is the stable identity used to keep image rows across imports.
         In "supplier_url" mode the feed URL is stored as-is (media_id None).
+
+        When local download fails transiently, an existing local row (matched
+        supplier image with ``media_id``) is preserved instead of reverting to
+        the supplier URL or clearing the gallery entry.
         """
         feed_url = _normalize_supplier_image_url(feed_url)
         if self.image_storage_mode == "local" and (
             feed_url.startswith("http://") or feed_url.startswith("https://")
         ):
             from app.imports.image_helper import download_supplier_image
-            result = download_supplier_image(feed_url, cur)
+            from app.services.product_image_storage import (
+                local_public_url_exists,
+                lookup_by_source_url,
+                stored_image_from_media_id,
+            )
+
+            # Re-import: product already linked to a usable local file → no HTTP.
+            if existing_row:
+                mid = _row_get(existing_row, "media_id")
+                if mid:
+                    reused = stored_image_from_media_id(cur, mid)
+                    if reused:
+                        return reused.url, reused.media_id
+                elif _is_local_image_row(existing_row):
+                    url = _row_get(existing_row, "url")
+                    if local_public_url_exists(url):
+                        return url, None
+
+            cached = lookup_by_source_url(cur, feed_url)
+            if cached:
+                return cached.url, cached.media_id
+
+            result = download_supplier_image(
+                feed_url, cur, product_id=product_id
+            )
             if result:
                 return result["url"], result["media_id"]
+            if existing_row and _is_local_image_row(existing_row):
+                mid = _row_get(existing_row, "media_id")
+                if mid and stored_image_from_media_id(cur, mid):
+                    self.warnings.append(
+                        f"Не вдалося оновити зображення, залишаю локальну копію: {feed_url}"
+                    )
+                    return (
+                        _row_get(existing_row, "url"),
+                        mid,
+                    )
+                url = _row_get(existing_row, "url")
+                if local_public_url_exists(url):
+                    self.warnings.append(
+                        f"Не вдалося оновити зображення, залишаю локальну копію: {feed_url}"
+                    )
+                    return url, mid
             self.warnings.append(f"Не вдалося завантажити зображення: {feed_url}")
-            # Fall back to storing the supplier URL so the product
-            # still has an image reference
+            # First import only: keep supplier URL until a local copy exists.
         return feed_url, None
 
     def _upsert_images(self, cur, product_id, images):
@@ -1201,30 +1272,53 @@ class ImportRunner:
         urls_to_import = []
         for img_url in images:
             if img_url and img_url.strip():
-                urls_to_import.append(img_url.strip())
+                urls_to_import.append(_normalize_supplier_image_url(img_url.strip()))
 
         if not urls_to_import:
             return
 
-        # Step 1: resolve feed URLs -> (stored_url, media_id) so identity is
-        # established before anything is inserted or deleted.
-        resolved = []
-        for feed_url in urls_to_import:
-            stored_url, media_id = self._resolve_supplier_image(cur, feed_url)
-            resolved.append((feed_url, stored_url, media_id))
-
-        # Step 2: load current rows once. Manual rows are only used to compute
-        # the next free sort_order; they are never matched or deleted.
+        # Step 1: load current rows once (needed to preserve local copies on
+        # transient download failures).
         cur.execute(
-            "SELECT id, url, media_id, sort_order, is_supplier_image, "
-            "is_suppressed FROM product_images WHERE product_id=%s "
-            "ORDER BY sort_order, id",
+            """SELECT pi.id, pi.url, pi.path, pi.media_id, pi.sort_order,
+                      pi.is_supplier_image, pi.is_suppressed,
+                      mf.source_url AS media_source_url
+               FROM product_images pi
+               LEFT JOIN media_files mf ON mf.id = pi.media_id
+               WHERE pi.product_id = %s
+               ORDER BY pi.sort_order, pi.id""",
             (product_id,),
         )
         existing = cur.fetchall()
 
         by_media = {}
         by_url = {}
+        by_source = {}
+        for row in existing:
+            if _row_get(row, "is_supplier_image"):
+                media_id = _row_get(row, "media_id")
+                if media_id is not None:
+                    by_media.setdefault(media_id, row)
+                by_url.setdefault(_row_get(row, "url"), row)
+                src = _supplier_source_key(row)
+                if src:
+                    by_source.setdefault(src, row)
+
+        # Step 2: resolve feed URLs -> (stored_url, media_id).
+        resolved = []
+        for feed_url in urls_to_import:
+            existing_row = (
+                by_source.get(feed_url)
+                or by_url.get(feed_url)
+            )
+            stored_url, media_id = self._resolve_supplier_image(
+                cur, feed_url, existing_row=existing_row, product_id=product_id
+            )
+            resolved.append((feed_url, stored_url, media_id))
+
+        by_media = {}
+        by_url = {}
+        by_source = {}
         max_sort = -1
         for row in existing:
             sort_order = _row_get(row, "sort_order")
@@ -1236,7 +1330,11 @@ class ImportRunner:
             if media_id is not None:
                 by_media.setdefault(media_id, row)
             by_url.setdefault(_row_get(row, "url"), row)
+            src = _supplier_source_key(row)
+            if src:
+                by_source.setdefault(src, row)
 
+        feed_url_set = set(urls_to_import)
         matched_ids = set()
         to_insert = []
         # Track feed position for each matched supplier row so we can write
@@ -1250,6 +1348,8 @@ class ImportRunner:
                 row = by_url.get(stored_url)
             if row is None:
                 row = by_url.get(feed_url)
+            if row is None:
+                row = by_source.get(feed_url)
             if row is not None and _row_get(row, "id") in matched_ids:
                 row = None  # duplicate feed entry -> reuse one matched row
 
@@ -1259,40 +1359,56 @@ class ImportRunner:
                 supplier_positions[rid] = feed_idx
                 # sort_order / is_suppressed / is_primary stay untouched:
                 # they belong to the admin's manual edits.
+                if _would_downgrade_local_row(row, stored_url, media_id):
+                    if _row_get(row, "path") != feed_url:
+                        cur.execute(
+                            "UPDATE product_images SET path=%s, updated_at=NOW() "
+                            "WHERE id=%s",
+                            (feed_url, rid),
+                        )
+                    continue
                 if (_row_get(row, "url") != stored_url
-                        or _row_get(row, "media_id") != media_id):
+                        or _row_get(row, "media_id") != media_id
+                        or _row_get(row, "path") != feed_url):
                     cur.execute(
-                        "UPDATE product_images SET url=%s, media_id=%s, "
+                        "UPDATE product_images SET url=%s, media_id=%s, path=%s, "
                         "updated_at=NOW() WHERE id=%s",
-                        (stored_url, media_id, rid),
+                        (stored_url, media_id, feed_url, rid),
                     )
             else:
-                to_insert.append((stored_url, media_id))
+                to_insert.append((stored_url, media_id, feed_url))
 
         # Step 3: remove ONLY the supplier images that vanished from the feed
         # (existing removal semantics). Manual rows are never touched and the
         # surviving rows keep their sort_order, so nothing gets reshuffled.
-        vanished_ids = [
-            _row_get(row, "id") for row in existing
-            if _row_get(row, "is_supplier_image")
-            and _row_get(row, "id") not in matched_ids
-        ]
-        cur.execute(
-            "DELETE FROM product_images WHERE id = ANY(%s)",
-            (vanished_ids,),
-        )
+        vanished_ids = []
+        for row in existing:
+            if not _row_get(row, "is_supplier_image"):
+                continue
+            if _row_get(row, "id") in matched_ids:
+                continue
+            src = _supplier_source_key(row)
+            if src and src in feed_url_set:
+                # Still listed in the feed (e.g. legacy row without path) — keep.
+                continue
+            vanished_ids.append(_row_get(row, "id"))
+        if vanished_ids:
+            cur.execute(
+                "DELETE FROM product_images WHERE id = ANY(%s)",
+                (vanished_ids,),
+            )
 
         # Step 4: append the new feed images after the current last position.
         next_sort = max_sort + 1
         # supplier_sort_order: position in the current feed (0‑based) for the
         # "Reset to supplier" action, set only for supplier images.
-        for pos, (stored_url, media_id) in enumerate(to_insert):
+        for pos, (stored_url, media_id, source_url) in enumerate(to_insert):
             cur.execute(
-                """INSERT INTO product_images (product_id, url, media_id, is_primary,
+                """INSERT INTO product_images (product_id, url, path, media_id, is_primary,
                                                sort_order, is_supplier_image, is_suppressed,
                                                supplier_sort_order, created_at, updated_at)
-                   VALUES (%s,%s,%s,FALSE,%s,TRUE,FALSE,%s,NOW(),NOW())""",
-                (product_id, stored_url, media_id, next_sort, pos),
+                   VALUES (%s,%s,%s,%s,FALSE,%s,TRUE,FALSE,%s,NOW(),NOW())""",
+                (product_id, stored_url, source_url, media_id, next_sort, pos),
             )
             next_sort += 1
 

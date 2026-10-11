@@ -406,8 +406,11 @@ def _load_image_storage_mode(cur) -> str:
         row = cur.fetchone()
         raw = _row_value(row, "config_json")
         if raw:
-            return (json.loads(raw) or {}).get(
-                "image_storage_mode", "supplier_url")
+            from app.services.image_storage_mode import effective_image_storage_mode
+
+            return effective_image_storage_mode(
+                (json.loads(raw) or {}).get("image_storage_mode", "supplier_url")
+            )
     except Exception:
         pass
     return "supplier_url"
