@@ -1,21 +1,32 @@
 #!/usr/bin/env bash
-# Replace local development database `gadgeto` with a fresh copy from production.
+# Restore a fresh copy of production into the local test database `gadgeto_test`.
 # Production: read-only pg_dump streamed to a local temp file (never stored on server).
 #
-# Setup (once): set GADGETO_PROD_SSH in the repo root .env (see .env.example).
+# Local target: the EXISTING `gadgeto_test` database (owned by the `gadgeto_test`
+# role). The restore replaces its CONTENTS by dropping and recreating the public
+# schema — it never drops/recreates the database, so it needs NO SUPERUSER and NO
+# CREATEDB. The connecting role only needs to OWN `gadgeto_test` (which is what
+# lets it reset the public schema). Credentials come from TEST_DATABASE_URL.
+#
+# Setup (once): set GADGETO_PROD_SSH in the repo root .env (see .env.example),
+# and set TEST_DATABASE_URL=postgresql+asyncpg://gadgeto_test:gadgeto_test@localhost:5432/gadgeto_test
+# SSH auth: by default uses BatchMode (non-interactive, key-based). If you log in
+# with a password, set GADGETO_SYNC_SSH_INTERACTIVE=yes — you will be prompted
+# twice (verify + pg_dump). Prefer: ssh-copy-id to avoid passwords in scripts.
 #
 # Run:
 #   GADGETO_SYNC_CONFIRM=yes ./scripts/sync-production-db.sh
 #   # or:  ./scripts/sync-production-db.sh --yes
 #
-# Uses DATABASE_URL from the repo root .env (same as local backend/docker dev).
+# Uses TEST_DATABASE_URL from the repo root .env (see .env.example). The role in
+# that URL must own the local `gadgeto_test` database.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCAL_ENV="${GADGETO_LOCAL_ENV:-$ROOT/.env}"
 
-PROD_HOST=146.158.30.138
+PROD_HOST=192.168.1.107
 PROD_VOL=a9c6lsvaa2yg7okpn865mrrh_postgres-data
 PROD_DB=gadgeto
 PROD_USER=gadgeto
@@ -80,7 +91,7 @@ if [[ "${GADGETO_SYNC_CONFIRM:-}" == "yes" ]]; then
 fi
 if [[ "$YES" -ne 1 ]]; then
   echo "Refusing to run without confirmation." >&2
-  echo "This will DROP and recreate the local database 'gadgeto' and replace all data." >&2
+  echo "This will RESET the public schema of local database 'gadgeto_test' and replace all its data." >&2
   echo "Run:  GADGETO_SYNC_CONFIRM=yes $0" >&2
   echo "  or:  $0 --yes" >&2
   exit 2
@@ -96,29 +107,41 @@ if [[ -z "${GADGETO_PROD_SSH:-}" ]]; then
 fi
 validate_prod_ssh "$GADGETO_PROD_SSH"
 
-DATABASE_URL="$(read_env_value DATABASE_URL "$LOCAL_ENV")"
-if [[ -z "$DATABASE_URL" ]]; then
-  echo "ERROR: DATABASE_URL not set in $LOCAL_ENV" >&2
+if [[ -z "${GADGETO_SYNC_SSH_INTERACTIVE:-}" ]]; then
+  GADGETO_SYNC_SSH_INTERACTIVE="$(read_env_value GADGETO_SYNC_SSH_INTERACTIVE "$LOCAL_ENV")"
+fi
+SSH_BATCH=( -o BatchMode=yes )
+if [[ "${GADGETO_SYNC_SSH_INTERACTIVE:-}" == "yes" ]]; then
+  SSH_BATCH=()
+  echo "NOTE: GADGETO_SYNC_SSH_INTERACTIVE=yes — SSH may prompt for password (2 connections)." >&2
+fi
+
+TEST_DATABASE_URL="$(read_env_value TEST_DATABASE_URL "$LOCAL_ENV")"
+if [[ -z "$TEST_DATABASE_URL" ]]; then
+  echo "ERROR: TEST_DATABASE_URL not set in $LOCAL_ENV" >&2
+  echo "The local restore target is 'gadgeto_test'; its owner credentials are required." >&2
+  echo "Add to $LOCAL_ENV (see .env.example):" >&2
+  echo "  TEST_DATABASE_URL=postgresql+asyncpg://gadgeto_test:gadgeto_test@localhost:5432/gadgeto_test" >&2
   exit 1
 fi
 
 DB_JSON="$(
-  DATABASE_URL="$DATABASE_URL" python3 <<'PY'
+  TEST_DATABASE_URL="$TEST_DATABASE_URL" python3 <<'PY'
 import json, os, sys
 from urllib.parse import urlparse, unquote
 
-raw = os.environ["DATABASE_URL"].strip()
+raw = os.environ["TEST_DATABASE_URL"].strip()
 if raw.startswith("postgresql+asyncpg://"):
     raw = "postgresql://" + raw[len("postgresql+asyncpg://") :]
 elif raw.startswith("postgresql://"):
     pass
 else:
-    sys.stderr.write("ERROR: DATABASE_URL must use postgresql:// or postgresql+asyncpg://\n")
+    sys.stderr.write("ERROR: TEST_DATABASE_URL must use postgresql:// or postgresql+asyncpg://\n")
     sys.exit(1)
 
 parsed = urlparse(raw)
 if not parsed.hostname or not parsed.path:
-    sys.stderr.write("ERROR: invalid DATABASE_URL\n")
+    sys.stderr.write("ERROR: invalid TEST_DATABASE_URL\n")
     sys.exit(1)
 
 db = unquote(parsed.path.lstrip("/").split("?")[0] or "")
@@ -139,23 +162,23 @@ PGDATABASE="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["database"
 
 assert_local_target() {
   local h=$1 p=$2 d=$3
-  if [[ "$d" != "gadgeto" ]]; then
-    echo "ERROR: DATABASE_URL must target database 'gadgeto', got '$d'" >&2
+  if [[ "$d" != "gadgeto_test" ]]; then
+    echo "ERROR: TEST_DATABASE_URL must target database 'gadgeto_test', got '$d'" >&2
     exit 1
   fi
   case "$h" in
     localhost|127.0.0.1|::1) ;;
     *)
-      echo "ERROR: DATABASE_URL host must be local (localhost/127.0.0.1), got '$h'" >&2
+      echo "ERROR: TEST_DATABASE_URL host must be local (localhost/127.0.0.1), got '$h'" >&2
       exit 1
       ;;
   esac
   if [[ "$h" == "$PROD_HOST" || "$h" == *"$PROD_HOST"* ]]; then
-    echo "ERROR: DATABASE_URL must not point at production host" >&2
+    echo "ERROR: TEST_DATABASE_URL must not point at production host" >&2
     exit 1
   fi
   if [[ "$p" == "5433" || "$p" == "5434" ]]; then
-    echo "ERROR: port $p looks like an isolated Docker mirror — use host Postgres for gadgeto (expected 5432)" >&2
+    echo "ERROR: port $p looks like an isolated Docker mirror — use host Postgres for gadgeto_test (expected 5432)" >&2
     exit 1
   fi
 }
@@ -244,7 +267,7 @@ echo "  local PostgreSQL major version: ${LOCAL_MAJOR}"
 
 echo "== Step 1: read-only production verification (SSH) =="
 VERIFY_OUT=""
-if ! VERIFY_OUT=$(ssh -o BatchMode=yes "$GADGETO_PROD_SSH" "bash -s" <<< "$(subst_remote "$REMOTE_VERIFY")"); then
+if ! VERIFY_OUT=$(ssh "${SSH_BATCH[@]}" "$GADGETO_PROD_SSH" "bash -s" <<< "$(subst_remote "$REMOTE_VERIFY")"); then
   echo "ERROR: production verification over SSH failed" >&2
   exit 1
 fi
@@ -268,7 +291,7 @@ fi
 
 echo "== Step 2: stream production dump to local temp file =="
 set +e
-ssh -o BatchMode=yes "$GADGETO_PROD_SSH" "bash -s" <<< "$(subst_remote "$REMOTE_DUMP")" >"$TMPFILE"
+ssh "${SSH_BATCH[@]}" "$GADGETO_PROD_SSH" "bash -s" <<< "$(subst_remote "$REMOTE_DUMP")" >"$TMPFILE"
 DUMP_EC=${PIPESTATUS[0]}
 set -e
 
@@ -291,40 +314,40 @@ if [[ "$LIST_EC" -ne 0 ]]; then
   exit "$LIST_EC"
 fi
 
-echo "== Step 4: check local privileges before replacing ${PGDATABASE} =="
-PRIV=$(psql -h "$PGHOST" -p "$PGPORT" -d postgres -tAc \
-  "SELECT (rolsuper OR rolcreatedb) FROM pg_roles WHERE rolname = '$PGUSER';" | tr -d '[:space:]')
-if [[ "$PRIV" != "t" ]]; then
-  echo "ERROR: local role '$PGUSER' lacks SUPERUSER or CREATEDB (required to drop/create database)" >&2
-  exit 1
-fi
+echo "== Step 4: verify ${PGUSER} owns ${PGDATABASE} before resetting its schema =="
+# The restore replaces the CONTENTS of the EXISTING ${PGDATABASE} by dropping and
+# recreating its public schema. It never drops/recreates the database, so it needs
+# NO SUPERUSER and NO CREATEDB — only OWNERSHIP of the database (which is what
+# allows resetting the public schema). We refuse to run unless that ownership is
+# already in place; this script never grants privileges.
 
 DB_EXISTS=$(psql -h "$PGHOST" -p "$PGPORT" -d postgres -tAc \
   "SELECT 1 FROM pg_database WHERE datname = '$PGDATABASE';" | tr -d '[:space:]')
-if [[ "$DB_EXISTS" == "1" ]]; then
-  CAN_DROP=$(psql -h "$PGHOST" -p "$PGPORT" -d postgres -tAc \
-    "SELECT pg_catalog.pg_get_userbyid(d.datdba) = '$PGUSER' OR (SELECT rolsuper FROM pg_roles WHERE rolname = '$PGUSER') \
-     FROM pg_database d WHERE d.datname = '$PGDATABASE';" | tr -d '[:space:]')
-  if [[ "$CAN_DROP" != "t" ]]; then
-    echo "ERROR: '$PGUSER' is not owner of database '$PGDATABASE' and cannot drop it" >&2
-    exit 1
-  fi
-fi
-
-ROLE_EXISTS=$(psql -h "$PGHOST" -p "$PGPORT" -d postgres -tAc \
-  "SELECT 1 FROM pg_roles WHERE rolname = '$PGUSER';" | tr -d '[:space:]')
-if [[ "$ROLE_EXISTS" != "1" ]]; then
-  echo "ERROR: local role '$PGUSER' does not exist (cannot set OWNER on CREATE DATABASE)" >&2
+if [[ "$DB_EXISTS" != "1" ]]; then
+  echo "ERROR: local database '$PGDATABASE' does not exist" >&2
+  echo "This script resets an EXISTING database; it does not create one." >&2
+  echo "Create it first as a superuser:  CREATE DATABASE ${PGDATABASE} OWNER ${PGUSER};" >&2
   exit 1
 fi
 
-echo "== Step 5: replace local database ${PGDATABASE} (drop + create) =="
-psql -h "$PGHOST" -p "$PGPORT" -d postgres -v ON_ERROR_STOP=1 -c \
+DB_OWNER=$(psql -h "$PGHOST" -p "$PGPORT" -d postgres -tAc \
+  "SELECT pg_catalog.pg_get_userbyid(datdba) FROM pg_database WHERE datname = '$PGDATABASE';" | tr -d '[:space:]')
+if [[ "$DB_OWNER" != "$PGUSER" ]]; then
+  echo "ERROR: role '$PGUSER' does not own database '$PGDATABASE' (owner: '${DB_OWNER:-unknown}'); cannot reset its schema" >&2
+  exit 1
+fi
+
+echo "== Step 5: reset public schema in ${PGDATABASE} (drop + create schema) =="
+# Best-effort: terminate other backends on the target DB so the schema reset is not
+# blocked by locks. pg_terminate_backend returns false (does not raise) when the
+# caller lacks rights on a backend, so this never aborts the script.
+psql -h "$PGHOST" -p "$PGPORT" -d "$PGDATABASE" -v ON_ERROR_STOP=1 -c \
   "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$PGDATABASE' AND pid <> pg_backend_pid();"
-psql -h "$PGHOST" -p "$PGPORT" -d postgres -v ON_ERROR_STOP=1 -c \
-  "DROP DATABASE IF EXISTS \"$PGDATABASE\" WITH (FORCE);"
-psql -h "$PGHOST" -p "$PGPORT" -d postgres -v ON_ERROR_STOP=1 -c \
-  "CREATE DATABASE \"$PGDATABASE\" OWNER \"$PGUSER\";"
+# Drop and recreate the public schema; CASCADE removes every table/type/extension in
+# it. Run as a single implicit transaction: if CREATE fails the DROP rolls back and
+# the previous contents are preserved. Ownership-only — no SUPERUSER, no CREATEDB.
+psql -h "$PGHOST" -p "$PGPORT" -d "$PGDATABASE" -v ON_ERROR_STOP=1 -c \
+  "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
 
 echo "== Step 6: pg_restore into ${PGDATABASE} =="
 set +e

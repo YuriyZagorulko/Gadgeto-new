@@ -17,6 +17,27 @@ paths (price feeds, content feeds, Yugcontract pictures, etc.).
 
 Public URLs never contain host filesystem paths such as `/mnt/gadgeto-images`.
 
+## Storage layout (manual vs supplier)
+
+Local files are split into two trees under `MEDIA_DIR`. The discriminator is the
+**`storage_path` prefix** stored in `media_files` — no extra DB column is needed:
+
+| Tree | Written by | Path |
+|------|-----------|------|
+| `custom-uploads/products/<uuid>.<ext>` | Manual admin uploads (media library, product editor, slides, banners — via `app.api.admin.media.save_upload`). | Re-backup target; not re-downloadable. |
+| `supplier-images/<supplier_code>/<sha256>.<ext>` | Supplier import downloads (`app.services.product_image_storage`). | Re-downloadable; `supplier_code` is sanitized to `[a-z0-9_-]` (falls back to `_unknown`). |
+
+Both trees are served under the same `/media/` prefix, so a URL like
+`/media/custom-uploads/products/x.jpg` or `/media/supplier-images/erc/<sha>.jpg`
+resolves through the single StaticFiles mount. Legacy files under `products/`
+keep working (existing `/media/products/...` URLs are never rewritten).
+
+Supplier deduplication (by `source_url` / `sha256`) is **scoped to exclude the
+`custom-uploads/` tree**, so a supplier image can never resolve to (or overwrite)
+a manual upload, even if the bytes are identical. Manual uploads always store
+`NULL` `sha256` and `NULL` `source_url`, so they are additionally never matched
+by supplier dedup.
+
 ## Environment variables
 
 | Variable | Default (dev) | Description |
@@ -144,18 +165,18 @@ any product or slide still references them.
 - Startup log: `Product image local storage OK: …`
 - Import warnings: Ukrainian messages on failed downloads / preserved local copies.
 - SQL: `SELECT * FROM product_image_fetch_failures ORDER BY last_attempt_at DESC LIMIT 50;`
-- Missing file: `media_files` row exists but file absent under `products/` → re-run migration for that URL.
+- Missing file: `media_files` row exists but file absent under its `storage_path` (`custom-uploads/…`, `supplier-images/<code>/…` or legacy `products/…`) → re-run migration for that URL (supplier rows) or restore from backup (manual uploads).
 
 ## Production rollout checklist
 
 1. Prepare HDD: partition/mount at `/mnt/gadgeto-images`, filesystem with adequate inodes.
-2. `mkdir -p /mnt/gadgeto-images/products` and set ownership for the container UID.
+2. `mkdir -p /mnt/gadgeto-images/custom-uploads/products /mnt/gadgeto-images/supplier-images` and set ownership for the container UID.
 3. Configure Coolify bind mount → `/app/media` on **backend** and **celery-worker** (replace `media_data`).
 4. Set env vars (`PRODUCT_IMAGES_STORAGE_MODE=local`, `PRODUCT_IMAGES_STORAGE_PATH=/app/media`, `MEDIA_DIR=/app/media`).
 5. Deploy migrations (`065`) before or with the release that enables local mode.
 6. Deploy app; confirm `/health` and startup log `Product image local storage OK`.
 7. `migrate-product-images --dry-run --limit 20`, then incremental live batches.
-8. Verify `/media/products/…` via storefront rewrite and homepage image filters.
+8. Verify `/media/custom-uploads/…` and `/media/supplier-images/…` via storefront rewrite and homepage image filters.
 
 ## Storefront fallback
 

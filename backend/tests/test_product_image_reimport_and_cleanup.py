@@ -41,17 +41,31 @@ class MediaRegistryCursor:
         p = params or ()
         self._one = None
         self._many = []
+        # Supplier dedup queries carry an extra `storage_path NOT LIKE %s`
+        # parameter that excludes manual custom-uploads files. Honour it so the
+        # fake matches the real SQL semantics.
+        exclude_custom = "STORAGE_PATH NOT LIKE" in s
         if "FROM MEDIA_FILES WHERE SOURCE_URL" in s:
             for row in self.media.values():
-                if row.get("source_url") == p[0]:
-                    self._one = row
-                    return
+                if row.get("source_url") != p[0]:
+                    continue
+                if exclude_custom and (row.get("storage_path") or "").startswith(
+                    "custom-uploads/"
+                ):
+                    continue
+                self._one = row
+                return
             self._one = None
         elif "FROM MEDIA_FILES WHERE SHA256" in s:
             for row in self.media.values():
-                if row.get("sha256") == p[0]:
-                    self._one = row
-                    return
+                if row.get("sha256") != p[0]:
+                    continue
+                if exclude_custom and (row.get("storage_path") or "").startswith(
+                    "custom-uploads/"
+                ):
+                    continue
+                self._one = row
+                return
             self._one = None
         elif "FROM MEDIA_FILES WHERE ID" in s:
             mid = p[0]
@@ -270,7 +284,7 @@ def test_two_products_share_one_download(media_root, monkeypatch):
     # Second URL still requires one HTTP read to compute sha256; file is not duplicated.
     assert len(http_calls) == 1
     assert b.media_id == a.media_id
-    assert len(list((media_root / "products").glob("*.png"))) == 1
+    assert len(list((media_root / "supplier-images" / "_unknown").glob("*.png"))) == 1
 
 
 def test_release_media_keeps_shared_file(media_root, monkeypatch):

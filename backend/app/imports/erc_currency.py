@@ -113,28 +113,6 @@ ERC_FOREIGN_CURRENCY_VENDOR_IDS = frozenset({
     "1631.01", "1636.01", "1642.02", "1651.01", "1653.01", "9000091",
 })
 
-
-# ── Per-SKU exceptions inside foreign-currency vendorIds ─────────────────────
-#
-# A handful of records inside the vendorIds above carry a base price that is
-# demonstrably already UAH (their raw value sits in the normal UAH band relative
-# to their own RRP_UAH, and converting it would move the price by more than an
-# order of magnitude).  They are listed by (vendorId, code) so they are never
-# converted even though their vendorId is foreign.
-#
-# All six share a data-completeness signature (absent EAN/barcode, ``tnvd``
-# "null", null dimensions, zero weight) - but that correlation is NOT used as a
-# rule: the contract is an explicit allow-list.
-ERC_UAH_PRICED_SKU_EXCEPTIONS = frozenset({
-    ("1002.15", "2E-PC-2168"),
-    ("1080", "198318.101"),
-    ("1446", "ZM-GP5"),
-    ("1551.01", "1000901"),
-    ("1555.01", "H1270301"),
-    ("1555.01", "H61780A1"),
-})
-
-
 # ── Unresolved records inside foreign-currency vendorIds ─────────────────────
 #
 # For these the feed is internally inconsistent: neither the raw value nor the
@@ -160,18 +138,17 @@ def resolve_price_currency(
 ) -> str:
     """Return the ERC ``sprice`` currency contract for one feed item.
 
-    Deterministic and side-effect free: the answer depends only on the pair
-    ``(vendor_id, code)`` and the two explicit allow-lists above.  No database
-    access, no price-ratio inspection, no category/name/brand/EAN heuristics.
+    Deterministic and side-effect free: the answer depends on ``vendor_id``,
+    ``code`` (for unresolved pairs only), and the vendorId partition above.  No
+    database access, no price-ratio inspection, no category/name/brand/EAN
+    heuristics, no per-SKU currency overrides.
 
     Resolution order:
 
     1. ``(vendorId, code)`` in :data:`ERC_UNRESOLVED_PRICE_CODES`
        -> ``UNRESOLVED`` (checked first so it always wins).
-    2. ``(vendorId, code)`` in :data:`ERC_UAH_PRICED_SKU_EXCEPTIONS`
-       -> ``UAH``.
-    3. ``vendorId`` in :data:`ERC_FOREIGN_CURRENCY_VENDOR_IDS` -> ``FOREIGN``.
-    4. otherwise -> ``UAH``.
+    2. ``vendorId`` in :data:`ERC_FOREIGN_CURRENCY_VENDOR_IDS` -> ``FOREIGN``.
+    3. otherwise -> ``UAH``.
 
     A missing/unknown ``vendorId`` therefore falls back to ``UAH``, i.e. the
     historical behaviour, so a newly appearing ERC vendor can never be silently
@@ -182,8 +159,6 @@ def resolve_price_currency(
     key = (vid, sku)
     if vid and sku and key in ERC_UNRESOLVED_PRICE_CODES:
         return PRICE_CURRENCY_UNRESOLVED
-    if vid and sku and key in ERC_UAH_PRICED_SKU_EXCEPTIONS:
-        return PRICE_CURRENCY_UAH
     if vid in ERC_FOREIGN_CURRENCY_VENDOR_IDS:
         return PRICE_CURRENCY_FOREIGN
     return PRICE_CURRENCY_UAH

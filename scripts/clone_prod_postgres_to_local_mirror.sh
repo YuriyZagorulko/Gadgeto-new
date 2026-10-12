@@ -3,14 +3,14 @@
 # Read-only on production (pg_dump via docker exec). Does not touch local gadgeto/gadgeto_test.
 #
 # Prerequisites:
-#   export GADGETO_PROD_SSH='you@146.158.30.138'
+#   export GADGETO_PROD_SSH='you@192.168.1.107'
 #   ~/.config/gadgeto/prod-mirror.env (mode 600) with POSTGRES_USER, POSTGRES_DB, POSTGRES_PASSWORD
 #
 # Usage: ./scripts/clone_prod_postgres_to_local_mirror.sh
 
 set -euo pipefail
 
-: "${GADGETO_PROD_SSH:?Export GADGETO_PROD_SSH=you@146.158.30.138 first}"
+: "${GADGETO_PROD_SSH:?Export GADGETO_PROD_SSH=you@192.168.1.107 first}"
 
 ENV_FILE="${GADGETO_PROD_MIRROR_ENV:-$HOME/.config/gadgeto/prod-mirror.env}"
 CN=gadgeto-prod-mirror

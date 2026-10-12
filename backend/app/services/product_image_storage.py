@@ -1,8 +1,12 @@
 """Download, validate, and persist supplier product images on local disk.
 
 Used by all supplier import paths when storage mode is ``local``.  Physical
-files live under ``settings.resolved_media_dir()`` (``products/<sha256>.<ext>``);
-public URLs stay relative ``/media/...`` via ``MEDIA_BASE_URL``.
+files live under ``settings.resolved_media_dir()`` in a supplier-scoped folder
+(``supplier-images/<supplier_code>/<sha256>.<ext>``); public URLs stay relative
+``/media/...`` via ``MEDIA_BASE_URL``.  Manual admin uploads live in a separate
+tree (``custom-uploads/products/`` — see ``app.api.admin.media``) so the two
+categories never share a physical file and can be backed up / cleaned
+independently.
 
 Features: SSRF guard, streaming download, magic-byte MIME detection, sha256
 deduplication (``media_files``), atomic rename, cross-process file locks,
@@ -15,6 +19,7 @@ import hashlib
 import ipaddress
 import logging
 import os
+import re
 import socket
 import time
 import uuid
@@ -27,6 +32,44 @@ import requests
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+# Root-relative prefixes for the two storage categories. Both live under the
+# same MEDIA_DIR and are served under the same /media/ URL prefix; the split
+# exists so custom uploads can be backed up while re-downloadable supplier
+# images are excluded, and so dedup never links a manual file to a supplier
+# file.
+CUSTOM_UPLOADS_PREFIX = "custom-uploads"
+SUPPLIER_IMAGES_PREFIX = "supplier-images"
+
+# Fallback bucket when a supplier code is not provided by the caller. Keeps the
+# supplier tree separate from custom uploads even for legacy/unknown callers.
+_UNKNOWN_SUPPLIER = "_unknown"
+
+# SQL predicate that scopes a media_files dedup lookup to supplier-owned files.
+# Deduplication (by source_url or sha256) must never resolve a supplier image to
+# a manual custom-uploads file, so supplier dedup queries filter out the
+# custom-uploads tree. Legacy supplier files under products/ still match (they
+# have source_url/sha256 set), while manual files (which always have NULL
+# source_url and NULL sha256) can never match a supplier dedup anyway.
+NOT_CUSTOM_UPLOADS_PREDICATE = "storage_path NOT LIKE %s"
+_CUSTOM_UPLOADS_LIKE = CUSTOM_UPLOADS_PREFIX + "/%"
+
+
+def _safe_supplier_code(supplier_code: Optional[str]) -> str:
+    """Normalize a supplier code to a safe single path segment.
+
+    Only ``[a-z0-9_-]`` is allowed so a supplier code can never escape the
+    ``supplier-images/`` tree (no slashes, dots, or traversal).
+    """
+    code = (supplier_code or "").strip().lower()
+    code = re.sub(r"[^a-z0-9_-]+", "-", code).strip("-")
+    return code or _UNKNOWN_SUPPLIER
+
+
+def supplier_rel_dir(supplier_code: Optional[str]) -> str:
+    """Return the root-relative directory for a supplier's downloaded images."""
+    return f"{SUPPLIER_IMAGES_PREFIX}/{_safe_supplier_code(supplier_code)}"
+
 
 ALLOWED_MIME = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"})
 EXT_BY_MIME = {
@@ -186,10 +229,11 @@ class _FileLock:
 
 
 def lookup_by_source_url(cur, source_url: str) -> Optional[StoredImage]:
+    """Supplier dedup by source URL — never matches a manual custom-uploads file."""
     cur.execute(
         """SELECT id, url, storage_path, sha256 FROM media_files
-           WHERE source_url = %s LIMIT 1""",
-        (source_url,),
+           WHERE source_url = %s AND storage_path NOT LIKE %s LIMIT 1""",
+        (source_url, _CUSTOM_UPLOADS_LIKE),
     )
     row = cur.fetchone()
     if not row:
@@ -252,9 +296,11 @@ def local_public_url_exists(public_url: str) -> bool:
 
 
 def lookup_by_sha256(cur, sha256: str) -> Optional[StoredImage]:
+    """Supplier dedup by sha256 — never matches a manual custom-uploads file."""
     cur.execute(
-        "SELECT id, url, storage_path, sha256 FROM media_files WHERE sha256 = %s",
-        (sha256,),
+        """SELECT id, url, storage_path, sha256 FROM media_files
+           WHERE sha256 = %s AND storage_path NOT LIKE %s LIMIT 1""",
+        (sha256, _CUSTOM_UPLOADS_LIKE),
     )
     row = cur.fetchone()
     if not row:
@@ -353,8 +399,15 @@ def download_and_store(
     *,
     product_id: Optional[int] = None,
     http_get: Optional[HttpGet] = None,
+    supplier_code: Optional[str] = None,
 ) -> FetchOutcome:
-    """Download ``image_url`` or reuse an existing ``media_files`` row."""
+    """Download ``image_url`` or reuse an existing ``media_files`` row.
+
+    ``supplier_code`` selects the ``supplier-images/<supplier_code>/`` folder
+    the file is written to. Deduplication is by ``source_url`` / ``sha256`` and
+    is scoped to the supplier tree, so a supplier image can never resolve to a
+    manual ``custom-uploads/`` file.
+    """
     source_url = image_url.strip()
     if not source_url:
         return FetchFailure(False, "empty_url", "empty URL")
@@ -386,7 +439,10 @@ def download_and_store(
             if attempt:
                 time.sleep(RETRY_BACKOFF_SEC * attempt)
             try:
-                outcome = _download_once(source_url, cur, getter, product_id, media_root)
+                outcome = _download_once(
+                    source_url, cur, getter, product_id, media_root,
+                    supplier_code,
+                )
                 if isinstance(outcome, StoredImage):
                     clear_fetch_failure(cur, source_url, product_id)
                 return outcome
@@ -433,6 +489,7 @@ def _download_once(
     getter: HttpGet,
     product_id: Optional[int],
     media_root: str,
+    supplier_code: Optional[str] = None,
 ) -> FetchOutcome:
     try:
         response = getter(source_url, timeout=DOWNLOAD_TIMEOUT, stream=True)
@@ -457,9 +514,9 @@ def _download_once(
         if redir_err:
             raise _PermanentDownloadError("ssrf_redirect", redir_err)
 
-    products_dir = os.path.join(media_root, "products")
-    os.makedirs(products_dir, exist_ok=True)
-    part_path = os.path.join(products_dir, f".{uuid.uuid4().hex}.part")
+    supplier_dir = os.path.join(media_root, supplier_rel_dir(supplier_code))
+    os.makedirs(supplier_dir, exist_ok=True)
+    part_path = os.path.join(supplier_dir, f".{uuid.uuid4().hex}.part")
     hasher = hashlib.sha256()
     size = 0
     header = b""
@@ -504,7 +561,7 @@ def _download_once(
 
     ext = EXT_BY_MIME[mime]
     filename = f"{sha256}{ext}"
-    rel_path = f"products/{filename}"
+    rel_path = f"{supplier_rel_dir(supplier_code)}/{filename}"
     abs_path = os.path.join(media_root, rel_path)
 
     with open(part_path, "rb") as f:
@@ -565,10 +622,16 @@ def download_supplier_image(
     *,
     product_id: Optional[int] = None,
     http_get: Optional[HttpGet] = None,
+    supplier_code: Optional[str] = None,
 ) -> Optional[dict]:
-    """Backward-compatible wrapper used by import code."""
+    """Backward-compatible wrapper used by import code.
+
+    ``supplier_code`` is forwarded to ``download_and_store`` so the physical
+    file is written under ``supplier-images/<supplier_code>/``.
+    """
     outcome = download_and_store(
-        image_url, cur, product_id=product_id, http_get=http_get
+        image_url, cur, product_id=product_id, http_get=http_get,
+        supplier_code=supplier_code,
     )
     if isinstance(outcome, StoredImage):
         return {"url": outcome.url, "media_id": outcome.media_id}

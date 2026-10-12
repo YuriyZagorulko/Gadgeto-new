@@ -20,7 +20,6 @@ import pytest
 from app.imports import erc as erc_module
 from app.imports.erc_currency import (
     ERC_FOREIGN_CURRENCY_VENDOR_IDS,
-    ERC_UAH_PRICED_SKU_EXCEPTIONS,
     ERC_UNRESOLVED_PRICE_CODES,
     PRICE_CURRENCY_FOREIGN,
     PRICE_CURRENCY_UAH,
@@ -218,19 +217,77 @@ def test_lg_lfd_stays_uah():
     assert resolve_price_currency("1178.04", "WP401") == PRICE_CURRENCY_UAH
 
 
-def test_mixed_vendor_converts_foreign_and_skips_uah_exception(importer):
-    """Test 7 - 1080 Koss: foreign siblings convert, the UAH one does not."""
+def test_2e_pc_2168_foreign_sprice_is_converted(importer):
+    """Regression: ``2E-PC-2168`` (vendorId ``1002.15``) must convert ``sprice``.
+
+    Stored feed snapshot (``supplier_products.raw_json``, supplier ``erc``):
+    ``sprice`` = 760.0, ``RRP_UAH`` = 38049.0.  The raw ratio RRP/sprice (~50)
+    proves ``sprice`` is foreign; after × rate (~44.78) the ratio is ~1.12.
+    Treating 760 as UAH produced a ~1064 UAH retail price; conversion yields
+    ~39k UAH before storefront rounding.
+    """
+    assert resolve_price_currency("1002.15", "2E-PC-2168") == PRICE_CURRENCY_FOREIGN
+    product = importer._normalize_item(_item(
+        code="2E-PC-2168",
+        vendorId="1002.15",
+        vendor="2E PCs",
+        gname="Комп'ютер персональний 2E Rational Intel i5-14400",
+        sprice="760.0",
+        RRP_UAH="38049.0",
+    ))
+    assert product is not None
+    base = 760.0 * RATE
+    assert importer._seen["base_uah"] == pytest.approx(base)
+    assert product.price == int(round(base * _tier(base) * 100))
+    assert product.price > 3_000_000  # kopecks, i.e. > 30k UAH
+    assert product.price != 106400  # prior buggy UAH-as-is import
+    importer._seen_skus.clear()
+    second = importer._normalize_item(_item(
+        code="2E-PC-2168",
+        vendorId="1002.15",
+        vendor="2E PCs",
+        sprice="760.0",
+        RRP_UAH="38049.0",
+    ))
+    assert second.price == product.price
+
+
+@pytest.mark.parametrize(
+    "vendor_id,code,sprice",
+    [
+        ("1002.15", "2E-PC-2168", 760.0),
+        ("1080", "198318.101", 1200.0),
+        ("1446", "ZM-GP5", 2000.0),
+        ("1551.01", "1000901", 2544.0),
+        ("1555.01", "H1270301", 12999.0),
+        ("1555.01", "H61780A1", 1296.0),
+    ],
+)
+def test_former_sku_exceptions_use_vendor_foreign_rule(importer, vendor_id, code, sprice):
+    """No per-SKU currency branches: foreign vendorId always converts ``sprice``."""
+    assert resolve_price_currency(vendor_id, code) == PRICE_CURRENCY_FOREIGN
+    importer._seen_skus.clear()
+    importer._normalize_item(_item(
+        code=code,
+        vendorId=vendor_id,
+        vendor="V",
+        sprice=str(sprice),
+        RRP_UAH=str(sprice * 50),
+    ))
+    assert importer._seen["base_uah"] == pytest.approx(sprice * RATE)
+
+
+def test_foreign_vendor_siblings_all_convert(importer):
+    """1080 Koss: every SKU on a foreign vendorId follows the same rule."""
     assert resolve_price_currency("1080", "192865.101") == PRICE_CURRENCY_FOREIGN
-    assert resolve_price_currency("1080", "198318.101") == PRICE_CURRENCY_UAH
-    # KPH7: sprice 8.7 foreign, RRP 399 UAH.
+    assert resolve_price_currency("1080", "198318.101") == PRICE_CURRENCY_FOREIGN
     importer._normalize_item(_item(code="192865.101", vendorId="1080", vendor="Koss",
                                   sprice="8.7", RRP_UAH="399.0"))
     assert importer._seen["base_uah"] == pytest.approx(8.7 * RATE)
-    # KPH40 Retro: already UAH 1200 / RRP 1499 - untouched.
+    importer._seen_skus.clear()
     importer._normalize_item(_item(code="198318.101", vendorId="1080", vendor="Koss",
                                   sprice="1200.0", RRP_UAH="1499.0"))
-    assert importer._seen["base_uah"] == 1200.0
-    assert ERC_UAH_PRICED_SKU_EXCEPTIONS >= {("1080", "198318.101")}
+    assert importer._seen["base_uah"] == pytest.approx(1200.0 * RATE)
 
 
 # ───────────────────────────── conversion math ─────────────────────────────
@@ -292,9 +349,17 @@ def test_rate_is_cached_once_per_run(importer):
     assert importer._foreign_rate() == RATE
 
 
+def test_dcl_importer_does_not_use_erc_currency_module():
+    """ERC currency contract must not leak into DCL (separate price_uah/price_usd fields)."""
+    import app.imports.dclink as dcl
+    assert "erc_currency" not in dcl.__name__
+    src = open(dcl.__file__, encoding="utf-8").read()
+    assert "erc_currency" not in src
+    assert "resolve_price_currency" not in src
+
+
 def test_every_foreign_vendor_id_is_a_non_empty_string():
     """Guard the allow-list against accidental empties or nested collections."""
     assert len(ERC_FOREIGN_CURRENCY_VENDOR_IDS) == 180
     assert all(isinstance(v, str) and v.strip() for v in ERC_FOREIGN_CURRENCY_VENDOR_IDS)
     assert all(len(pair) == 2 for pair in ERC_UNRESOLVED_PRICE_CODES)
-    assert all(len(pair) == 2 for pair in ERC_UAH_PRICED_SKU_EXCEPTIONS)

@@ -40,19 +40,33 @@ class FakeMediaCursor:
 
     def execute(self, sql, params=None):
         s = " ".join(sql.split()).upper()
+        # Supplier dedup queries carry an extra `storage_path NOT LIKE %s`
+        # parameter that excludes manual custom-uploads files. Honour it so the
+        # fake matches the real SQL semantics.
+        exclude_custom = "STORAGE_PATH NOT LIKE" in s
         if "FROM MEDIA_FILES WHERE SOURCE_URL" in s:
             url = params[0]
             for row in self.media.values():
-                if row.get("source_url") == url:
-                    self._pending = row
-                    return
+                if row.get("source_url") != url:
+                    continue
+                if exclude_custom and (row.get("storage_path") or "").startswith(
+                    "custom-uploads/"
+                ):
+                    continue
+                self._pending = row
+                return
             self._pending = None
         elif "FROM MEDIA_FILES WHERE SHA256" in s:
             h = params[0]
             for row in self.media.values():
-                if row.get("sha256") == h:
-                    self._pending = row
-                    return
+                if row.get("sha256") != h:
+                    continue
+                if exclude_custom and (row.get("storage_path") or "").startswith(
+                    "custom-uploads/"
+                ):
+                    continue
+                self._pending = row
+                return
             self._pending = None
         elif "INSERT INTO MEDIA_FILES" in s:
             (
@@ -147,9 +161,10 @@ def test_successful_download_and_store(media_root, monkeypatch):
         return _mock_response(PNG_1X1, url=url)
 
     monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
-    out = download_and_store(url, cur, http_get=http_get)
+    out = download_and_store(url, cur, http_get=http_get, supplier_code="erc")
     assert isinstance(out, StoredImage)
-    assert out.url.startswith("/media/products/")
+    assert out.url.startswith("/media/supplier-images/erc/")
+    assert out.storage_path.startswith("supplier-images/erc/")
     path = media_root / out.storage_path
     assert path.is_file()
     assert path.read_bytes() == PNG_1X1
@@ -168,7 +183,7 @@ def test_reimport_same_url_no_duplicate_file(media_root, monkeypatch):
     assert isinstance(first, StoredImage)
     assert isinstance(second, StoredImage)
     assert first.media_id == second.media_id
-    assert len(list((media_root / "products").glob("*.png"))) == 1
+    assert len(list((media_root / "supplier-images" / "_unknown").glob("*.png"))) == 1
 
 
 def test_http_404_is_permanent(media_root, monkeypatch):
@@ -193,7 +208,8 @@ def test_invalid_magic_rejected(media_root, monkeypatch):
     out = download_and_store("https://cdn.example.com/bad.bin", cur, http_get=http_get)
     assert isinstance(out, FetchFailure)
     assert out.code == "invalid_format"
-    assert not list((media_root / "products").glob("*"))
+    supplier_dir = media_root / "supplier-images" / "_unknown"
+    assert not list(supplier_dir.glob("*.png"))
 
 
 def test_partial_file_not_left_as_final(media_root, monkeypatch):
@@ -218,8 +234,10 @@ def test_partial_file_not_left_as_final(media_root, monkeypatch):
     )
     assert isinstance(out, FetchFailure)
     assert out.code == "too_large"
-    products = media_root / "products"
-    assert not any(p.suffix == ".png" and not p.name.startswith(".") for p in products.iterdir())
+    supplier_dir = media_root / "supplier-images" / "_unknown"
+    assert not any(
+        p.suffix == ".png" and not p.name.startswith(".") for p in supplier_dir.iterdir()
+    )
 
 
 def test_disk_write_error_handled(media_root, monkeypatch):
@@ -266,7 +284,7 @@ def test_parallel_downloads_same_url(media_root, monkeypatch):
         t.join()
     stored = [r for r in results if isinstance(r, StoredImage)]
     assert len(stored) >= 1
-    assert len(list((media_root / "products").glob("*.png"))) == 1
+    assert len(list((media_root / "supplier-images" / "_unknown").glob("*.png"))) == 1
 
 
 def test_import_preserves_local_without_path_via_media_source(monkeypatch):

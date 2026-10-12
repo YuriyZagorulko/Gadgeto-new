@@ -19,9 +19,10 @@ def _select_batch(cur, *, after_id: int, batch_size: int, limit_remaining: int):
     if limit_remaining > 0:
         batch = min(batch, limit_remaining)
     cur.execute(
-        """SELECT pi.id, pi.product_id, pi.url, pi.path
+        """SELECT pi.id, pi.product_id, pi.url, pi.path, s.code AS supplier_code
            FROM product_images pi
            JOIN products p ON p.id = pi.product_id
+           LEFT JOIN suppliers s ON s.id = p.supplier_id
            WHERE pi.id > %s
              AND pi.is_supplier_image = TRUE
              AND pi.is_suppressed = FALSE
@@ -94,7 +95,10 @@ def migrate_product_images(
                     )
                     stats["skipped"] += 1
                     continue
-                outcome = download_and_store(url, cur, product_id=pid)
+                outcome = download_and_store(
+                    url, cur, product_id=pid,
+                    supplier_code=row["supplier_code"],
+                )
                 if isinstance(outcome, StoredImage):
                     cur.execute(
                         """UPDATE product_images

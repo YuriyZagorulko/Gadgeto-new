@@ -1223,7 +1223,8 @@ class ImportRunner:
                 return cached.url, cached.media_id
 
             result = download_supplier_image(
-                feed_url, cur, product_id=product_id
+                feed_url, cur, product_id=product_id,
+                supplier_code=self.supplier_code,
             )
             if result:
                 return result["url"], result["media_id"]

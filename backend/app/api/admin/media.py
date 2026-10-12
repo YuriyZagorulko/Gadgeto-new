@@ -1,7 +1,11 @@
 """Media Library API - WordPress-style central media management.
 
-Storage layout: MEDIA_DIR/products/<uuid>.<ext>
-Public URL:     /media/products/<uuid>.<ext>  (served by FastAPI StaticFiles)
+Storage layout (manual uploads): MEDIA_DIR/custom-uploads/products/<uuid>.<ext>
+Public URL:     /media/custom-uploads/products/<uuid>.<ext>  (FastAPI StaticFiles)
+
+Supplier downloads live separately under MEDIA_DIR/supplier-images/<supplier_code>/
+(see app.services.product_image_storage) so the two categories can be backed up
+and cleaned independently. Both trees are served under the same /media/ prefix.
 
 Shared registry: every uploaded file is stored once in media_files and is
 referenced *by URL* from all consumers (product galleries via product_images,
@@ -85,13 +89,20 @@ def detect_mime(body: bytes) -> Optional[str]:
 
 
 def save_upload(body: bytes, mime: str) -> dict:
-    """Persist an uploaded image to storage + DB. Returns the media row."""
+    """Persist an uploaded image to storage + DB. Returns the media row.
+
+    Manual uploads (admin media library, product editor, slides, banners, …)
+    always land under ``custom-uploads/products/`` — separate from supplier
+    downloads (``supplier-images/<supplier_code>/``) so the two can be backed
+    up and cleaned up independently. ``storage_path`` records the exact
+    on-disk location; the public URL keeps the ``/media/`` prefix unchanged.
+    """
     from PIL import Image
     import io
 
     ext = EXT_BY_MIME[mime]
     filename = uuid.uuid4().hex + ext
-    rel_path = f"products/{filename}"
+    rel_path = f"custom-uploads/products/{filename}"
     abs_path = os.path.join(settings.resolved_media_dir(), rel_path)
     os.makedirs(os.path.dirname(abs_path), exist_ok=True)
     with open(abs_path, "wb") as f:
@@ -120,6 +131,25 @@ def save_upload(body: bytes, mime: str) -> dict:
         return dict(cur.fetchone())
     finally:
         conn.close()
+
+
+def _iter_media_tree(root: str):
+    """Yield ``(rel_path, abs_path)`` for every file under the media root.
+
+    Walks all storage trees — ``custom-uploads/`` (manual uploads),
+    ``supplier-images/<code>/`` (supplier downloads) and the legacy
+    ``products/`` folder — so orphan detection covers every location a media
+    file can live. Partial uploads (``*.part``) and ``.locks/`` are skipped.
+    """
+    from app.services.media_lifecycle import is_temp_storage_path
+
+    for dirpath, _dirs, files in os.walk(root):
+        for fn in files:
+            abs_path = os.path.join(dirpath, fn)
+            rel = os.path.relpath(abs_path, root).replace(os.sep, "/")
+            if is_temp_storage_path(rel):
+                continue
+            yield rel, abs_path
 
 
 # ── Reference tracking (shared registries) ──────────────────────────────────
@@ -296,18 +326,15 @@ def media_stats(user: dict = Depends(require_admin)):
         cleanup_preview = preview_orphan_cleanup(cur)
 
         orphaned_count, orphaned_size = 0, 0
-        products_dir = os.path.join(settings.resolved_media_dir(), "products")
-        if os.path.isdir(products_dir):
-            cur.execute("SELECT storage_path FROM media_files")
-            known = {r["storage_path"] for r in cur.fetchall()}
-            for fn in os.listdir(products_dir):
-                rel = f"products/{fn}"
-                if rel not in known:
-                    orphaned_count += 1
-                    try:
-                        orphaned_size += os.path.getsize(os.path.join(products_dir, fn))
-                    except OSError:
-                        pass
+        cur.execute("SELECT storage_path FROM media_files")
+        known = {r["storage_path"] for r in cur.fetchall()}
+        for rel, abs_path in _iter_media_tree(settings.resolved_media_dir()):
+            if rel not in known:
+                orphaned_count += 1
+                try:
+                    orphaned_size += os.path.getsize(abs_path)
+                except OSError:
+                    pass
 
         return {
             "total": row["total"],
@@ -336,13 +363,9 @@ def scan_storage(user: dict = Depends(require_admin)):
         for path in known:
             if not os.path.exists(os.path.join(settings.resolved_media_dir(), path)):
                 missing_on_disk.append(path)
-        products_dir = os.path.join(settings.resolved_media_dir(), "products")
-        if os.path.isdir(products_dir):
-            for fn in sorted(os.listdir(products_dir)):
-                rel = f"products/{fn}"
-                if rel not in known:
-                    fp = os.path.join(products_dir, fn)
-                    orphans.append({"path": rel, "size": os.path.getsize(fp)})
+        for rel, abs_path in _iter_media_tree(settings.resolved_media_dir()):
+            if rel not in known:
+                orphans.append({"path": rel, "size": os.path.getsize(abs_path)})
         return {"db_records": len(known), "orphaned": orphans,
                 "orphaned_count": len(orphans),
                 "orphaned_size": sum(o["size"] for o in orphans),
