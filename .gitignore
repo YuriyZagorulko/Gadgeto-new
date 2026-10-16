@@ -66,3 +66,5 @@ audit_reports/
 # Celery Beat scheduler state
 backend/celerybeat-schedule.*
 backend/celerybeat-schedule
+frontend/.next-bak
+admin/.next-bak

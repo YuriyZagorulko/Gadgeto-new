@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api, qs } from '@/lib/api';
 import { formatDateTime, IMPORT_STATUS_LABELS, importStatusTone } from '@/lib/format';
-import { resolveImportProgress } from '@/lib/importProgress';
+import { resolveImportProgress, ContentProgressBlock } from '@/lib/importProgress';
 import { PageHeader, Button, Table, Th, Td, Badge, LoadingState, ErrorState, useToast, ConfirmDialog } from '@/components/ui';
 
 type Supplier = {
@@ -212,13 +212,14 @@ export default function SuppliersPage() {
         progress: importProgress.progress,
       })
     : null;
-  const priceSnap = (importProgress?.progress as { price?: { total?: number; processed?: number } } | undefined)?.price;
+  const priceSnap = importProgress?.progress?.price;
   const priceProcessed = (liveProg?.kind === 'content' ? priceSnap?.processed : undefined)
     ?? importProgress?.processed_count
     ?? 0;
   const priceTotal = (liveProg?.kind === 'content' ? priceSnap?.total : undefined)
     ?? importProgress?.total_count
     ?? 0;
+  const content = importProgress?.stats?.content as ContentProgressBlock | undefined;
 
   const logLines = importProgress?.logs || [];
 
@@ -387,11 +388,11 @@ export default function SuppliersPage() {
                   </div>
                 )}
 
-                {isDone && importProgress.stats?.content && (
+                {isDone && content && (
                   <div className="mb-3 p-3 bg-green-50 border border-green-200 rounded text-sm text-green-900">
                     <strong>Контент-імпорт:</strong>{' '}
-                    товарів оновлено {nf.format(Number(importProgress.stats.content.products_updated) || 0)},{' '}
-                    атрибутів записано {nf.format(Number(importProgress.stats.content.attributes_written) || 0)}
+                    товарів оновлено {nf.format(Number(content?.products_updated) || 0)},{' '}
+                    атрибутів записано {nf.format(Number(content?.attributes_written) || 0)}
                   </div>
                 )}
 

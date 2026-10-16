@@ -1,12 +1,23 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useSearchParams } from 'next/navigation';
 
 const API_BASE = '/api/auth';
 
-export default function LoginPage() {
+const LOADING_FALLBACK = (
+  <div className="max-w-md mx-auto px-4 py-12">
+    <h1 className="text-2xl font-bold mb-6 text-center">...</h1>
+  </div>
+);
+
+/**
+ * Читает searchParams (Google OAuth callback с access_token / error в query string).
+ * Вынесено в отдельный компонент внутри Suspense, так как
+ * useSearchParams() в Next.js 15 клиент-странице требует границу Suspense.
+ */
+function LoginContent() {
   const t = useTranslations('auth');
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -151,5 +162,13 @@ export default function LoginPage() {
         <p className="text-sm text-gray-500 text-center">{t('noAccountPrompt')} <Link href="/register" className="text-blue-600 hover:underline">{t('registerLink')}</Link></p>
       </form>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={LOADING_FALLBACK}>
+      <LoginContent />
+    </Suspense>
   );
 }
