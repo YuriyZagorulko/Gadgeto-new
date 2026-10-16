@@ -77,6 +77,16 @@ def test_require_google_configured_raises_when_missing(monkeypatch):
 
 
 @pytest.mark.unit
+def test_require_google_configured_raises_when_redirect_uri_missing(monkeypatch):
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "id")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "secret")
+    monkeypatch.setattr(settings, "GOOGLE_REDIRECT_URI", "")
+    with pytest.raises(auth_module.HTTPException) as exc:
+        auth_module._require_google_configured()
+    assert exc.value.status_code == 500
+
+
+@pytest.mark.unit
 def test_require_google_configured_ok(monkeypatch):
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "id")
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "secret")

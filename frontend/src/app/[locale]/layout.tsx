@@ -62,6 +62,11 @@ export async function generateMetadata({
       card: 'summary_large_image',
       images: [ogImageUrl()],
     },
+    // Google Search Console ownership verification (HTML meta-tag method).
+    // Rendered server-side into <head>, so the crawler reads it without JS.
+    other: {
+      'google-site-verification': 'UOMmXyXpHVohgMbo9wJAM7Hy7EyQfEW8xb-ytyJQ0qM',
+    },
   };
 }
 
