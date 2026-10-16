@@ -10,8 +10,11 @@ import re
 import secrets
 from datetime import datetime, timedelta
 from typing import Optional
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Header, Request
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Header, Query, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, field_validator, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +30,149 @@ from app.services.email import send_password_reset_email, send_verification_emai
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# ── Google OAuth (customer sign-in / registration) ──────────────────────────
+
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_SCOPES = "openid email profile"
+# CSRF nonce cookie that binds the /google/login request to its /google/callback.
+STATE_COOKIE_NAME = "google_oauth_state"
+# Cookie that carries the intended post-login redirect path through the flow.
+NEXT_COOKIE_NAME = "google_oauth_next"
+# OAuth state / cookie lifetime (seconds).
+OAUTH_STATE_TTL = 600
+
+
+def _require_google_configured() -> None:
+    """Fail fast (without leaking details) if Google OAuth is not configured."""
+    if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
+        logger.error("Google OAuth is not configured: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET missing")
+        raise HTTPException(
+            status_code=500,
+            detail="Вхід через Google тимчасово недоступний.",
+        )
+    if not settings.GOOGLE_REDIRECT_URI:
+        logger.error("Google OAuth is not configured: GOOGLE_REDIRECT_URI missing")
+        raise HTTPException(
+            status_code=500,
+            detail="Вхід через Google тимчасово недоступний.",
+        )
+
+
+def _generate_state() -> str:
+    """Generate a CSRF nonce for the OAuth state parameter."""
+    return secrets.token_urlsafe(32)
+
+
+def _set_oauth_cookies(response: RedirectResponse, state: str, next_path: str) -> None:
+    """Bind the CSRF nonce and the post-login path to the browser via cookies."""
+    secure = settings.ENVIRONMENT.strip().lower() == "production"
+    common = dict(
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+        path="/",
+        max_age=OAUTH_STATE_TTL,
+    )
+    response.set_cookie(STATE_COOKIE_NAME, state, **common)
+    response.set_cookie(NEXT_COOKIE_NAME, next_path, **common)
+
+
+def _clear_oauth_cookies(response: RedirectResponse) -> None:
+    response.delete_cookie(STATE_COOKIE_NAME, path="/")
+    response.delete_cookie(NEXT_COOKIE_NAME, path="/")
+
+
+def _safe_next_path(value: Optional[str], default: str = "/account") -> str:
+    """Validate that ``next`` is a same-origin relative path, else default."""
+    if not value or not isinstance(value, str):
+        return default
+    if not value.startswith("/"):
+        return default
+    # Reject anything that could point at an external host.
+    if "://" in value or "\\" in value or " " in value:
+        return default
+    return value
+
+
+async def _verify_google_id_token(id_token_value: str) -> dict:
+    """Verify the Google ID token and return its payload.
+
+    Validates the signature, expiry, audience (GOOGLE_CLIENT_ID) and issuer.
+    Raises HTTPException(400) on any failure.
+    """
+    try:
+        from google.oauth2 import id_token as google_id_token
+        from google.auth.transport import requests as google_requests
+
+        id_info = google_id_token.verify_oauth2_token(
+            id_token_value,
+            google_requests.Request(),
+            settings.GOOGLE_CLIENT_ID,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Google ID token verification failed: %s", exc)
+        raise HTTPException(
+            status_code=400,
+            detail="Не вдалося підтвердити личності через Google.",
+        )
+    if id_info.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        logger.warning("Google ID token issued by unexpected issuer: %s", id_info.get("iss"))
+        raise HTTPException(
+            status_code=400,
+            detail="Не вдалося підтвердити личності через Google.",
+        )
+    if not id_info.get("email_verified"):
+        raise HTTPException(
+            status_code=400,
+            detail="Електронну пошту Google не підтверджено.",
+        )
+    return id_info
+
+
+async def _create_gadgeto_session(db: AsyncSession, user: User) -> str:
+    """Create a Gadgeto session identical to a regular email/password login.
+
+    Returns the raw session token (to be returned to the client).
+    """
+    token = secrets.token_urlsafe(32)
+    token_hash_val = hashlib.sha256(token.encode()).hexdigest()
+    session = UserSession(
+        token_hash=token_hash_val,
+        user_id=user.id,
+        expires_at=datetime.utcnow() + timedelta(days=7),
+    )
+    db.add(session)
+
+    user.last_login_at = datetime.utcnow()
+    user.login_count = (user.login_count or 0) + 1
+    await db.commit()
+
+    return token
+
+
+async def _redirect_to_frontend(
+    response: RedirectResponse,
+    next_path: str,
+    access_token: Optional[str] = None,
+    error: Optional[str] = None,
+) -> RedirectResponse:
+    """Redirect back to the frontend, optionally carrying the session token."""
+    base = settings.FRONTEND_URL.rstrip("/") + _safe_next_path(next_path)
+    params = []
+    if access_token:
+        params.append(f"access_token={access_token}")
+    if error:
+        params.append(f"error={error}")
+    if params:
+        base += "?" + "&".join(params)
+    _clear_oauth_cookies(response)
+    response.headers["Location"] = base
+    return response
+
 
 
 # Pydantic Schemas
@@ -713,3 +859,213 @@ async def me_raw(user: User = Depends(_get_user_from_bearer_token)):
         "status": user.status,
         "email_verified": user.email_verified_at is not None,
     }
+
+
+@router.get("/google/login")
+async def google_login(
+    request: Request,
+    next: Optional[str] = Query(default=None, description="Post-login redirect path"),
+):
+    """Initiate the Google Authorization Code flow.
+
+    Sets the CSRF nonce (state) and the intended post-login path as HttpOnly
+    cookies, then redirects the browser to Google's consent screen.
+    """
+    _require_google_configured()
+
+    state = _generate_state()
+    next_path = _safe_next_path(next, "/account")
+
+    params = {
+        "client_id": settings.GOOGLE_CLIENT_ID,
+        "redirect_uri": settings.GOOGLE_REDIRECT_URI,
+        "response_type": "code",
+        "scope": GOOGLE_SCOPES,
+        "state": state,
+        "access_type": "offline",
+        "prompt": "consent",
+    }
+    auth_url = GOOGLE_AUTH_URL + "?" + urlencode(params)
+
+    response = RedirectResponse(auth_url, status_code=302)
+    _set_oauth_cookies(response, state, next_path)
+    return response
+
+
+@router.get("/google/callback")
+async def google_callback(
+    request: Request,
+    db: AsyncSession = Depends(get_session),
+):
+    """Handle Google's redirect after the user signs in (or cancels).
+
+    Verifies the CSRF nonce, exchanges the authorization code for tokens,
+    verifies the ID token, finds or creates the Gadgeto user, creates a
+    session, and redirects back to the frontend carrying the session token.
+    """
+    _require_google_configured()
+
+    google_error = request.query_params.get("error")
+    if google_error:
+        logger.info("Google OAuth cancelled/error: %s", google_error)
+        next_path = request.cookies.get(NEXT_COOKIE_NAME) or "/account"
+        response = RedirectResponse(
+            settings.FRONTEND_URL.rstrip("/") + _safe_next_path(next_path),
+            status_code=302,
+        )
+        _clear_oauth_cookies(response)
+        error_hint = (
+            "google_cancelled"
+            if google_error in ("access_denied", "user_cancelled")
+            else "google_failed"
+        )
+        response.headers["Location"] += f"?error={error_hint}"
+        return response
+
+    code = request.query_params.get("code")
+    state = request.query_params.get("state")
+    cookie_state = request.cookies.get(STATE_COOKIE_NAME)
+
+    if not code or not state or state != cookie_state:
+        logger.warning("Google OAuth callback missing/invalid state or code")
+        next_path = request.cookies.get(NEXT_COOKIE_NAME) or "/account"
+        response = RedirectResponse(
+            settings.FRONTEND_URL.rstrip("/") + _safe_next_path(next_path),
+            status_code=302,
+        )
+        _clear_oauth_cookies(response)
+        response.headers["Location"] += "?error=google_failed"
+        return response
+
+    # Exchange the authorization code for tokens (server-side, secret never
+    # leaves the backend).
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            token_resp = await client.post(
+                GOOGLE_TOKEN_URL,
+                data={
+                    "client_id": settings.GOOGLE_CLIENT_ID,
+                    "client_secret": settings.GOOGLE_CLIENT_SECRET,
+                    "code": code,
+                    "redirect_uri": settings.GOOGLE_REDIRECT_URI,
+                    "grant_type": "authorization_code",
+                },
+            )
+    except httpx.RequestError as exc:
+        logger.error("Google token exchange request failed: %s", exc)
+        next_path = request.cookies.get(NEXT_COOKIE_NAME) or "/account"
+        response = RedirectResponse(
+            settings.FRONTEND_URL.rstrip("/") + _safe_next_path(next_path),
+            status_code=302,
+        )
+        _clear_oauth_cookies(response)
+        response.headers["Location"] += "?error=google_failed"
+        return response
+
+    if token_resp.status_code != 200:
+        logger.warning(
+            "Google token exchange failed: HTTP %s %s",
+            token_resp.status_code,
+            token_resp.text[:200],
+        )
+        next_path = request.cookies.get(NEXT_COOKIE_NAME) or "/account"
+        response = RedirectResponse(
+            settings.FRONTEND_URL.rstrip("/") + _safe_next_path(next_path),
+            status_code=302,
+        )
+        _clear_oauth_cookies(response)
+        response.headers["Location"] += "?error=google_failed"
+        return response
+
+    tokens = token_resp.json()
+    id_token_value = tokens.get("id_token")
+    if not id_token_value:
+        logger.warning("Google token response missing id_token")
+        next_path = request.cookies.get(NEXT_COOKIE_NAME) or "/account"
+        response = RedirectResponse(
+            settings.FRONTEND_URL.rstrip("/") + _safe_next_path(next_path),
+            status_code=302,
+        )
+        _clear_oauth_cookies(response)
+        response.headers["Location"] += "?error=google_failed"
+        return response
+
+    try:
+        id_info = await _verify_google_id_token(id_token_value)
+    except HTTPException:
+        next_path = request.cookies.get(NEXT_COOKIE_NAME) or "/account"
+        response = RedirectResponse(
+            settings.FRONTEND_URL.rstrip("/") + _safe_next_path(next_path),
+            status_code=302,
+        )
+        _clear_oauth_cookies(response)
+        response.headers["Location"] += "?error=google_failed"
+        return response
+
+    sub = id_info.get("sub")
+    email = (id_info.get("email") or "").strip().lower()
+    name = id_info.get("name")
+
+    if not sub or not email:
+        logger.warning("Google ID token missing sub or email: %s", id_info)
+        next_path = request.cookies.get(NEXT_COOKIE_NAME) or "/account"
+        response = RedirectResponse(
+            settings.FRONTEND_URL.rstrip("/") + _safe_next_path(next_path),
+            status_code=302,
+        )
+        _clear_oauth_cookies(response)
+        response.headers["Location"] += "?error=google_failed"
+        return response
+
+    # ── Find or link the Gadgeto account ──────────────────────────────────
+
+    # 1. User already linked to this Google account.
+    result = await db.execute(select(User).where(User.google_sub == sub))
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        # 2. Not linked by Google sub. Check whether a Gadgeto account with
+        #    this email already exists.
+        result = await db.execute(
+            select(User).where(func.lower(User.email) == func.lower(email))
+        )
+        existing = result.scalar_one_or_none()
+        if existing is not None:
+            # Email is taken but not linked to Google. Do NOT auto-merge
+            # (we cannot prove ownership of the existing account). Ask the
+            # user to sign in with their password instead.
+            next_path = request.cookies.get(NEXT_COOKIE_NAME) or "/account"
+            response = RedirectResponse(
+                settings.FRONTEND_URL.rstrip("/") + _safe_next_path(next_path),
+                status_code=302,
+            )
+            _clear_oauth_cookies(response)
+            response.headers["Location"] += "?error=google_email_exists"
+            return response
+
+        # 3. No existing account — create one from the verified Google profile.
+        user = User(
+            email=email,
+            password_hash=None,
+            full_name=name or email,
+            phone=None,
+            role=UserRole.CUSTOMER.value,
+            status=UserStatus.ACTIVE.value,
+            email_verified_at=datetime.utcnow(),
+            google_sub=sub,
+        )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+        logger.info("Created new user %d (%s) from Google account %s", user.id, email, sub)
+
+    access_token = await _create_gadgeto_session(db, user)
+    logger.info("Google sign-in successful for user %d (%s)", user.id, email)
+
+    next_path = request.cookies.get(NEXT_COOKIE_NAME) or "/account"
+    response = RedirectResponse(
+        settings.FRONTEND_URL.rstrip("/") + _safe_next_path(next_path),
+        status_code=302,
+    )
+    await _redirect_to_frontend(response, next_path, access_token=access_token)
+    return response

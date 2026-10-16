@@ -106,6 +106,16 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = Field(default="")
     SMTP_FROM: str = Field(default="noreply@gadgeto.com.ua")
 
+    # Google OAuth (customer sign-in / registration). Kept empty by default so
+    # the feature is opt-in: set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET /
+    # GOOGLE_REDIRECT_URI in the environment to enable it.
+    GOOGLE_CLIENT_ID: str = Field(default="")
+    GOOGLE_CLIENT_SECRET: str = Field(default="")
+    # Public callback URL Google redirects to after the user signs in, e.g.
+    # https://gadgeto.com.ua/api/v1/auth/google/callback (production) or
+    # http://localhost:8000/api/v1/auth/google/callback (local development).
+    GOOGLE_REDIRECT_URI: str = Field(default="")
+
     # Media
     MEDIA_DIR: str = Field(default="./media")
     MEDIA_BASE_URL: str = Field(default="/media")

@@ -18,7 +18,8 @@ class UserStatus(str, Enum):
 class User(Base):
     __tablename__ = "users"
     email = Column(String(255), unique=True, index=True, nullable=False)
-    password_hash = Column(String(255), nullable=False)
+    password_hash = Column(String(255), nullable=True)
+    google_sub = Column(String(255), unique=True, nullable=True, index=True)
     full_name = Column(String(255))
     phone = Column(String(50))
     role = Column(SAEnum(UserRole), default=UserRole.CUSTOMER, nullable=False)

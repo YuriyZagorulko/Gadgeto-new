@@ -311,7 +311,11 @@
     "resetPasswordInvalidToken": "Посилання для відновлення пароля недійсне або застаріло.",
     "resetPasswordRequestNew": "Запросити нове посилання",
     "sending": "Надсилання...",
-    "errorGenericRequest": "Не вдалося виконати запит. Спробуйте ще раз."
+    "errorGenericRequest": "Не вдалося виконати запит. Спробуйте ще раз.",
+    "signInWithGoogle": "Увійти через Google",
+    "googleCancelled": "Увійдення через Google скасовано.",
+    "googleEmailExists": "Користувач з такою електронною поштою вже існує. Увійдіть паролем або підʼєднайте Google в налаштуваннях акаунта.",
+    "googleError": "Помилка входу через Google. Спробуйте ще раз."
   },
   "verifyEmail": {
     "title": "Підтвердження email",

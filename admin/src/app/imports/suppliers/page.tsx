@@ -22,7 +22,7 @@ type Job = {
 type ImportLog = { id: number; level: string; message: string; item_ref: string | null; created_at: string };
 type ImportProgress = {
   id: number; status: string; supplier_name: string | null; supplier_code: string | null;
-  current_stage: string | null; started_at: string | null; finished_at: string | null;
+  current_stage: string | null; current_item?: string | null; started_at: string | null; finished_at: string | null;
   total_count?: number; processed_count?: number; created_count?: number;
   updated_count?: number; failed_count?: number;
   progress?: {

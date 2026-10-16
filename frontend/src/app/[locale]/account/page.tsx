@@ -2,14 +2,26 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
+import { useSearchParams } from 'next/navigation';
 
 const API_BASE = '/api/auth';
 
 export default function AccountPage() {
   const t = useTranslations('account');
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  // The Google OAuth callback redirects here with the session token in the
+  // query string. Persist it to localStorage, clean the URL, then log in.
+  useEffect(() => {
+    const token = searchParams.get('access_token');
+    if (token) {
+      localStorage.setItem('auth_token', token);
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const token = localStorage.getItem('auth_token');
