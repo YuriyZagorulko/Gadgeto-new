@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.api.admin.deps import require_admin
 from app.core.db_connect import admin_cursor
+from app.services.shop_settings import MIN_ORDER_AMOUNT_KEY, validate_min_order_amount_value
 
 router = APIRouter()
 
@@ -45,6 +46,16 @@ def update_setting(key: str, body: SettingUpdate,
     import re
     if not re.match(_KEY_RE, key):
         raise HTTPException(status_code=422, detail="Невірний ключ налаштування")
+    # Min order amount: strictly validated (rejects empty / negative /
+    # non-numeric / more than two decimal places). Other keys keep the
+    # legacy free-text behaviour.
+    if key == MIN_ORDER_AMOUNT_KEY:
+        try:
+            value = validate_min_order_amount_value(body.value)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+    else:
+        value = body.value
     conn, cur = admin_cursor()
     try:
         cur.execute("SELECT key, is_secret FROM settings WHERE key=%s", (key,))
@@ -52,7 +63,7 @@ def update_setting(key: str, body: SettingUpdate,
         if not row:
             # only keys already known to the backend can be edited
             raise HTTPException(status_code=404, detail="Налаштування не знайдено")
-        cur.execute("UPDATE settings SET value=%s WHERE key=%s", (body.value, key))
-        return {"key": key, "value": None if row["is_secret"] else body.value}
+        cur.execute("UPDATE settings SET value=%s WHERE key=%s", (value, key))
+        return {"key": key, "value": None if row["is_secret"] else value}
     finally:
         conn.close()

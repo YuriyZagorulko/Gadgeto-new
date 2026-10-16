@@ -192,3 +192,14 @@ export interface NPStreetsResponse {
 export async function getStreets(cityRef: string, search: string = ""): Promise<NPStreetsResponse> {
   return fetchAPIViaRewrite(`/shipping/streets`, { params: { city_ref: cityRef, search } });
 }
+
+// ── Shop config ──
+
+export interface ShopConfig {
+  /** Minimum order sum in kopiykas; 0 = restriction disabled. */
+  min_order_amount_kop: number;
+}
+
+export async function getShopConfig(): Promise<ShopConfig> {
+  return fetchAPI("/shop/config");
+}

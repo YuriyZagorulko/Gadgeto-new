@@ -5,7 +5,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { formatPrice } from '@/lib/format';
 import { useCartStore, useCartTotalItems, useCartSubtotal } from '@/lib/cart-store';
-import { getCities, getWarehouses, getStreets } from '@/lib/api';
+import { getCities, getWarehouses, getStreets, getShopConfig } from '@/lib/api';
+import { isBelowMinOrder, missingToMinOrderKop } from '@/lib/minOrder';
 import { trackBeginCheckout, trackViewCart } from '@/lib/analytics';
 import { getAttribution } from '@/lib/attribution';
 import type { NPCity, NPWarehouse, NPStreet } from '@/lib/api';
@@ -32,6 +33,8 @@ export default function CheckoutPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Minimum order amount from GET /api/shop/config (kopiykas; 0 = disabled).
+  const [minOrderKop, setMinOrderKop] = useState(0);
 
   // Payment method
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
@@ -71,6 +74,15 @@ export default function CheckoutPage() {
   useEffect(() => {
     refreshFromAPI().then(() => setLoaded(true)).catch(() => setLoaded(true));
   }, [refreshFromAPI]);
+
+  // Minimum order amount — informational only; the backend enforces it too.
+  useEffect(() => {
+    let cancelled = false;
+    getShopConfig()
+      .then((cfg) => { if (!cancelled) setMinOrderKop(cfg.min_order_amount_kop || 0); })
+      .catch(() => {}); // keep 0 (disabled) on fetch failure; backend still protects
+    return () => { cancelled = true; };
+  }, []);
 
   // GA4 view_cart + begin_checkout — once per checkout mount (not on refresh loops).
   const checkoutTrackedRef = useRef(false);
@@ -189,6 +201,13 @@ export default function CheckoutPage() {
     e.preventDefault(); setError(''); setSubmitting(true);
     const token = localStorage.getItem('auth_token');
     try {
+      if (isBelowMinOrder(subtotal, minOrderKop)) {
+        setError(t('minOrderWarning', {
+          min: formatPrice(minOrderKop, locale),
+          missing: formatPrice(missingToMinOrderKop(subtotal, minOrderKop), locale),
+        }));
+        setSubmitting(false); return;
+      }
       if (!city) { setError(t('selectCityFirst')); setSubmitting(false); return; }
       if (deliveryMethod === 'warehouse' && !branch) { setError(t('selectCityAndBranch')); setSubmitting(false); return; }
       if (deliveryMethod === 'courier' && (!street || !building.trim())) { setError(t('selectCityAndStreet')); setSubmitting(false); return; }
@@ -398,7 +417,18 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-lg font-bold pt-2 border-t border-gray-100"><span>{t('totalLabel')}</span><span>{formatPrice(subtotal, locale)}</span></div>
             </div>
 
-            <button type="submit" disabled={submitting} className="btn-primary w-full text-lg">{submitting ? t('processing') : t('placeOrder')}</button>
+            {isBelowMinOrder(subtotal, minOrderKop) && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded text-sm" role="alert">
+                {t('minOrderWarning', {
+                  min: formatPrice(minOrderKop, locale),
+                  missing: formatPrice(missingToMinOrderKop(subtotal, minOrderKop), locale),
+                })}
+              </div>
+            )}
+
+            <button type="submit" disabled={submitting || isBelowMinOrder(subtotal, minOrderKop)} className="btn-primary w-full text-lg">
+              {submitting ? t('processing') : t('placeOrder')}
+            </button>
           </div>
         </div>
       </form>

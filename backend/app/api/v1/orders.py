@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 router = APIRouter()
 from app.core.db_connect import get_connection_dep, managed_cursor
+from app.services.shop_settings import min_order_amount_to_kop, read_min_order_amount_uah
 
 
 def get_user_from_token(token: str):
@@ -172,6 +173,22 @@ def checkout(req: CheckoutRequest, _db: tuple = Depends(get_connection_dep)):
     subtotal = sum(item["qty"] * (item["price_at_addition"] or item["price"] or 0) for item in items)
     shipping = 0
     total = subtotal + shipping
+
+    # Minimum order amount (settings key `min_order_amount`, UAH; 0/absent =
+    # disabled). Enforced on the SERVER-computed total so a client cannot
+    # bypass it; applies equally to guest and authorized checkouts.
+    min_amount_uah = read_min_order_amount_uah(cur)
+    if min_amount_uah is not None:
+        min_kop = min_order_amount_to_kop(min_amount_uah)
+        if total < min_kop:
+            missing = min_kop - total
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Мінімальна сума замовлення — {min_kop // 100}.{min_kop % 100:02d} ₴. "
+                    f"Додайте товарів на {missing // 100}.{missing % 100:02d} ₴."
+                ),
+            )
 
     # Create order
     buyer_name = f"{req.first_name} {req.last_name}".strip()

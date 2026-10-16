@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { PageHeader, Button, Textarea, Table, Th, Td, Badge, LoadingState, ErrorState, EmptyState, Modal, useToast } from '@/components/ui';
+import { PageHeader, Button, Input, Textarea, Table, Th, Td, Badge, LoadingState, ErrorState, EmptyState, Modal, useToast } from '@/components/ui';
+import { MIN_ORDER_AMOUNT_KEY, validateMinOrderAmountInput } from '@/lib/minOrderAmount';
 
 type Setting = { key: string; value: string | null; is_secret: boolean; has_value: boolean };
 
@@ -33,9 +34,18 @@ export default function SettingsPage() {
 
   const save = async () => {
     if (!editing) return;
+    let value = draft;
+    if (editing.key === MIN_ORDER_AMOUNT_KEY) {
+      const normalized = validateMinOrderAmountInput(draft);
+      if (normalized === null) {
+        toast.push('error', 'Введіть число більше або рівне 0, максимум 2 знаки після коми');
+        return;
+      }
+      value = normalized;
+    }
     setSaving(true);
     try {
-      await api.put(`/settings/${encodeURIComponent(editing.key)}`, { value: draft });
+      await api.put(`/settings/${encodeURIComponent(editing.key)}`, { value });
       toast.push('success', 'Налаштування збережено');
       setEditing(null);
       setTick((t) => t + 1);
@@ -88,9 +98,20 @@ export default function SettingsPage() {
             </p>
           )}
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Значення {editing?.is_secret ? '(нове)' : ''}</label>
-            <Textarea rows={5} value={draft} onChange={(e) => setDraft(e.target.value)}
-              className="font-mono text-xs" autoFocus />
+            <label className="block text-xs text-gray-500 mb-1">
+              {editing?.key === MIN_ORDER_AMOUNT_KEY ? 'Мінімальна сума замовлення, грн' : `Значення ${editing?.is_secret ? '(нове)' : ''}`}
+            </label>
+            {editing?.key === MIN_ORDER_AMOUNT_KEY ? (
+              <>
+                <Input type="number" min="0" step="0.01" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+                <p className="text-xs text-gray-400 mt-1">
+                  Замовлення на суму меншу за цю буде відхилено під час оформлення. Значення 0 вимикає обмеження.
+                </p>
+              </>
+            ) : (
+              <Textarea rows={5} value={draft} onChange={(e) => setDraft(e.target.value)}
+                className="font-mono text-xs" autoFocus />
+            )}
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="secondary" onClick={() => setEditing(null)}>Скасувати</Button>
