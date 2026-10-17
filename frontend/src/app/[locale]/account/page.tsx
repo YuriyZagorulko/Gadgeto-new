@@ -1,21 +1,23 @@
 'use client';
+
 import { Suspense, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { useSearchParams } from 'next/navigation';
+import { getMe } from '@/lib/api';
 
 const API_BASE = '/api/auth';
 
 const LOADING_FALLBACK = (
   <div className="max-w-3xl mx-auto px-4 py-8">
-    <div className="text-center text-gray-500 py-8">...</div>
+    <div className="text-center text-gray-500 py-8">…</div>
   </div>
 );
 
 /**
- * Читает searchParams (Google OAuth callback с access_token в query string).
- * Вынесено в отдельный компонент внутри Suspense, так как
- * useSearchParams() в Next.js 15 клиент-странице требует границу Suspense.
+ * Reads searchParams (Google OAuth callback with access_token in query string).
+ * Extracted into a separate component inside Suspense, because
+ * useSearchParams() in Next.js 15 client page requires a Suspense boundary.
  */
 function AccountContent() {
   const t = useTranslations('account');
@@ -35,25 +37,29 @@ function AccountContent() {
   }, [searchParams]);
 
   useEffect(() => {
+    let cancelled = false;
     const token = localStorage.getItem('auth_token');
-    if (!token) { router.replace('/login'); return; }
-    fetch(`${API_BASE}/me`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(u => { setUser(u); setLoading(false); })
-      .catch(() => { localStorage.removeItem('auth_token'); router.replace('/login'); });
-  }, [router]);
-
-  const handleLogout = () => {
-    const token = localStorage.getItem('auth_token');
-    if (token) {
-      fetch(`${API_BASE}/logout`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      }).catch(() => {});
+    if (!token) {
+      router.replace('/login');
+      return;
     }
-    localStorage.removeItem('auth_token');
-    router.push('/');
-  };
+    getMe()
+      .then((u) => {
+        if (!cancelled) {
+          setUser(u);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          localStorage.removeItem('auth_token');
+          router.replace('/login');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   if (loading) {
     return LOADING_FALLBACK;
@@ -63,7 +69,7 @@ function AccountContent() {
     <div className="max-w-3xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold mb-6">{t('title')}</h1>
       {!user ? (
-        <div className="text-center text-gray-500 py-8">...</div>
+        <div className="text-center text-gray-500 py-8">…</div>
       ) : (
         <div className="space-y-4">
           <div className="card p-6">
@@ -83,11 +89,6 @@ function AccountContent() {
               </div>
             </div>
           </div>
-          <div className="card p-6 flex items-center justify-between">
-            <span className="font-medium">{t('orders')}</span>
-            <span className="text-sm text-gray-500">{t('noOrders')}</span>
-          </div>
-          <button onClick={handleLogout} className="btn-outline inline-block cursor-pointer">{t('logout')}</button>
         </div>
       )}
     </div>

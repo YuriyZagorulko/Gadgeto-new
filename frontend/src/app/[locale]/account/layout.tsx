@@ -4,6 +4,7 @@ import { hasLocale } from 'next-intl';
 import { notFound } from 'next/navigation';
 import { routing } from '@/i18n/routing';
 import { noindexMetadata } from '@/lib/seo';
+import AccountSidebarLayout from '@/components/AccountSidebarLayout';
 
 /**
  * Customer account area — no SEO value, must stay out of the index.
@@ -38,5 +39,5 @@ export default async function AccountLayout({
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
-  return <>{children}</>;
+  return <AccountSidebarLayout>{children}</AccountSidebarLayout>;
 }

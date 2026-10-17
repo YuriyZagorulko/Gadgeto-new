@@ -298,6 +298,37 @@ class UserProfile(BaseModel):
     email_verified_at: Optional[datetime] = None
 
 
+class UserUpdateRequest(BaseModel):
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        v = v.strip()
+        if v == "":
+            return None
+        if len(v) > 255:
+            raise ValueError("Ім'я занадто довге.")
+        return v
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        v = v.strip()
+        if v == "":
+            return None
+        if len(v) > 50:
+            raise ValueError("Номер телефону занадто довгий.")
+        if not re.match(r"^[\+]?[0-9\s\-()]{7,20}$", v):
+            raise ValueError("Введіть коректний номер телефону.")
+        return v
+
+
 class MessageResponse(BaseModel):
     message: str
 
@@ -693,6 +724,35 @@ async def logout(
 @router.get("/me", response_model=UserProfile)
 async def me(user: User = Depends(_get_user_from_bearer_token)):
     """Return the authenticated user's profile."""
+    return UserProfile(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        phone=user.phone,
+        role=user.role,
+        status=user.status,
+        email_verified=user.email_verified_at is not None,
+        email_verified_at=user.email_verified_at,
+    )
+
+
+@router.patch("/me", response_model=UserProfile)
+async def update_me(
+    data: UserUpdateRequest,
+    user: User = Depends(_get_user_from_bearer_token),
+    db: AsyncSession = Depends(get_session),
+):
+    """Update the authenticated user's own profile (name and phone).
+
+    Email is read-only and cannot be changed here. The phone field is
+    optional — an empty value clears it.
+    """
+    if "full_name" in data.model_fields_set:
+        user.full_name = data.full_name
+    if "phone" in data.model_fields_set:
+        user.phone = data.phone
+    await db.commit()
+    await db.refresh(user)
     return UserProfile(
         id=user.id,
         email=user.email,

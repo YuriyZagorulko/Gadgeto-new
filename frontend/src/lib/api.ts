@@ -128,14 +128,34 @@ export async function getMe() {
   return fetchAPI("/auth/me");
 }
 
+export async function updateMe(data: { full_name?: string; phone?: string }) {
+  return fetchAPI("/auth/me", {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
 // ── Orders ──
 
 export async function createOrder(data: any) {
   return fetchAPI("/orders", { method: "POST", body: JSON.stringify(data) });
 }
 
-export async function getOrders(params: Record<string, any> = {}) {
-  return fetchAPI("/orders", { params });
+/**
+ * Fetch the authenticated user's orders.
+ *
+ * The backend `GET /orders` endpoint expects the session token as a query
+ * parameter (`?token=`), not as an `Authorization` header, so we pass it
+ * explicitly here. The order list is always scoped to the token owner in SQL
+ * (`WHERE user_id = %s`), so a user cannot retrieve another user's orders by
+ * tampering with request parameters.
+ */
+export async function getOrders() {
+  const token =
+    typeof window !== "undefined"
+      ? (localStorage.getItem("auth_token") || undefined)
+      : undefined;
+  return fetchAPI("/orders", { params: { token } });
 }
 
 export async function getOrder(id: number) {
