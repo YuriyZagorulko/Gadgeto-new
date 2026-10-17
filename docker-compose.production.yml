@@ -202,8 +202,11 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:-["https://gadgeto.com.ua","https://admin.gadgeto.com.ua"]}
       - FRONTEND_URL=https://gadgeto.com.ua
       - MEDIA_DIR=/app/media
-      - PRODUCT_IMAGES_STORAGE_MODE=${PRODUCT_IMAGES_STORAGE_MODE:-local}
       - PRODUCT_IMAGES_STORAGE_PATH=${PRODUCT_IMAGES_STORAGE_PATH:-/app/media}
+      # Fail-closed startup guard: refuse to start unless the media disk is
+      # bind-mounted at /app/media and carries the host-created marker
+      # (docs/PRODUCT_IMAGE_STORAGE.md → "Startup guard").
+      - GADGETO_MEDIA_MOUNT_GUARD=1
       - SUPPLIER_FEEDS_DIR=/data/feeds
       # ERC supplier (connect.erc.ua Web Services)
       - ERC_LOGIN=${ERC_LOGIN:-}
@@ -215,8 +218,9 @@ services:
       - ERC_CONTENT_PASSWORD=${ERC_CONTENT_PASSWORD:-}
       - ERC_CONTENT_API_URL=${ERC_CONTENT_API_URL:-https://api.erc.ua}
     volumes:
-      # Persistent uploaded media (survives container recreation / redeploys).
-      - media_data:/app/media
+      # Product images + manual uploads: host bind mount (survives container
+      # recreation / redeploys; SAME host dir as celery-worker → same file set).
+      - /media/yuri/5320da06-3690-40f7-9731-205db7e129d1/gadgeto_media:/app/media
       # Generated export feeds (`static/exports/prom.xml`, `google-merchant.xml`).
       # `generate_feed()` writes a RELATIVE path (`static/exports/...` -> /app/static/...)
       # and `app.main` serves it from the same directory via the `/static` mount.
@@ -273,8 +277,10 @@ services:
       - FRONTEND_URL=https://gadgeto.com.ua
       - CATALOG_SYNC_PUBLIC_BASE_URL=https://gadgeto.com.ua
       - MEDIA_DIR=/app/media
-      - PRODUCT_IMAGES_STORAGE_MODE=${PRODUCT_IMAGES_STORAGE_MODE:-local}
       - PRODUCT_IMAGES_STORAGE_PATH=${PRODUCT_IMAGES_STORAGE_PATH:-/app/media}
+      # Fail-closed startup guard (same as `backend`): the worker imports and
+      # writes supplier images, so it must not start without the media disk.
+      - GADGETO_MEDIA_MOUNT_GUARD=1
       - CELERY_WORKER_CONCURRENCY=${CELERY_WORKER_CONCURRENCY:-1}
       - CELERY_VISIBILITY_TIMEOUT=${CELERY_VISIBILITY_TIMEOUT:-43200}
       - CELERY_WORKER_SHUTDOWN_TIMEOUT=${CELERY_WORKER_SHUTDOWN_TIMEOUT:-900}
@@ -283,7 +289,8 @@ services:
       - /bin/sh
       - /app/scripts/celery_worker_entrypoint.sh
     volumes:
-      - media_data:/app/media
+      # Product images: same host bind mount as `backend` (identical file set).
+      - /media/yuri/5320da06-3690-40f7-9731-205db7e129d1/gadgeto_media:/app/media
       # Same shared feed directory as `backend`: the scheduled export phase runs
       # HERE, so the generated `static/exports/*.xml` must be readable by the API
       # container that serves it at `/static/exports/*`.
@@ -408,8 +415,11 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  # Product images: replace with Coolify bind mount /mnt/gadgeto-images:/app/media
-  # on backend + celery-worker before PRODUCT_IMAGES_STORAGE_MODE=local in prod.
+  # Product images now use the host bind mount
+  # /media/yuri/5320da06-3690-40f7-9731-205db7e129d1/gadgeto_media -> /app/media
+  # on backend + celery-worker (declared in the services above). This legacy
+  # named volume is kept until the transition is confirmed and the volume is
+  # verified unused — do NOT delete it yet.
   media_data:
   # Shared generated feed directory (backend + celery-worker → /app/static).
   exports_data:

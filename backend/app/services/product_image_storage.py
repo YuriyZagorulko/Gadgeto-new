@@ -119,14 +119,19 @@ FetchOutcome = StoredImage | FetchFailure | None
 
 
 def validate_storage_at_startup() -> None:
-    """Fail fast when local product-image storage is misconfigured."""
-    mode = (settings.PRODUCT_IMAGES_STORAGE_MODE or "supplier_url").strip().lower()
-    if mode != "local":
-        return
+    """Fail fast when the product-image storage root is misconfigured.
+
+    Ensures the configured storage root is absolute and creatable so the app
+    never silently writes into an ephemeral container layer.  The per-supplier
+    download mode (local vs supplier_url) is set in the admin cabinet via
+    ``suppliers.config_json.image_storage_mode`` and is resolved by
+    ``app.services.image_storage_mode.effective_image_storage_mode`` at import
+    time — not here at startup.
+    """
     root = settings.resolved_media_dir()
     if not os.path.isabs(root):
         raise RuntimeError(
-            f"PRODUCT_IMAGES_STORAGE_MODE=local requires an absolute storage path; "
+            f"Product image storage path must be absolute; "
             f"got {root!r}. Set PRODUCT_IMAGES_STORAGE_PATH or MEDIA_DIR."
         )
     try:

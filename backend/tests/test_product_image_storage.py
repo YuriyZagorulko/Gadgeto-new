@@ -117,7 +117,6 @@ def media_root(tmp_path, monkeypatch):
     root = tmp_path / "media"
     root.mkdir()
     root_str = str(root)
-    monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_MODE", "local")
     monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_PATH", root_str)
     monkeypatch.setenv("MEDIA_DIR", root_str)
     get_settings.cache_clear()
@@ -475,17 +474,50 @@ def test_import_records_failure_on_download_error(media_root, monkeypatch):
     assert recorded, "expected product_image_fetch_failures INSERT"
 
 
-def test_effective_mode_global_local(monkeypatch):
-    monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_MODE", "local")
-    get_settings.cache_clear()
-    from app.core import config
-    from app.services import image_storage_mode as ism
+def test_effective_mode_uses_per_supplier_config():
+    """Per-supplier admin config drives the mode; missing/invalid → supplier_url."""
     from app.services.image_storage_mode import effective_image_storage_mode
 
-    fresh = get_settings()
-    monkeypatch.setattr(config, "settings", fresh)
-    monkeypatch.setattr(ism, "settings", fresh)
-    assert effective_image_storage_mode("supplier_url") == "local"
+    assert effective_image_storage_mode("local") == "local"
+    assert effective_image_storage_mode("supplier_url") == "supplier_url"
+    assert effective_image_storage_mode(None) == "supplier_url"
+    assert effective_image_storage_mode("") == "supplier_url"
+    assert effective_image_storage_mode("bogus") == "supplier_url"
+
+
+def test_effective_mode_toggle_changes_next_import():
+    """Admin toggle (suppliers.config_json.image_storage_mode) affects the next import."""
+    import json
+
+    from app.services.image_storage_mode import effective_image_storage_mode
+
+    def resolve(config_json):
+        # Mirrors app.imports.importer_service: reads the supplier config_json.
+        return effective_image_storage_mode(
+            ((json.loads(config_json) if config_json else None) or {}).get(
+                "image_storage_mode", "supplier_url"
+            )
+        )
+
+    assert resolve(json.dumps({"image_storage_mode": "supplier_url"})) == "supplier_url"
+    assert resolve(json.dumps({"image_storage_mode": "local"})) == "local"
+    assert resolve(json.dumps({})) == "supplier_url"
+    assert resolve(None) == "supplier_url"          # config_json column NULL
+    assert resolve("null") == "supplier_url"        # literal JSON null
+
+
+def test_env_var_no_longer_overrides_mode(monkeypatch):
+    """PRODUCT_IMAGES_STORAGE_MODE was removed: the env value must be inert."""
+    monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_MODE", "local")
+    get_settings.cache_clear()
+    from app.core.config import Settings
+    from app.services.image_storage_mode import effective_image_storage_mode
+
+    fresh = Settings()
+    # The field is gone and pydantic-settings ignores the unknown env var.
+    assert not hasattr(fresh, "PRODUCT_IMAGES_STORAGE_MODE")
+    assert effective_image_storage_mode("supplier_url") == "supplier_url"
+    assert effective_image_storage_mode(None) == "supplier_url"
     get_settings.cache_clear()
 
 

@@ -119,17 +119,18 @@ class Settings(BaseSettings):
     # Media
     MEDIA_DIR: str = Field(default="./media")
     MEDIA_BASE_URL: str = Field(default="/media")
-    # Product image persistence (see docs/PRODUCT_IMAGE_STORAGE.md)
-    PRODUCT_IMAGES_STORAGE_MODE: str = Field(default="supplier_url")
-    # Host path for local product images. When set and mode=local, overrides
-    # MEDIA_DIR for filesystem storage (public URLs still use MEDIA_BASE_URL).
+    # Host path for locally stored product images (supplier downloads when the
+    # supplier's admin image_storage_mode is "local", and manual admin uploads).
+    # Overrides MEDIA_DIR for filesystem storage (public URLs still use
+    # MEDIA_BASE_URL). The per-supplier storage mode is set in the admin cabinet
+    # (suppliers.config_json.image_storage_mode) — see
+    # app.services.image_storage_mode.effective_image_storage_mode.
     PRODUCT_IMAGES_STORAGE_PATH: str = Field(default="")
 
     def resolved_media_dir(self) -> str:
         """Absolute filesystem root for uploaded product images."""
-        mode = (self.PRODUCT_IMAGES_STORAGE_MODE or "supplier_url").strip().lower()
         raw = (self.PRODUCT_IMAGES_STORAGE_PATH or "").strip()
-        if mode == "local" and raw:
+        if raw:
             return os.path.abspath(raw)
         return os.path.abspath(self.MEDIA_DIR)
 
@@ -243,18 +244,12 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_product_image_storage(self) -> "Settings":
-        mode = (self.PRODUCT_IMAGES_STORAGE_MODE or "supplier_url").strip().lower()
-        if mode not in ("local", "supplier_url"):
+        root = self.resolved_media_dir()
+        if not os.path.isabs(root):
             raise ValueError(
-                "PRODUCT_IMAGES_STORAGE_MODE must be 'local' or 'supplier_url'"
+                "Product image storage path must be absolute; "
+                "set PRODUCT_IMAGES_STORAGE_PATH or MEDIA_DIR to an absolute path"
             )
-        if mode == "local":
-            root = self.resolved_media_dir()
-            if not os.path.isabs(root):
-                raise ValueError(
-                    "PRODUCT_IMAGES_STORAGE_MODE=local requires an absolute "
-                    "PRODUCT_IMAGES_STORAGE_PATH or MEDIA_DIR"
-                )
         return self
 
     @model_validator(mode="after")

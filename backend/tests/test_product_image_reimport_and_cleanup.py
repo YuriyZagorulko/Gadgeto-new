@@ -154,7 +154,6 @@ def media_root(tmp_path, monkeypatch):
     root = tmp_path / "media"
     (root / "products").mkdir(parents=True)
     root_str = str(root)
-    monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_MODE", "local")
     monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_PATH", root_str)
     get_settings = __import__(
         "app.core.config", fromlist=["get_settings"]
@@ -314,7 +313,6 @@ def test_release_media_keeps_shared_file(media_root, monkeypatch):
 
 def _patch_settings(media_root, monkeypatch):
     root_str = str(media_root)
-    monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_MODE", "local")
     monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_PATH", root_str)
     monkeypatch.setenv("MEDIA_DIR", root_str)
     from app.core.config import get_settings

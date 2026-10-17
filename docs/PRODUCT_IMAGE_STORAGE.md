@@ -8,7 +8,8 @@ paths (price feeds, content feeds, Yugcontract pictures, etc.).
 
 | Layer | Responsibility |
 |--------|----------------|
-| `PRODUCT_IMAGES_STORAGE_MODE` | Global switch: `local` forces download for every supplier import; `supplier_url` keeps legacy behaviour unless a supplier’s `config_json.image_storage_mode` is `local`. |
+| `suppliers.config_json.image_storage_mode` | Per-supplier switch set in the admin cabinet («Налаштування імпорту»): `local` downloads images on import for that supplier only; `supplier_url` keeps legacy hot-linking. There is **no** global env override. |
+| `app.services.image_storage_mode.effective_image_storage_mode` | Reads the supplier’s config (default `supplier_url`); the import path consults it per supplier. |
 | `app.services.product_image_storage` | HTTPS download, SSRF checks, streaming size limits, magic-byte validation, sha256 dedup, atomic file write, file locks. |
 | `media_files` | One row per physical file (`storage_path`, public `url`, `sha256`, optional `source_url`). |
 | `product_images` | Gallery rows; `url` is what the storefront uses (`/media/...` when local). Column `path` stores the **supplier HTTPS URL** for re-import matching only — it is **not** a filesystem path and is never used for disk I/O. |
@@ -38,53 +39,125 @@ a manual upload, even if the bytes are identical. Manual uploads always store
 `NULL` `sha256` and `NULL` `source_url`, so they are additionally never matched
 by supplier dedup.
 
+## Configuration
+
+The download mode is **per supplier**, configured in the admin cabinet →
+suppliers → «Налаштування імпорту» (stored as `config_json.image_storage_mode`).
+There is no global environment switch: an env `PRODUCT_IMAGES_STORAGE_MODE`
+variable existed historically but has been removed and is ignored.
+
 ## Environment variables
 
 | Variable | Default (dev) | Description |
 |----------|---------------|-------------|
-| `PRODUCT_IMAGES_STORAGE_MODE` | `supplier_url` | `local` or `supplier_url`. |
-| `PRODUCT_IMAGES_STORAGE_PATH` | *(empty)* | Absolute directory for image files when mode is `local`. Empty → `MEDIA_DIR` (resolved to an absolute path). |
+| `PRODUCT_IMAGES_STORAGE_PATH` | *(empty)* | Absolute directory for downloaded image files. Empty → `MEDIA_DIR` (resolved to an absolute path). |
 | `MEDIA_DIR` | `./media` | Legacy name; still used when `PRODUCT_IMAGES_STORAGE_PATH` is unset. |
 | `MEDIA_BASE_URL` | `/media` | URL prefix stored in DB and returned to clients. |
 
-Misconfiguration (non-absolute path with `local`, or non-writable directory) fails at **startup** with an explicit error — the app does not silently fall back to a temp directory.
+Misconfiguration (non-absolute path, or non-writable directory) fails at **startup** with an explicit error — the app does not silently fall back to a temp directory.
 
 ## Docker / Coolify volumes
 
-**Development** (`docker-compose.yml`): `./data/media` → `/app/media`. To exercise local storage:
+**Development** (`docker-compose.yml`): `./data/media` → `/app/media`. To exercise local storage for a supplier, set `PRODUCT_IMAGES_STORAGE_PATH=/app/media` (already the compose default) and switch the supplier’s «Налаштування імпорту» mode to `local` in the admin cabinet:
 
 ```env
-PRODUCT_IMAGES_STORAGE_MODE=local
 PRODUCT_IMAGES_STORAGE_PATH=/app/media
 ```
 
-**Production** target layout:
+**Production** (`docker-compose.production.yml`) — bind mount configured in the repo:
 
-1. Mount a host HDD directory (example: `/mnt/gadgeto-images`) into **both**
-   `backend` and `celery-worker` at `/app/media`.
-2. Set inside containers:
+1. Host directory on the production server (must already exist as a **directory**
+   before the first `docker compose up` — Docker creates an empty root-owned
+   directory otherwise, e.g. on a typo):
+   `/media/yuri/5320da06-3690-40f7-9731-205db7e129d1/gadgeto_media`
+2. Mounted into **both** `backend` and `celery-worker` at the same container
+   path (identical file set for imports and HTTP serving):
+   `/media/yuri/5320da06-3690-40f7-9731-205db7e129d1/gadgeto_media:/app/media`
+3. Inside containers (compose `environment:`):
    ```env
-   PRODUCT_IMAGES_STORAGE_MODE=local
    PRODUCT_IMAGES_STORAGE_PATH=/app/media
    MEDIA_DIR=/app/media
    ```
-3. Ensure the container user can write to the mount (`chown` / `chmod` on the host).
+   `PRODUCT_IMAGES_STORAGE_MODE` no longer exists — the mode is per-supplier
+   (`suppliers.config_json.image_storage_mode`, admin cabinet).
+4. Production containers run as root, so writes only need the host directory to
+   be writable for root. Verify after deploy:
+   `docker exec gadgeto-backend sh -c 'test -w /app/media && echo OK'`.
 
-The default production compose file declares a **named volume** `media_data`
-(stored on the Docker host SSD, not your HDD). **Before enabling local storage
-in production**, replace `media_data:/app/media` on **both** `backend` and
-`celery-worker` with a bind mount, e.g. `/mnt/gadgeto-images:/app/media`, in
-Coolify’s volume UI. Keep `PRODUCT_IMAGES_STORAGE_PATH=/app/media` (container
-path). If backend and worker mount different volumes, imports and HTTP serving
-will diverge.
+The legacy **named volume** `media_data` is still *declared* in the production
+compose but no longer mounted by any service — keep the declaration until the
+transition is confirmed and the volume is verified unused (do not delete it
+yet). If backend and worker ever mount different sources, imports and HTTP
+serving diverge — both must keep the bind mount above.
 
-When `PRODUCT_IMAGES_STORAGE_MODE=local`, the API **refuses to start** if the
+The API **refuses to start** if the
 configured directory is missing or not writable — it will not write into an
 ephemeral container layer instead.
 
 Only **backend** (read/write for admin uploads) and **celery-worker** (import
 downloads) need write access. The Next.js containers only proxy `/media` to the
 API.
+
+### Startup guard (fail-closed, mandatory for the separate disk)
+
+A healthcheck or a Pre-deployment Command is **not** enough: without the disk,
+the containers would start normally and write into an empty directory. Instead,
+both media containers verify a **marker file inside `/app/media` before the
+application process starts**:
+
+1. The image `ENTRYPOINT` is `backend/scripts/start_with_media_guard.sh`.
+   When `GADGETO_MEDIA_MOUNT_GUARD=1` (set **only** for `backend` and
+   `celery-worker` in `docker-compose.production.yml`), it runs
+   `backend/scripts/media_mount_guard.sh` **before** the original
+   `/entrypoint.sh` and before the container `command`, then `exec`s into the
+   original entrypoint — PID 1, `SIGTERM` handling and graceful shutdown are
+   unchanged.
+2. The guard exits non-zero (container dies **before** uvicorn/Celery start
+   and before any image write) unless **both** hold:
+   - `/app/media` is a real mount point (checked via
+     `/proc/self/mountinfo` — a container-layer directory without a bind mount
+     can never pass);
+   - the marker `/app/media/.gadgeto_media_mounted` exists and is readable.
+3. The guard **never creates** the marker itself, and the image contains
+   neither the marker nor the disk UUID — otherwise Docker's auto-created
+   empty bind directory (typo / missing path) would defeat the check.
+
+Services without the flag (`migrate`, `bootstrap`, `release-gate`,
+`celery-beat`) are unaffected: the wrapper simply `exec`s the original
+entrypoint.
+
+#### Creating the marker (on the server, before deploying this change)
+
+The marker must be created **on the host, inside the already-mounted
+directory, only after verifying the actual mount point and filesystem UUID**:
+
+```bash
+UUID="5320da06-3690-40f7-9731-205db7e129d1"
+MEDIA="/media/yuri/$UUID/gadgeto_media"
+
+# 1) The directory must live ON the data disk: `findmnt -T` must print the
+#    disk mount (…/5320da06-…) — if it prints "/", the disk is NOT mounted:
+#    STOP, do not create the marker.
+findmnt -T "$MEDIA"
+
+# 2) The filesystem UUID must match exactly (fallback: blkid).
+findmnt -no UUID -T "$MEDIA"
+# blkid -s UUID -o value "$(findmnt -no SOURCE -T "$MEDIA")"
+
+# 3) Only if 1) and 2) are correct — create the marker:
+touch "$MEDIA/.gadgeto_media_mounted"
+```
+
+Rules:
+
+- **Never** create the marker from inside a container (`docker exec …`) — it
+  would land in the container layer / an empty directory and bypass the guard.
+- The marker lives **on the disk**: after an unmount it disappears and the
+  containers refuse to start again; re-verify with the procedure above after
+  remounting (never copy a stale marker from elsewhere).
+- Rollback of the guard: remove `GADGETO_MEDIA_MOUNT_GUARD=1` from `backend` /
+  `celery-worker` in `docker-compose.production.yml` and redeploy. The marker
+  file on the disk is harmless and may stay.
 
 ## Disk, permissions, backup
 
@@ -163,20 +236,39 @@ any product or slide still references them.
 ## Diagnostics
 
 - Startup log: `Product image local storage OK: …`
+- Startup guard: `[media-guard] OK: …` before `Starting: …`; a crash loop with
+  `[media-guard] FATAL: …` means the media disk is not mounted or the marker
+  `.gadgeto_media_mounted` is missing (see §Startup guard).
 - Import warnings: Ukrainian messages on failed downloads / preserved local copies.
 - SQL: `SELECT * FROM product_image_fetch_failures ORDER BY last_attempt_at DESC LIMIT 50;`
 - Missing file: `media_files` row exists but file absent under its `storage_path` (`custom-uploads/…`, `supplier-images/<code>/…` or legacy `products/…`) → re-run migration for that URL (supplier rows) or restore from backup (manual uploads).
 
 ## Production rollout checklist
 
-1. Prepare HDD: partition/mount at `/mnt/gadgeto-images`, filesystem with adequate inodes.
-2. `mkdir -p /mnt/gadgeto-images/custom-uploads/products /mnt/gadgeto-images/supplier-images` and set ownership for the container UID.
-3. Configure Coolify bind mount → `/app/media` on **backend** and **celery-worker** (replace `media_data`).
-4. Set env vars (`PRODUCT_IMAGES_STORAGE_MODE=local`, `PRODUCT_IMAGES_STORAGE_PATH=/app/media`, `MEDIA_DIR=/app/media`).
-5. Deploy migrations (`065`) before or with the release that enables local mode.
-6. Deploy app; confirm `/health` and startup log `Product image local storage OK`.
-7. `migrate-product-images --dry-run --limit 20`, then incremental live batches.
-8. Verify `/media/custom-uploads/…` and `/media/supplier-images/…` via storefront rewrite and homepage image filters.
+1. Verify the host path `/media/yuri/5320da06-3690-40f7-9731-205db7e129d1/gadgeto_media`
+   exists as a directory (`ls -ld`), is on the mounted data disk, not the root
+   partition (`findmnt -T <path>`), has free space/inodes (`df -h <path>`), and
+   matches the compose string byte-for-byte — a mismatch makes Docker create a
+   new empty directory at deploy time.
+2. If the directory is fresh: `mkdir -p <path>/custom-uploads/products <path>/supplier-images`
+   (containers run as root — no chown required).
+3. Create the startup-guard marker **only after** verifying the actual mount
+   point and filesystem UUID (`findmnt -T <path>` → the disk mount, **not** `/`;
+   `findmnt -no UUID -T <path>` → `5320da06-3690-40f7-9731-205db7e129d1`):
+   `touch <path>/.gadgeto_media_mounted` — without it `backend` and
+   `celery-worker` refuse to start before the app (see §Startup guard).
+   Never create it inside a container.
+4. Compose already mounts `<path>:/app/media` on **backend** and
+   **celery-worker** — confirm Coolify does not re-add an override for
+   `media_data`; keep the `media_data` declaration until the transition is
+   confirmed.
+5. Set env vars (`PRODUCT_IMAGES_STORAGE_PATH=/app/media`, `MEDIA_DIR=/app/media`).
+6. Deploy migrations (`065`) before or with the release that enables local mode.
+7. Deploy app; confirm `/health`, startup log `Product image local storage OK`
+   and `[media-guard] OK` in the `backend`/`celery-worker` logs.
+8. In the admin cabinet, set each supplier’s «Налаштування імпорту» mode (`local` / `supplier_url`).
+9. `migrate-product-images --dry-run --limit 20`, then incremental live batches.
+10. Verify `/media/custom-uploads/…` and `/media/supplier-images/…` via storefront rewrite and homepage image filters.
 
 ## Storefront fallback
 

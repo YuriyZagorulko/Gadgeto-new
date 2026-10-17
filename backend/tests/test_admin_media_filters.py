@@ -72,7 +72,6 @@ def media_rows(db_cursor, media_schema, tmp_path, monkeypatch):
     """Three media rows: product-only, slide-only, orphan."""
     root = tmp_path / "media"
     (root / "products").mkdir(parents=True)
-    monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_MODE", "local")
     monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_PATH", str(root))
     from app.core.config import get_settings
     from app.core import config

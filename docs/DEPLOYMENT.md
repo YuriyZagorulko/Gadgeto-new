@@ -207,8 +207,18 @@ Deployment requirements:
   (they are inlined into the client bundle).
 - Environment variables live in Coolify **"Environment Variables"** per service,
   not in the repo. Never commit real secrets (verify with `gitleaks`/pre-commit).
-- Persistent volumes: `postgres_data`, `redis_data`, `media_data`,
+- Persistent volumes: `postgres_data`, `redis_data`,
   `beat_schedule_data` (Celery Beat schedule file only — not application code).
+  Product images use the host bind mount
+  `/media/yuri/5320da06-3690-40f7-9731-205db7e129d1/gadgeto_media` →
+  `/app/media` on **backend** + **celery-worker**; the `media_data` named
+  volume is declared but unused — keep it until the transition is confirmed.
+- **Media-disk startup guard**: `backend` and `celery-worker` exit *before* the
+  app starts (crash loop with `[media-guard] FATAL …`) unless the bind-mounted
+  directory carries `.gadgeto_media_mounted`. Create it on the server only
+  after verifying mount point + filesystem UUID — see
+  `docs/PRODUCT_IMAGE_STORAGE.md` §Startup guard — **before** deploying this
+  change (healthchecks / Pre-deployment Commands do not replace it).
 - Optional: `DEPLOY_RELEASE_TOKEN`, `CELERY_WORKER_CONCURRENCY`,
   `CELERY_VISIBILITY_TIMEOUT`, `CELERY_WORKER_SHUTDOWN_TIMEOUT`,
   `DEPLOY_GATE_WAIT_TIMEOUT_SEC`.
@@ -219,7 +229,8 @@ Deployment requirements:
 
 - **DB**: `pg_dump -Fc` nightly → `backups/` (rotate 14 days); also **before
   every migration**.
-- **Media** (`media_data` volume): tar before major changes.
+- **Media** (host bind mount `/media/yuri/5320da06-3690-40f7-9731-205db7e129d1/gadgeto_media`):
+  rsync/tar before major changes (legacy `media_data` volume no longer mounted).
 - **Recovery**: restore the latest dump into a fresh `db` container, run
   `alembic upgrade head`, smoke-test `/health` + admin login, update
   `url_aliases` if needed.

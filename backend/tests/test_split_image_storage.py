@@ -59,7 +59,6 @@ def split_media_root(db_cursor, tmp_path, monkeypatch):
     root = tmp_path / "media"
     root.mkdir()
     root_str = str(root)
-    monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_MODE", "local")
     monkeypatch.setenv("PRODUCT_IMAGES_STORAGE_PATH", root_str)
     monkeypatch.setenv("MEDIA_DIR", root_str)
     from app.core.config import get_settings

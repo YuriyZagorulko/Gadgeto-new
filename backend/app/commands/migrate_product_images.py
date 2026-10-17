@@ -8,7 +8,6 @@ import time
 
 from app.core.config import settings
 from app.core.db_connect import managed_cursor
-from app.services.image_storage_mode import effective_image_storage_mode
 from app.services.product_image_storage import download_and_store, StoredImage
 
 logger = logging.getLogger(__name__)
@@ -42,14 +41,6 @@ def migrate_product_images(
     sleep_sec: float = 0.05,
     dry_run: bool = False,
 ) -> int:
-    mode = effective_image_storage_mode("supplier_url")
-    if mode != "local":
-        print(
-            "[migrate-product-images] ERROR: PRODUCT_IMAGES_STORAGE_MODE must be "
-            "'local' (current effective mode is supplier_url)."
-        )
-        return 2
-
     root = settings.resolved_media_dir()
     print(f"[migrate-product-images] storage root: {root}")
     if dry_run:
