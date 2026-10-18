@@ -13,6 +13,8 @@ from itertools import product as cartesian
 from typing import Optional, List
 
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Body as FBody
+
+_Body = FBody
 from pydantic import BaseModel
 
 from app.api.admin.deps import require_admin
@@ -206,11 +208,6 @@ def get_editor(product_id: int, user: dict = Depends(require_admin)):
                ORDER BY created_at DESC LIMIT 200""", (product_id,))
         reviews = cur.fetchall()
 
-        cur.execute(
-            "SELECT * FROM product_variations WHERE product_id=%s ORDER BY id",
-            (product_id,))
-        variations = cur.fetchall()
-
         # Supplier snapshot (050): readonly, joined when the table/columns exist.
         supplier_snapshot = None
         try:
@@ -259,7 +256,6 @@ def get_editor(product_id: int, user: dict = Depends(require_admin)):
             "attribute_definitions": attribute_definitions,
             "attribute_values_by_id": attribute_values_by_id,
             "reviews": reviews,
-            "variations": variations,
             "custom_fields": meta.get("custom_fields", []),
         }
     finally:
@@ -267,12 +263,11 @@ def get_editor(product_id: int, user: dict = Depends(require_admin)):
 
 
 # ======== Editor mutation endpoints (self-contained, introspection-based) ========
-import os as _os
 import json as _json
+import os as _os
 import psycopg2 as _pg
-from fastapi import Body as _Body
-from app.api.admin.deps import require_admin
 
+from app.api.admin.deps import require_admin
 from app.services.product_slug import SlugChangeError, change_product_slug
 
 
@@ -946,57 +941,489 @@ def _vr_norm(cols, r):
     }
 
 
-@router.get("/products/{product_id}/variations")
-def vr_list(product_id: int, _u=Depends(require_admin)):
-    con = _ed_conn()
-    cur = con.cursor()
-    cols = _tcols(cur, "product_variations")
-    cur.execute("SELECT * FROM product_variations WHERE product_id=%s ORDER BY id", (product_id,))
-    items = [_vr_norm(cols, r) for r in _rows_dict(cur)]
-    cur.close()
-    con.close()
-    return {"items": items}
-
-
-@router.put("/products/{product_id}/variations")
-def vr_put(product_id: int, payload: dict = _Body(...), _u=Depends(require_admin)):
-    rows = payload.get("rows") or []
-    con = _ed_conn()
-    cur = con.cursor()
-    cols = _tcols(cur, "product_variations")
-    sc = _pick(_VR_STOCK, cols)
-    ic = _pick(_VR_IMG, cols)
-    ac = _pick(_VR_ATTRS, cols)
-    spc = _pick(_VR_SALE, cols)
-    cur.execute("DELETE FROM product_variations WHERE product_id=%s", (product_id,))
-    for r in rows:
-        collist, vals = ["product_id"], [product_id]
-        skuc = _pick(_VR_SKU, cols)
-        pc = _pick(_VR_PRICE, cols)
-        if skuc and r.get("sku"):
-            collist.append(skuc)
-            vals.append(r["sku"])
-        if pc and r.get("price") is not None:
-            collist.append(pc)
-            vals.append(int(r["price"]))
-        if spc and r.get("salePrice") is not None:
-            collist.append(spc)
-            vals.append(int(r["salePrice"]))
-        if sc and r.get("stock") is not None:
-            collist.append(sc)
-            vals.append(int(r["stock"]))
-        if ic and r.get("imageUrl"):
-            collist.append(ic)
-            vals.append(r["imageUrl"])
-        if ac:
-            collist.append(ac)
-            vals.append(_json.dumps(r.get("attributes") or {}, ensure_ascii=False))
-        ph = ",".join(["%s"] * len(collist))
-        cur.execute(f"INSERT INTO product_variations ({','.join(collist)}) VALUES ({ph})", vals)
 # ---- Image upload ----
 
-ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp"}
-MAX_SIZE = 10 * 1024 * 1024  # 10 MB
+# ----- Product grouping routes (backend product variation model) -----------------
+_GROUP_ROUTER = APIRouter(prefix="/products/{product_id}/grouping", tags=["Product grouping"])
+
+router.include_router(_GROUP_ROUTER)
+
+
+def _tcols(cur, table):
+    cur.execute(
+        "SELECT column_name FROM information_schema.columns WHERE table_name=%s",
+        (table,),
+    )
+    return {r[0] for r in cur.fetchall()}
+
+
+def _admin_cursor():
+    conn, cur = admin_cursor()
+    try:
+        yield conn, cur
+    finally:
+        conn.close()
+
+
+def _products_ids(ids):
+    if not ids:
+        return set()
+    conn, cur = admin_cursor()
+    try:
+        placeholders = ",".join(["%s"] * len(ids))
+        cur.execute(
+            f"SELECT id FROM products WHERE id IN ({placeholders})",
+            ids,
+        )
+        return {r["id"] for r in cur.fetchall()}
+    finally:
+        conn.close()
+
+
+def _validate_product_ids(ids):
+    if not ids:
+        raise HTTPException(status_code=400, detail="Не вибрано жодного товару")
+    existing = _products_ids(ids)
+    missing = [pid for pid in ids if pid not in existing]
+    if missing:
+        raise HTTPException(status_code=400, detail="Не знайдено однієї або кількох товарів")
+    return existing
+
+
+def _group_memberships(product_id: int):
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT g.id, g.group_name, g.main_variant_id, "
+            "m.product_id, m.sort_order "
+            "FROM product_variation_groups g "
+            "JOIN product_variation_group_members m ON m.group_id = g.id "
+            "WHERE m.product_id=%s "
+            "ORDER BY g.id, m.sort_order",
+            (product_id,),
+        )
+        return cur.fetchall()
+    finally:
+        conn.close()
+
+
+def _ordered_member_sort_order(product_id: int, group_id: int, requested: int | None):
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT sort_order FROM product_variation_group_members "
+            "WHERE group_id=%s AND product_id=%s",
+            (group_id, product_id),
+        )
+        row = cur.fetchone()
+        if not row:
+            return requested if requested is not None else 0
+        return max(0, min(requested or 0, (row["sort_order"] or 0) + 1))
+    finally:
+        conn.close()
+
+
+def _set_main_variant(conn, cur, group_id: int, product_id: int) -> bool:
+    cur.execute(
+        "UPDATE product_variation_groups SET main_variant_id=%s WHERE id=%s",
+        (product_id, group_id),
+    )
+    return cur.rowcount > 0
+
+
+def _remove_main_variant(conn, cur, group_id: int) -> bool:
+    cur.execute(
+        "UPDATE product_variation_groups SET main_variant_id=NULL WHERE id=%s",
+        (group_id,),
+    )
+    return cur.rowcount > 0
+
+
+def _delete_group_members(conn, cur, group_id: int) -> list[int]:
+    cur.execute(
+        "DELETE FROM product_variation_group_members WHERE group_id=%s RETURNING product_id",
+        (group_id,),
+    )
+    return [r["product_id"] for r in cur.fetchall()]
+
+
+def _delete_group(group_id: int) -> bool:
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "DELETE FROM product_variation_groups WHERE id=%s RETURNING id",
+            (group_id,),
+        )
+        return cur.fetchone() is not None
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.get("/status")
+def get_group_status(product_id: int, _u=Depends(require_admin)):
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id, group_name, main_variant_id, created_at, updated_at "
+            "FROM product_variation_groups WHERE id=("
+            "  SELECT group_id FROM product_variation_group_members "
+            "  WHERE product_id=%s LIMIT 1"
+            ")",
+            (product_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            return {
+                "group_id": None,
+                "group_name": None,
+                "main_variant_id": None,
+            }
+        return {
+            "group_id": row["id"],
+            "group_name": row["group_name"],
+            "main_variant_id": row["main_variant_id"],
+        }
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.post("/groups")
+def create_group(product_id: int, payload: dict, _u=Depends(require_admin)):
+    group_name = str(payload.get("group_name") or "").strip()
+    member_ids = [int(x) for x in payload.get("member_ids") or []]
+    main_variant_id = payload.get("main_variant_id")
+
+    if not group_name:
+        raise HTTPException(status_code=400, detail="Не задана назва групи")
+    if not member_ids:
+        raise HTTPException(status_code=400, detail="Не вибрано жодного товару")
+    if not isinstance(main_variant_id, int) or main_variant_id not in member_ids:
+        raise HTTPException(
+            status_code=400,
+            detail="Головний товар має бути одним з вибраних",
+        )
+
+    existing = _validate_product_ids(member_ids)
+    if len(existing) != len(member_ids):
+        raise HTTPException(status_code=400, detail="Товари повинні бути унікальними")
+
+    conn, cur = admin_cursor()
+    try:
+        # Перевірка: жоден член не може належити до іншої групи
+        if member_ids:
+            cur.execute(
+                "SELECT product_id, group_id FROM product_variation_group_members "
+                "WHERE product_id = ANY(%s)",
+                (list(member_ids),),
+            )
+            already_in_group = cur.fetchall()
+            if already_in_group:
+                conn.rollback()
+                conflicting = already_in_group[0]
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Товар {conflicting['product_id']} вже належить до групи {conflicting['group_id']}",
+                )
+
+        cur.execute(
+            "INSERT INTO product_variation_groups (group_name, main_variant_id) "
+            "VALUES (%s,%s) RETURNING id",
+            (group_name, main_variant_id),
+        )
+        group_id = cur.fetchone()["id"]
+        ordered = [main_variant_id] + [p for p in member_ids if p != main_variant_id]
+        for idx, pid in enumerate(ordered):
+            cur.execute(
+                "INSERT INTO product_variation_group_members (group_id, product_id, sort_order) "
+                "VALUES (%s,%s,%s)",
+                (group_id, pid, idx),
+            )
+        conn.commit()
+        return {"group_id": group_id}
+    except _pg.errors.UniqueViolation:
+        conn.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="Один із товарів вже належить до іншої групи",
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.get("/groups")
+def list_groups(product_id: int, _u=Depends(require_admin)):
+    conn, cur = admin_cursor()
+    try:
+        memberships = _group_memberships(product_id)
+        grouped = {}
+        for m in memberships:
+            rec = grouped.setdefault(m["id"], {
+                "group_id": m["id"],
+                "group_name": m["group_name"],
+                "main_variant_id": m["main_variant_id"],
+                "products": [],
+                "order": [],
+            })
+            rec["products"].append(m["product_id"])
+            rec["order"].append({
+                "product_id": m["product_id"],
+                "sort_order": m["sort_order"],
+                "is_main": m["product_id"] == m["main_variant_id"],
+            })
+        return {"items": list(grouped.values())}
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.get("/groups/{group_id}")
+def get_group(product_id: int, group_id: int, _u=Depends(require_admin)):
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id, group_name, main_variant_id, created_at, updated_at "
+            "FROM product_variation_groups WHERE id=%s",
+            (group_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Група не знайдено")
+        cur.execute(
+            "SELECT product_id, sort_order FROM product_variation_group_members "
+            "WHERE group_id=%s ORDER BY sort_order",
+            (group_id,),
+        )
+        main_variant_id = row["main_variant_id"]
+        members = [
+            {
+                "product_id": r["product_id"],
+                "sort_order": r["sort_order"],
+                "is_main": r["product_id"] == main_variant_id,
+            }
+            for r in cur.fetchall()
+        ]
+        return {"group": row, "members": members}
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.put("/groups/{group_id}/name")
+def rename_group(product_id: int, group_id: int, payload: dict, _u=Depends(require_admin)):
+    new_name = str(payload.get("group_name") or "").strip()
+    if not new_name:
+        raise HTTPException(status_code=400, detail="Нова назва групи не може бути порожньою")
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id, group_name, main_variant_id FROM product_variation_groups WHERE id=%s",
+            (group_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Група не знайдено")
+        cur.execute(
+            "UPDATE product_variation_groups SET group_name=%s, updated_at=NOW() WHERE id=%s",
+            (new_name, group_id),
+        )
+        conn.commit()
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.post("/groups/{group_id}/add-product")
+def add_product_to_group(product_id: int, group_id: int, payload: dict, _u=Depends(require_admin)):
+    target_id = int(payload.get("product_id"))
+    sort_order = int(payload.get("sort_order", 0))
+    if target_id == product_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Неможливо додати поточний товар до своєї групи",
+        )
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id, group_name, main_variant_id FROM product_variation_groups WHERE id=%s",
+            (group_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Група не знайдено")
+        cur.execute(
+            "SELECT 1 FROM product_variation_group_members WHERE group_id=%s AND product_id=%s",
+            (group_id, target_id),
+        )
+        if cur.fetchone():
+            raise HTTPException(status_code=400, detail="Товар вже додано до групи")
+        # Перевірка: товар не може належати до іншої групи
+        cur.execute(
+            "SELECT group_id FROM product_variation_group_members WHERE product_id=%s",
+            (target_id,),
+        )
+        existing_member = cur.fetchone()
+        if existing_member:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Товар {target_id} вже належить до групи {existing_member['group_id']}",
+            )
+        existing = _products_ids([target_id])
+        if target_id not in existing:
+            raise HTTPException(status_code=404, detail="Товар не знайдено")
+        sort_order = _ordered_member_sort_order(product_id, group_id, sort_order)
+        cur.execute(
+            "INSERT INTO product_variation_group_members (group_id, product_id, sort_order) "
+            "VALUES (%s,%s,%s)",
+            (group_id, target_id, sort_order),
+        )
+        conn.commit()
+        return {"ok": True}
+    except _pg.errors.UniqueViolation:
+        conn.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail=f"Товар {target_id} вже належить до іншої групи",
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.delete("/groups/{group_id}/remove-product")
+def remove_product_from_group(product_id: int, group_id: int, payload: dict, _u=Depends(require_admin)):
+    target_id = int(payload.get("product_id"))
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id, group_name, main_variant_id FROM product_variation_groups WHERE id=%s",
+            (group_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Група не знайдено")
+        cur.execute(
+            "SELECT 1 FROM product_variation_group_members WHERE group_id=%s AND product_id=%s",
+            (group_id, target_id),
+        )
+        if not cur.fetchone():
+            raise HTTPException(status_code=400, detail="Товар не входить до групи")
+        cur.execute(
+            "DELETE FROM product_variation_group_members WHERE group_id=%s AND product_id=%s",
+            (group_id, target_id),
+        )
+        if row["main_variant_id"] == target_id:
+            _remove_main_variant(conn, cur, group_id)
+        conn.commit()
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.delete("/groups/{group_id}")
+def delete_group(product_id: int, group_id: int, payload: dict, _u=Depends(require_admin)):
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id, group_name, main_variant_id FROM product_variation_groups WHERE id=%s",
+            (group_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Група не знайдено")
+        removed = _delete_group_members(conn, cur, group_id)
+        if row["main_variant_id"] in removed:
+            _remove_main_variant(conn, cur, group_id)
+        cur.execute(
+            "DELETE FROM product_variation_groups WHERE id=%s RETURNING id",
+            (group_id,),
+        )
+        conn.commit()
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.put("/groups/{group_id}/main")
+def set_main_variant(product_id: int, group_id: int, _u=Depends(require_admin)):
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id, group_name, main_variant_id FROM product_variation_groups WHERE id=%s",
+            (group_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Група не знайдено")
+        cur.execute(
+            "SELECT 1 FROM product_variation_group_members WHERE group_id=%s AND product_id=%s",
+            (group_id, product_id),
+        )
+        if not cur.fetchone():
+            raise HTTPException(status_code=400, detail="Товар не входить до групи")
+        if _set_main_variant(conn, cur, group_id, product_id):
+            conn.commit()
+            return {"ok": True, "main_variant_id": product_id}
+        raise HTTPException(status_code=400, detail="Головний товар не змінено")
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.put("/groups/{group_id}/members/order")
+def update_member_order(product_id: int, group_id: int, payload: dict, _u=Depends(require_admin)):
+    member_id = int(payload.get("product_id"))
+    sort_order = int(payload.get("sort_order"))
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id, group_name, main_variant_id FROM product_variation_groups WHERE id=%s",
+            (group_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Група не знайдено")
+        # Deterministic reindex: read the full ordered member list, move the
+        # requested member to the target position and rewrite contiguous
+        # sort_order values (0..n-1). This avoids duplicate positions that a
+        # single-row update would produce, keeping list ordering stable for
+        # clients.
+        cur.execute(
+            "SELECT product_id FROM product_variation_group_members "
+            "WHERE group_id=%s ORDER BY sort_order, product_id",
+            (group_id,),
+        )
+        ordered = [r["product_id"] for r in cur.fetchall()]
+        if member_id not in ordered:
+            raise HTTPException(status_code=400, detail="Товар не входить до групи")
+        ordered.remove(member_id)
+        target = max(0, min(sort_order, len(ordered)))
+        ordered.insert(target, member_id)
+        for idx, pid in enumerate(ordered):
+            cur.execute(
+                "UPDATE product_variation_group_members "
+                "SET sort_order=%s, updated_at=NOW() WHERE group_id=%s AND product_id=%s",
+                (idx, group_id, pid),
+            )
+        cur.execute(
+            "UPDATE product_variation_groups SET updated_at=NOW() WHERE id=%s",
+            (group_id,),
+        )
+        conn.commit()
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+
+
+
+
 
 
 @router.post("/products/{product_id}/images/upload")

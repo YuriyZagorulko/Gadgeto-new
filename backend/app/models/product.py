@@ -131,19 +131,55 @@ class ProductReview(Base):
     moderator = relationship("User", foreign_keys=[moderated_by])
 
 
-class ProductVariation(Base):
-    """Variable-product combination (migration 007). attrs_json maps attribute_id -> value text."""
-    __tablename__ = "product_variations"
-    product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
-    sku = Column(String(255), nullable=True)
-    attrs_json = Column(Text, nullable=False, default='{}')
-    price = Column(Integer, nullable=True)
-    sale_price = Column(Integer, nullable=True)
-    stock_qty = Column(Integer, nullable=False, default=0)
-    stock_status = Column(String(50), nullable=False, default='in_stock')
-    image_url = Column(String(1000), nullable=True)
-    barcode = Column(String(64), nullable=True)
-    supplier_sku = Column(String(255), nullable=True)
-    is_active = Column(Boolean, nullable=False, default=True)
-    product = relationship("Product", backref="variations")
+class ProductVariationGroup(Base):
+    """Product variation group: a named set of products treated as variants."""
+
+    __tablename__ = "product_variation_groups"
+    __table_args__ = (
+        Index("ix_product_variation_groups_main_variant_id", "main_variant_id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    group_name = Column(String(255), nullable=False)
+    main_variant_id = Column(
+        Integer,
+        ForeignKey("products.id", name="fk_product_variation_groups_main_variant_id_products", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = Column(DateTime, nullable=False, server_default=text("NOW()"))
+    updated_at = Column(DateTime, nullable=False, server_default=text("NOW()"))
+
+    main_variant = relationship("Product", foreign_keys=[main_variant_id])
+
+
+class ProductVariationGroupMember(Base):
+    """Membership linking a product to a variation group with sort order.
+
+    A product can belong to at most one group (UNIQUE on product_id).
+    """
+
+    __tablename__ = "product_variation_group_members"
+    __table_args__ = (
+        Index("ix_product_variation_group_members_group_id", "group_id"),
+        Index("ix_product_variation_group_members_product_id", "product_id"),
+        UniqueConstraint(
+            "product_id", name="uq_product_variation_group_members_product_id"
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    group_id = Column(
+        Integer,
+        ForeignKey("product_variation_groups.id", name="fk_product_variation_group_members_group_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    product_id = Column(
+        Integer,
+        ForeignKey("products.id", name="fk_product_variation_group_members_product_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    sort_order = Column(Integer, nullable=False, server_default=text("0"))
+
+    group = relationship("ProductVariationGroup", foreign_keys=[group_id])
+    product = relationship("Product", foreign_keys=[product_id])
 

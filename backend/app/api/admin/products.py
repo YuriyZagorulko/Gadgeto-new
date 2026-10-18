@@ -211,8 +211,9 @@ def delete_product(pid: int, user: dict = Depends(require_admin)):
     - order_items.product_id is nullable → set to NULL.
     - cart_items have a hard FK → remove cart_items for this product.
     - product_images, product_categories, product_attributes,
-      product_variations, product_reviews, product_related are owned by
-      the product → delete those rows.
+      product_reviews, product_related are owned by the product → delete
+      those rows. Group membership rows cascade via FK on
+      product_variation_group_members.product_id.
     - Local media files are removed only after ``product_images`` rows are
       deleted and no other product or homepage slide references the URL
       (``release_product_media_urls``).
@@ -231,7 +232,6 @@ def delete_product(pid: int, user: dict = Depends(require_admin)):
         # 2. Remaining product-owned records
         cur.execute("DELETE FROM product_categories WHERE product_id=%s", (pid,))
         cur.execute("DELETE FROM product_attributes WHERE product_id=%s", (pid,))
-        cur.execute("DELETE FROM product_variations WHERE product_id=%s", (pid,))
         cur.execute("DELETE FROM product_reviews WHERE product_id=%s", (pid,))
         cur.execute("DELETE FROM product_related WHERE product_id=%s OR related_product_id=%s", (pid, pid))
 
@@ -273,7 +273,6 @@ def bulk_delete_products(data: BulkDelete, user: dict = Depends(require_admin)):
             release_product_media_urls(cur, media_urls)
             cur.execute("DELETE FROM product_categories WHERE product_id=%s", (pid,))
             cur.execute("DELETE FROM product_attributes WHERE product_id=%s", (pid,))
-            cur.execute("DELETE FROM product_variations WHERE product_id=%s", (pid,))
             cur.execute("DELETE FROM product_reviews WHERE product_id=%s", (pid,))
             cur.execute("DELETE FROM product_related WHERE product_id=%s OR related_product_id=%s", (pid, pid))
             cur.execute("UPDATE supplier_products SET product_id=NULL WHERE product_id=%s", (pid,))

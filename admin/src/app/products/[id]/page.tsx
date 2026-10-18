@@ -6,13 +6,12 @@ import CategorySelect from '@/components/CategorySelect';
 import ImageManager from '@/components/editor/ImageManager';
 import CustomFieldsEditor from '@/components/editor/CustomFieldsEditor';
 import AttributesEditor from '@/components/editor/AttributesEditor';
-import VariationsEditor from '@/components/editor/VariationsEditor';
+import GroupingEditor from '@/components/editor/GroupingEditor';
 import ReviewsEditor from '@/components/editor/ReviewsEditor';
 import SeoFields from '@/components/editor/SeoFields';
 import { buildGeneralPayload } from '@/lib/productEditor';
 import type { CustomField } from '@/components/editor/CustomFieldsEditor';
 import type { AttrRow } from '@/components/editor/AttributesEditor';
-import type { VariationRow } from '@/components/editor/VariationsEditor';
 import type { ReviewRow } from '@/components/editor/ReviewsEditor';
 import type { SeoData } from '@/components/editor/SeoFields';
 import type { EditorImage } from '@/components/editor/ImageManager';
@@ -83,7 +82,7 @@ function ReadonlyRow({ label, value }: { label: string; value?: string | null })
 const TABS: [string, string][] = [
   ['general', 'Моя картка'],
   ['attributes', 'Характеристики'],
-  ['variations', 'Варіації'],
+  ['grouping', 'Групування'],
   ['reviews', 'Відгуки'],
   ['seo', 'SEO'],
   ['supplier', 'Постачальник'],
@@ -111,7 +110,7 @@ const toKop = (uah: number | string | null | undefined): number | null => {
   return Math.round(Number(String(uah).replace(',', '.')) * 100);
 };
 
-const SECTIONS = ['general', 'pricing', 'inventory', 'categories', 'images', 'attributes', 'variations', 'seo', 'custom'] as const;
+const SECTIONS = ['general', 'pricing', 'inventory', 'categories', 'images', 'attributes', 'seo', 'custom'] as const;
 
 export default function ProductEditorPage() {
   const params = useParams<{ id: string }>();
@@ -271,8 +270,6 @@ export default function ProductEditorPage() {
         } else if (section === 'attributes') {
           // Backend ed_attributes expects { rows: [...] } (DELETE + re-insert).
           body = { rows: data.attributesEditor ?? data.attributes ?? [] };
-        } else if (section === 'variations') {
-          body = { variations: data.variationsEditor ?? data.variations ?? [] };
         } else if (section === 'seo') {
           body = data.seoEditor ?? {};
         } else if (section === 'custom') {
@@ -459,16 +456,9 @@ if (!id) return <div className="p-8 text-center text-red-400">ID товару н
           </Card>
         )}
 
-        {tab === 'variations' && (
-          <Card title="Варіації">
-            {p.product_type !== 'variable' ? (
-              <p className="text-sm text-gray-400">Доступно лише для варіативних товарів. Змініть тип на «Варіативний товар» у вкладці «Загальне».</p>
-            ) : (
-              <VariationsEditor
-                attributes={(data?.attribute_definitions ?? []).filter((a: any) => data?.variation_attr_ids?.includes(a.id)).map((a: any) => ({ name: a.name, values: a.values?.map((v: any) => typeof v === 'string' ? v : v.value) ?? [] }))}
-                rows={(data?.variationsEditor ?? data?.variations ?? []) as VariationRow[]}
-                onChange={(rows) => { setData((d: any) => ({ ...d, variationsEditor: rows })); markDirty('variations'); }} />
-            )}
+        {tab === 'grouping' && (
+          <Card title="Групування варіантів">
+            <GroupingEditor productId={Number(id)} />
           </Card>
         )}
 {tab === 'reviews' && (
