@@ -408,7 +408,8 @@ def test_legacy_images_deletes_manual_image():
 def test_storefront_orders_images_by_sort_order():
     src = CATALOG_PY.read_text()
     assert "is_suppressed = FALSE" in src
-    assert "ORDER BY sort_order" in src
+    assert "publicly_visible_image_sql" in src
+    assert "ORDER BY pi.sort_order" in src
 
 
 def test_supplier_images_are_marked_and_not_deleted_on_import():

@@ -34,6 +34,45 @@ IN_STOCK_SQL = "p.stock_status = 'in_stock'"
 # other paths sort last rather than first.
 STOCK_ORDER_SQL = "CASE WHEN p.stock_status = 'in_stock' THEN 0 ELSE 1 END"
 
+# ── Publicly visible product image ───────────────────────────────────────────
+#
+# `product_images.url` is what the storefront serves (HTML, JSON API,
+# OpenGraph via the frontend). For suppliers whose imports run with
+# `image_storage_mode = local` the ONLY publicly visible URLs are local
+# `/media/...` ones: a failed download leaves the row absent or blank (the
+# supplier URL is preserved in `path` for the retry), and legacy rows that
+# still carry the supplier CDN URL must not leak into public payloads either.
+# Manual (non-supplier) images and suppliers that intentionally hot-link
+# (`supplier_url` mode) are not affected — the guard is scoped to supplier
+# rows of local-mode suppliers only.
+#
+# The JSON test is a case-insensitive regex on the raw TEXT column so a
+# malformed or NULL config can never break a storefront query; it mirrors
+# `app.services.image_storage_mode.effective_image_storage_mode` (which
+# lowercases the configured value before comparing).
+SUPPLIER_LOCAL_MODE_JSON_SQL = (
+    "COALESCE(s.config_json, '') ~* "
+    "'\"image_storage_mode\"[[:space:]]*:[[:space:]]*\"local\"'"
+)
+
+
+def publicly_visible_image_sql(image_alias: str, supplier_id_sql: str) -> str:
+    """SQL boolean: an image row may be shown on public storefront surfaces.
+
+    ``image_alias`` is the ``product_images`` alias (or table name);
+    ``supplier_id_sql`` is the SQL expression for the owning product's
+    ``supplier_id`` (e.g. ``p.supplier_id``, or a ``%s`` placeholder bound
+    to the product's supplier id).
+    """
+    return (
+        f"NULLIF(BTRIM({image_alias}.url), '') IS NOT NULL "
+        f"AND ({image_alias}.is_supplier_image = FALSE "
+        f"OR {image_alias}.url LIKE '/media/%%' "
+        f"OR NOT EXISTS (SELECT 1 FROM suppliers s "
+        f"WHERE s.id = {supplier_id_sql} "
+        f"AND {SUPPLIER_LOCAL_MODE_JSON_SQL}))"
+    )
+
 
 @router.get("/categories")
 def list_categories(cur=Depends(get_cursor_dep)):
@@ -519,10 +558,15 @@ def list_products(
         SELECT DISTINCT p.id, p.sku, p.name, p.slug, p.price, p.old_price,
                p.stock_status, p.stock_qty, p.created_at,
                {STOCK_ORDER_SQL} AS {STOCK_ORDER_ALIAS},
-               (SELECT url FROM product_images WHERE product_id = p.id AND is_suppressed = FALSE ORDER BY sort_order, id LIMIT 1) as image,
+               (SELECT pi.url FROM product_images pi
+                WHERE pi.product_id = p.id AND pi.is_suppressed = FALSE
+                  AND {publicly_visible_image_sql("pi", "p.supplier_id")}
+                ORDER BY pi.sort_order, pi.id LIMIT 1) as image,
                (SELECT c.name FROM product_categories pc2 JOIN categories c ON c.id = pc2.category_id WHERE pc2.product_id = p.id LIMIT 1) as category,
                COALESCE(b.name, '') as brand_name,
-               (SELECT count(*) FROM product_images WHERE product_id = p.id AND is_suppressed = FALSE) as img_count
+               (SELECT count(*) FROM product_images pi
+                WHERE pi.product_id = p.id AND pi.is_suppressed = FALSE
+                  AND {publicly_visible_image_sql("pi", "p.supplier_id")}) as img_count
         FROM products p
         LEFT JOIN product_categories pc ON pc.product_id = p.id
         LEFT JOIN brands b ON b.id = p.brand_id
@@ -580,12 +624,28 @@ def get_product(slug: str, cur=Depends(get_cursor_dep)):
     """, (p["id"],))
     attrs = cur.fetchall()
     
-    # Images
-    cur.execute("""
-        SELECT id, url, sort_order, is_primary
-        FROM product_images WHERE product_id = %s AND is_suppressed = FALSE
-        ORDER BY sort_order
-    """, (p["id"],))
+    # Images — public storefront surface: for suppliers whose imports run
+    # with `image_storage_mode = local` only local `/media/...` rows are
+    # visible (a failed download leaves no public URL; legacy supplier-CDN
+    # rows are neutralized at import time, and this filter is the second
+    # line of defence for rows imported before the fix).
+    cur.execute(
+        """
+        SELECT pi.id, pi.url, pi.sort_order, pi.is_primary
+        FROM product_images pi
+        JOIN products p2 ON p2.id = pi.product_id
+        WHERE pi.product_id = %s AND pi.is_suppressed = FALSE
+          AND NULLIF(BTRIM(pi.url), '') IS NOT NULL
+          AND (pi.is_supplier_image = FALSE
+               OR pi.url LIKE '/media/%%'
+               OR NOT EXISTS (SELECT 1 FROM suppliers s
+                              WHERE s.id = p2.supplier_id
+                                AND COALESCE(s.config_json, '')
+                                    ~* '"image_storage_mode"[[:space:]]*:[[:space:]]*"local"'))
+        ORDER BY pi.sort_order
+    """,
+        (p["id"],),
+    )
     images = cur.fetchall()
     
     # Categories + breadcrumbs
@@ -699,7 +759,9 @@ def search_products(
         
         cur.execute(f"""
             SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price, p.stock_status,
-                   (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) as image
+                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id AND pi.is_suppressed = FALSE
+                     AND {publicly_visible_image_sql("pi", "p.supplier_id")}
+                    ORDER BY pi.sort_order, pi.id LIMIT 1) as image
             FROM products p
             WHERE lower(p.name) LIKE lower('%%' || %s || '%%')
               AND p.is_active = true AND p.is_visible = true
@@ -711,7 +773,9 @@ def search_products(
         cur.execute(f"""
             SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price, p.stock_status,
                    ts_rank(p.search_vector_tsv, plainto_tsquery('simple', %s)) as rank,
-                   (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) as image
+                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id AND pi.is_suppressed = FALSE
+                     AND {publicly_visible_image_sql("pi", "p.supplier_id")}
+                    ORDER BY pi.sort_order, pi.id LIMIT 1) as image
             FROM products p
             WHERE p.search_vector_tsv @@ plainto_tsquery('simple', %s)
               AND p.is_active = true AND p.is_visible = true

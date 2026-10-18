@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, qs } from '@/lib/api';
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABELS, STOCK_STATUSES, STOCK_STATUS_LABELS } from '@/lib/format';
 import { Button, Field, Input, Select, Textarea, LoadingState, ErrorState } from '@/components/ui';
+import CategorySelect from '@/components/CategorySelect';
 
 type CatOpt = { id: number; name: string; parent_id: number | null };
 type BrandOpt = { id: number; name: string };
@@ -64,14 +65,6 @@ export function useProductForm(id?: number) {
   const set = <K extends keyof ProductFormValues>(key: K, value: ProductFormValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
 
-  const toggleCategory = (cid: number) =>
-    setValues((v) => ({
-      ...v,
-      category_ids: v.category_ids.includes(cid)
-        ? v.category_ids.filter((c) => c !== cid)
-        : [...v.category_ids, cid],
-    }));
-
   /** Serializes the form into the API payload (kopiykas, nulls trimmed). */
   const payload = () => {
     const num = (s: string) => (s.trim() === '' ? null : Math.round(parseFloat(s.replace(',', '.')) * 100));
@@ -94,19 +87,13 @@ export function useProductForm(id?: number) {
     };
   };
 
-  return { values, set, toggleCategory, cats, brands, loading, error, payload };
+  return { values, set, cats, brands, loading, error, payload };
 }
 
 /** Visual form bound to {@link useProductForm} state. */
 export function ProductFormFields({
-  values, set, toggleCategory, cats, brands,
+  values, set, cats, brands,
 }: ReturnType<typeof useProductForm>) {
-  const catLabel = (c: CatOpt, all: CatOpt[]): string => {
-    const parent = c.parent_id ? all.find((p) => p.id === c.parent_id) : null;
-    return parent ? `${parent.name} → ${c.name}` : c.name;
-  };
-  const sortedCats = [...cats].sort((a, b) => catLabel(a, cats).localeCompare(catLabel(b, cats), 'uk'));
-
   return (
     <div className="space-y-4">
       <div className="bg-white border border-gray-200 rounded-lg p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -157,15 +144,13 @@ export function ProductFormFields({
 
       <div className="bg-white border border-gray-200 rounded-lg p-4">
         <div className="text-sm font-medium text-gray-700 mb-2">Категорії</div>
-        {sortedCats.length === 0 && <p className="text-sm text-gray-400">Категорії не завантажено</p>}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 max-h-56 overflow-y-auto">
-          {sortedCats.map((c) => (
-            <label key={c.id} className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer hover:bg-gray-50 rounded px-1 py-0.5">
-              <input type="checkbox" className="rounded" checked={values.category_ids.includes(c.id)} onChange={() => toggleCategory(c.id)} />
-              <span className="truncate">{catLabel(c, cats)}</span>
-            </label>
-          ))}
-        </div>
+        {cats.length === 0
+          ? <p className="text-sm text-gray-400">Категорії не завантажено</p>
+          : <CategorySelect
+              value={values.category_ids}
+              options={cats}
+              onChange={(ids) => set('category_ids', ids)}
+            />}
       </div>
 
       <div className="bg-white border border-gray-200 rounded-lg p-4 grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -128,10 +128,18 @@ def test_image_predicate_rejects_blank_and_suppressed_images():
     import inspect
 
     from app.api.v1 import homepage as hp
+    from app.api.v1 import catalog_new
 
     source = inspect.getsource(hp.get_homepage)
-    assert source.count("NULLIF(BTRIM(i.url), '') IS NOT NULL") == 4
-    assert source.count("i.is_suppressed = FALSE") == 4
+    # The eligibility predicate lives in publicly_visible_image_sql and is
+    # applied to all 4 product blocks (recommended, new, offers, brands);
+    # NULLIF/is_suppressed details live in that shared SQL builder.
+    # 7 = import + 3 image selects + 3 EXISTS filters (brands reuses the
+    # same filter shape inside its join).
+    assert source.count("publicly_visible_image_sql") == 7
+    predicate = catalog_new.publicly_visible_image_sql("i", "p.supplier_id")
+    assert "NULLIF(BTRIM(i.url), '') IS NOT NULL" in predicate
+    assert "i.is_suppressed = FALSE" in source
 
 
 # ---------------------------------------------------------------------------

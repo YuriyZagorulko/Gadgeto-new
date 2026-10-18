@@ -272,6 +272,15 @@ any product or slide still references them.
 
 ## Storefront fallback
 
-Products without a local file but with a supplier `https://` URL in `product_images.url`
-continue to work (gradual migration). Local `/media/...` URLs are preferred when
-present. Homepage merchandising still requires a non-empty image URL in SQL.
+For suppliers with `image_storage_mode = supplier_url` nothing changed: the
+supplier `https://` URL in `product_images.url` is served as-is (legacy
+hot-linking).
+
+For suppliers with `image_storage_mode = local` there is NO supplier-CDN
+fallback: if the download failed, the feed entry has no public image until a
+retry succeeds (the source URL is kept in `product_images.path` and in
+`product_image_fetch_failures` for the retry). On import, a legacy row that
+still exposes the supplier URL is neutralized to a blank `url` (row and
+`path` are kept so the next import retries it). Public API queries additionally
+filter to local `/media/...` rows for local-mode suppliers, so rows imported
+before this fix cannot leak a supplier URL to the storefront either.

@@ -35,6 +35,10 @@ product is eligible only when it has at least one non-suppressed
 product API already uses.  The predicate is applied in SQL, in the same query
 that orders and limits the block, so the LIMIT counts ELIGIBLE products:
 eligibility is never evaluated after a candidate list has been truncated.
+The eligibility predicate is ``publicly_visible_image_sql``
+(``app.api.v1.catalog_new``): for suppliers whose imports run with
+``image_storage_mode = local`` only local ``/media/...`` rows count — a
+legacy supplier-CDN row must not occupy a merchandising slot.
 
 Both invariants (availability and image) are scoped to homepage merchandising
 only.  An unavailable or image-less product remains active, visible,
@@ -44,7 +48,7 @@ homepage.  Such products are not made inactive, deleted, or noindexed here.
 
 from fastapi import APIRouter, Depends
 
-from app.api.v1.catalog_new import IN_STOCK_SQL
+from app.api.v1.catalog_new import IN_STOCK_SQL, publicly_visible_image_sql
 from app.core.db_connect import get_cursor_dep
 
 router = APIRouter()
@@ -83,9 +87,10 @@ def get_homepage(cur=Depends(get_cursor_dep)):
         cur.execute(f"""
             SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price,
                    p.stock_status, p.stock_qty, p.created_at,
-                   (SELECT url FROM product_images
-                    WHERE product_id = p.id AND is_suppressed = FALSE
-                    ORDER BY sort_order, id LIMIT 1) AS image,
+                   (SELECT pi.url FROM product_images pi
+                    WHERE pi.product_id = p.id AND pi.is_suppressed = FALSE
+                      AND {publicly_visible_image_sql("pi", "p.supplier_id")}
+                    ORDER BY pi.sort_order, pi.id LIMIT 1) AS image,
                    COALESCE(b.name, '') AS brand
             FROM products p
             LEFT JOIN brands b ON b.id = p.brand_id
@@ -97,7 +102,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
                     SELECT 1 FROM product_images i
                     WHERE i.product_id = p.id
                       AND i.is_suppressed = FALSE
-                      AND NULLIF(BTRIM(i.url), '') IS NOT NULL
+                      AND {publicly_visible_image_sql("i", "p.supplier_id")}
               )
         """, (recommended_ids,))
         rows = {r["id"]: dict(r) for r in cur.fetchall()}
@@ -106,9 +111,10 @@ def get_homepage(cur=Depends(get_cursor_dep)):
     cur.execute(f"""
         SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price,
                p.stock_status, p.stock_qty, p.created_at,
-               (SELECT url FROM product_images
-                WHERE product_id = p.id AND is_suppressed = FALSE
-                ORDER BY sort_order, id LIMIT 1) AS image,
+               (SELECT pi.url FROM product_images pi
+                WHERE pi.product_id = p.id AND pi.is_suppressed = FALSE
+                  AND {publicly_visible_image_sql("pi", "p.supplier_id")}
+                ORDER BY pi.sort_order, pi.id LIMIT 1) AS image,
                COALESCE(b.name, '') AS brand
         FROM products p
         LEFT JOIN brands b ON b.id = p.brand_id
@@ -119,7 +125,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
                 SELECT 1 FROM product_images i
                 WHERE i.product_id = p.id
                   AND i.is_suppressed = FALSE
-                  AND NULLIF(BTRIM(i.url), '') IS NOT NULL
+                  AND {publicly_visible_image_sql("i", "p.supplier_id")}
           )
         ORDER BY p.created_at DESC
         LIMIT 12
@@ -134,9 +140,10 @@ def get_homepage(cur=Depends(get_cursor_dep)):
     cur.execute(f"""
         SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price,
                p.stock_status, p.stock_qty, p.created_at,
-               (SELECT url FROM product_images
-                WHERE product_id = p.id AND is_suppressed = FALSE
-                ORDER BY sort_order, id LIMIT 1) AS image,
+               (SELECT pi.url FROM product_images pi
+                WHERE pi.product_id = p.id AND pi.is_suppressed = FALSE
+                  AND {publicly_visible_image_sql("pi", "p.supplier_id")}
+                ORDER BY pi.sort_order, pi.id LIMIT 1) AS image,
                COALESCE(b.name, '') AS brand,
                ROUND(
                    100.0 * (p.old_price - p.price) / p.old_price
@@ -152,7 +159,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
                 SELECT 1 FROM product_images i
                 WHERE i.product_id = p.id
                   AND i.is_suppressed = FALSE
-                  AND NULLIF(BTRIM(i.url), '') IS NOT NULL
+                  AND {publicly_visible_image_sql("i", "p.supplier_id")}
           )
         ORDER BY discount_percent DESC, p.created_at DESC
         LIMIT 12
@@ -177,7 +184,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
                SELECT 1 FROM product_images i
                WHERE i.product_id = p.id
                  AND i.is_suppressed = FALSE
-                 AND NULLIF(BTRIM(i.url), '') IS NOT NULL
+                 AND {publicly_visible_image_sql("i", "p.supplier_id")}
          )
         WHERE b.is_active = true
         GROUP BY b.id, b.name, b.slug, b.logo

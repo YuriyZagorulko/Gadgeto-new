@@ -524,9 +524,14 @@ def test_env_var_no_longer_overrides_mode(monkeypatch):
 def test_homepage_still_requires_image_url():
     from pathlib import Path
 
+    from app.api.v1.catalog_new import publicly_visible_image_sql
+
     src = Path(__file__).resolve().parents[1] / "app/api/v1/homepage.py"
     text = src.read_text(encoding="utf-8")
-    assert "NULLIF(BTRIM(i.url), '') IS NOT NULL" in text
+    # Homepage merchandising must only count rows the public payload would
+    # actually serve (local-mode suppliers: local /media/ rows only).
+    assert "publicly_visible_image_sql" in text
+    assert "NULLIF(BTRIM(" in publicly_visible_image_sql("i", "p.supplier_id")
 
 
 def test_local_media_url_compatible_with_storefront_rewrite():
@@ -536,3 +541,254 @@ def test_local_media_url_compatible_with_storefront_rewrite():
     cfg = Path(__file__).resolve().parents[2] / "frontend/next.config.js"
     text = cfg.read_text(encoding="utf-8")
     assert "/media/:path*" in text
+
+
+class _NoopCur:
+    """Minimal cursor: SELECTs return nothing, writes are recorded."""
+
+    def __init__(self):
+        self.statements: list = []
+
+    def execute(self, sql, params=None):
+        self.statements.append((sql, params))
+
+    def fetchone(self):
+        return None
+
+    def fetchall(self):
+        return []
+
+
+def _local_runner(supplier_id=1, supplier_code="t"):
+    return ImportRunner(
+        supplier_id=supplier_id,
+        supplier_code=supplier_code,
+        image_storage_mode="local",
+    )
+
+
+def test_local_mode_http500_never_falls_back_to_supplier_url(monkeypatch):
+    """Scenario 2: supplier HTTP 500 → no external URL is emitted."""
+    import app.imports.image_helper as image_helper
+
+    monkeypatch.setattr(
+        image_helper, "download_supplier_image", lambda *a, **k: None
+    )
+    runner = _local_runner()
+    url, media_id = runner._resolve_supplier_image(
+        _NoopCur(), "https://cdn.it-link.ua/img/cooler-500.jpg", product_id=7
+    )
+    assert (url, media_id) == (None, None)
+    assert any("cdn.it-link.ua" in w for w in runner.warnings)
+
+
+def test_local_mode_timeout_never_falls_back_to_supplier_url(monkeypatch):
+    """Scenario 3: supplier timeout → no external URL is emitted."""
+    import app.imports.image_helper as image_helper
+
+    def _timeout(*a, **k):
+        raise TimeoutError("supplier timed out")
+
+    monkeypatch.setattr(image_helper, "download_supplier_image", _timeout)
+    runner = _local_runner()
+    url, media_id = runner._resolve_supplier_image(
+        _NoopCur(), "https://cdn.it-link.ua/img/cooler-timeout.jpg", product_id=8
+    )
+    assert (url, media_id) == (None, None)
+
+
+def test_local_mode_failure_creates_no_public_row(monkeypatch):
+    """Scenario 4: failed download for a NEW product inserts nothing."""
+    import app.imports.image_helper as image_helper
+
+    monkeypatch.setattr(
+        image_helper, "download_supplier_image", lambda *a, **k: None
+    )
+    cur = _NoopCur()
+    _local_runner()._upsert_images(
+        cur, 99, ["https://cdn.it-link.ua/img/cooler-new.jpg"]
+    )
+    assert not any(
+        "INSERT INTO PRODUCT_IMAGES" in " ".join(sql.split()).upper()
+        for sql, _ in cur.statements
+    )
+
+
+def test_supplier_url_mode_still_allows_external_url():
+    """Scenario 5: `supplier_url` mode keeps the intentional hot-link."""
+    runner = ImportRunner(
+        supplier_id=1, supplier_code="t", image_storage_mode="supplier_url"
+    )
+    url, media_id = runner._resolve_supplier_image(
+        _NoopCur(), "https://cdn.it-link.ua/img/cooler-ext.jpg", product_id=9
+    )
+    assert url == "https://cdn.it-link.ua/img/cooler-ext.jpg"
+    assert media_id is None
+
+
+def test_local_mode_partial_success_shows_only_local_images(monkeypatch):
+    """Scenario 6: mixed feed — only the downloaded entry gets a URL."""
+    import app.imports.image_helper as image_helper
+
+    ok_url = "https://cdn.it-link.ua/img/cooler-ok.jpg"
+    bad_url = "https://cdn.it-link.ua/img/cooler-bad.jpg"
+
+    def _fake_download(feed_url, cur, **kwargs):
+        if feed_url == ok_url:
+            return {"url": "/media/supplier-images/t/abc123.jpg", "media_id": 11}
+        return None
+
+    monkeypatch.setattr(image_helper, "download_supplier_image", _fake_download)
+    inserted: list = []
+
+    class _InsertCur(_NoopCur):
+        def execute(self, sql, params=None):
+            super().execute(sql, params)
+            if "INSERT INTO PRODUCT_IMAGES" in " ".join(sql.split()).upper():
+                inserted.append(params)
+
+    _local_runner()._upsert_images(_InsertCur(), 100, [ok_url, bad_url])
+    assert len(inserted) == 1
+    # INSERT columns: (product_id, url, path, media_id, sort_order, feed_pos)
+    assert inserted[0][1] == "/media/supplier-images/t/abc123.jpg"
+    assert inserted[0][2] == ok_url
+    assert inserted[0][3] == 11
+
+
+def test_local_mode_retry_succeeds_after_failure(monkeypatch):
+    """Scenario 7: next import retries via path match and publishes."""
+    import app.imports.image_helper as image_helper
+
+    feed = "https://cdn.it-link.ua/img/cooler-retry.jpg"
+    monkeypatch.setattr(
+        image_helper,
+        "download_supplier_image",
+        lambda *a, **k: {"url": "/media/supplier-images/t/retry.jpg",
+                         "media_id": 21},
+    )
+    updates: list = []
+
+    class _RetryCur(_NoopCur):
+        def execute(self, sql, params=None):
+            super().execute(sql, params)
+            s = " ".join(sql.split()).upper()
+            if "FROM PRODUCT_IMAGES" in s and "SELECT" in s:
+                return
+            if s.startswith("UPDATE PRODUCT_IMAGES SET URL="):
+                updates.append(params)
+
+        def fetchall(self):
+            return [
+                {
+                    "id": 5,
+                    "url": "",
+                    "path": feed,
+                    "media_id": None,
+                    "sort_order": 0,
+                    "is_supplier_image": True,
+                    "is_suppressed": False,
+                    "media_source_url": None,
+                }
+            ]
+
+    _local_runner()._upsert_images(_RetryCur(), 101, [feed])
+    assert updates, "expected the blank placeholder row to gain its local URL"
+    assert updates[0][0] == "/media/supplier-images/t/retry.jpg"
+    assert updates[0][1] == 21
+
+
+def test_public_payload_predicate_covers_local_guard():
+    """Scenario 8: predicate hides supplier-CDN rows for local suppliers."""
+    from app.api.v1.catalog_new import publicly_visible_image_sql
+
+    sql = publicly_visible_image_sql("pi", "p.supplier_id")
+    assert "is_supplier_image = FALSE" in sql
+    assert "LIKE '/media/%%'" in sql
+    assert "image_storage_mode" in sql
+
+
+def test_public_surfaces_use_visibility_predicate():
+    """Scenario 9: catalog / homepage / cart share the same guard."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "app/api/v1"
+    for name in ("catalog_new.py", "homepage.py", "cart.py"):
+        assert "publicly_visible_image_sql" in (root / name).read_text(
+            encoding="utf-8"
+        ), name
+
+
+def test_public_surfaces_exclude_local_supplier_cdn_urls():
+    """Scenario 9 (SQL): only /media/ rows pass for a `local` supplier.
+
+    Exercises the same predicate every public product query embeds
+    against SQLite rows that mirror the production shapes:
+    a legacy supplier-CDN row, a downloaded local row, a manual admin
+    row and a neutralized blank row.
+    """
+    import sqlite3
+
+    from app.api.v1.catalog_new import publicly_visible_image_sql
+
+    sql = publicly_visible_image_sql("pi", "p.supplier_id")
+    # psycopg2 escapes a literal % as %%; SQLite needs a single %.
+    # BTRIM/regex are PostgreSQL-only: TRIM + LIKE are equivalent for the
+    # fixture values below (exact config_json blobs, no exotic spacing).
+    import re
+
+    # PostgreSQL-only regex over config_json → a LIKE the fixture values
+    # satisfy. NOTE: the LIKE '/media/%%' de-escape must happen AFTER this
+    # regex, otherwise the [[:space:]] class inside the pattern gets
+    # corrupted. The predicate embeds the supplier column reference
+    # directly (no %s placeholder), so the outer query binds only the
+    # product id.
+    sql = re.sub(
+        r"COALESCE\(s\.config_json, ''\)\s*~\*\s*'[^']+'",
+        "COALESCE(s.config_json, '') LIKE '%local%'",
+        sql,
+        count=1,
+    )
+    sql = sql.replace("%%", "%")
+    sql = sql.replace("BTRIM(", "TRIM(")
+    assert "%s" not in sql
+    ddl = """
+        CREATE TABLE suppliers (id INTEGER PRIMARY KEY, config_json TEXT);
+        CREATE TABLE products (id INTEGER PRIMARY KEY, supplier_id INTEGER);
+        CREATE TABLE product_images (
+            id INTEGER PRIMARY KEY,
+            product_id INTEGER,
+            url TEXT,
+            is_supplier_image INTEGER,
+            is_suppressed INTEGER
+        );
+        INSERT INTO suppliers (id, config_json) VALUES
+            (1, '{"image_storage_mode": "local"}'),
+            (2, '{"image_storage_mode": "supplier_url"}');
+        INSERT INTO products (id, supplier_id) VALUES (10, 1), (20, 2);
+        INSERT INTO product_images
+            (id, product_id, url, is_supplier_image, is_suppressed) VALUES
+            (101, 10, 'https://cdn.it-link.ua/img/cooler.jpg', 1, 0),
+            (102, 10, '/media/supplier-images/t/cooler.jpg', 1, 0),
+            (103, 10, '/media/custom-uploads/products/manual.jpg', 0, 0),
+            (104, 10, '', 1, 0),
+            (105, 20, 'https://cdn.example.com/ext.jpg', 1, 0);
+    """
+    con = sqlite3.connect(":memory:")
+    con.executescript(ddl)
+    rows = con.execute(
+        f"SELECT pi.id FROM product_images pi "
+        f"JOIN products p ON p.id = pi.product_id "
+        f"WHERE pi.product_id = ? AND pi.is_suppressed = 0 AND {sql} "
+        f"ORDER BY pi.id",
+        (10,),
+    ).fetchall()
+    assert [r[0] for r in rows] == [102, 103]
+    rows = con.execute(
+        f"SELECT pi.id FROM product_images pi "
+        f"JOIN products p ON p.id = pi.product_id "
+        f"WHERE pi.product_id = ? AND pi.is_suppressed = 0 AND {sql} "
+        f"ORDER BY pi.id",
+        (20,),
+    ).fetchall()
+    assert [r[0] for r in rows] == [105]
+    con.close()

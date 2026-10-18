@@ -1194,6 +1194,11 @@ class ImportRunner:
         When local download fails transiently, an existing local row (matched
         supplier image with ``media_id``) is preserved instead of reverting to
         the supplier URL or clearing the gallery entry.
+
+        In "local" mode a FAILED download never falls back to the supplier URL:
+        ``None`` is returned and ``_upsert_images`` keeps/creates no public URL
+        for this feed entry (the source URL stays available for the retry via
+        ``product_images.path`` on matched rows and ``product_image_fetch_failures``).
         """
         feed_url = _normalize_supplier_image_url(feed_url)
         if self.image_storage_mode == "local" and (
@@ -1222,10 +1227,18 @@ class ImportRunner:
             if cached:
                 return cached.url, cached.media_id
 
-            result = download_supplier_image(
-                feed_url, cur, product_id=product_id,
-                supplier_code=self.supplier_code,
-            )
+            result = None
+            try:
+                result = download_supplier_image(
+                    feed_url, cur, product_id=product_id,
+                    supplier_code=self.supplier_code,
+                )
+            except Exception as exc:  # timeout / disk / DB — still no hot-link
+                logger.warning(
+                    "Image download raised (%s: %s): %s",
+                    self.supplier_code, product_id, exc, exc_info=True,
+                )
+                result = None
             if result:
                 return result["url"], result["media_id"]
             if existing_row and _is_local_image_row(existing_row):
@@ -1244,8 +1257,15 @@ class ImportRunner:
                         f"Не вдалося оновити зображення, залишаю локальну копію: {feed_url}"
                     )
                     return url, mid
-            self.warnings.append(f"Не вдалося завантажити зображення: {feed_url}")
-            # First import only: keep supplier URL until a local copy exists.
+            self.warnings.append(
+                f"Не вдалося завантажити зображення "
+                f"(постачальник: {self.supplier_code}, товар: {product_id}): {feed_url}"
+            )
+            # "local" mode must NEVER hot-link the supplier CDN: without a
+            # usable local copy this feed entry simply has no public image.
+            # The source URL is kept for the retry (product_images.path on a
+            # matched row; product_image_fetch_failures for the journal).
+            return None, None
         return feed_url, None
 
     def _upsert_images(self, cur, product_id, images):
@@ -1345,7 +1365,7 @@ class ImportRunner:
             row = None
             if media_id is not None:
                 row = by_media.get(media_id)
-            if row is None:
+            if row is None and stored_url:
                 row = by_url.get(stored_url)
             if row is None:
                 row = by_url.get(feed_url)
@@ -1360,6 +1380,26 @@ class ImportRunner:
                 supplier_positions[rid] = feed_idx
                 # sort_order / is_suppressed / is_primary stay untouched:
                 # they belong to the admin's manual edits.
+                if stored_url is None:
+                    # "local" mode download failed for this feed entry.
+                    # A working local row (file still on disk) is preserved
+                    # as-is; a legacy row that still exposes the supplier URL
+                    # is neutralized to a blank url so the storefront never
+                    # hot-links the supplier CDN. `path` keeps the source URL
+                    # so the next import can match and retry it.
+                    if not _is_local_image_row(row) and _row_get(row, "url"):
+                        cur.execute(
+                            "UPDATE product_images SET url='', media_id=NULL, "
+                            "path=%s, updated_at=NOW() WHERE id=%s",
+                            (feed_url, rid),
+                        )
+                    elif _row_get(row, "path") != feed_url:
+                        cur.execute(
+                            "UPDATE product_images SET path=%s, updated_at=NOW() "
+                            "WHERE id=%s",
+                            (feed_url, rid),
+                        )
+                    continue
                 if _would_downgrade_local_row(row, stored_url, media_id):
                     if _row_get(row, "path") != feed_url:
                         cur.execute(
@@ -1377,6 +1417,12 @@ class ImportRunner:
                         (stored_url, media_id, feed_url, rid),
                     )
             else:
+                if stored_url is None:
+                    # "local" mode download failed and no image row exists yet:
+                    # create nothing. The supplier URL must never become the
+                    # public URL; product_image_fetch_failures keeps the retry
+                    # journal and the next import retries the download.
+                    continue
                 to_insert.append((stored_url, media_id, feed_url))
 
         # Step 3: remove ONLY the supplier images that vanished from the feed
