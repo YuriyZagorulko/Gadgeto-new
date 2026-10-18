@@ -51,7 +51,7 @@ type Status = {
   feed_path: string;
   feed_exists: boolean;
   feed_size_bytes: number;
-  /** Always false: no Google OAuth/Content API integration exists. */
+  /** True when GOOGLE_MERCHANT_* credentials enable optional datasources.fetch. */
   merchant_center_connected: boolean;
   taxonomy_file: string;
   taxonomy: { categories: number; mapped_categories: number };
@@ -213,20 +213,24 @@ export default function GoogleSettingsPage() {
             </dd>
           </div>
           <div className="border border-gray-200 rounded p-2">
-            <dt className="text-xs text-gray-500">Обліковий запис Merchant Center</dt>
+            <dt className="text-xs text-gray-500">Merchant API (fetch URL-фіду)</dt>
             <dd className="text-gray-700 font-medium">
-              {status.merchant_center_connected ? 'Підключено' : 'Ні — API-з’єднання немає'}
+              {status.merchant_center_connected
+                ? 'Так — налаштовано datasources.fetch'
+                : 'Ні — лише Scheduled fetch за Feed URL'}
             </dd>
           </div>
         </dl>
         <p className="text-xs text-gray-500 mt-2">
-          URL-фід — єдине джерело товарів. Якщо задано
-          {' '}<code>GOOGLE_MERCHANT_ACCOUNT_ID</code>,
-          {' '}<code>GOOGLE_MERCHANT_DATASOURCE_ID</code> і
-          {' '}<code>GOOGLE_MERCHANT_ACCESS_TOKEN</code>, автоматичний цикл
-          викликає <code>datasources.fetch</code> для вже налаштованого джерела.
-          Без цих змінних Google забирає файл за власним розкладом — генерація
-          файлу не є доказом обробки товарів.
+          URL-фід — єдине джерело товарів у Merchant Center. Gadgeto{' '}
+          <strong>не завантажує товари через Content API</strong> (немає
+          products.insert / OAuth через цей інтерфейс). Якщо задано{' '}
+          <code>GOOGLE_MERCHANT_ACCOUNT_ID</code>,{' '}
+          <code>GOOGLE_MERCHANT_DATASOURCE_ID</code> і{' '}
+          <code>GOOGLE_MERCHANT_ACCESS_TOKEN</code>, автоматичний цикл може
+          викликати <code>datasources.fetch</code> для вже налаштованого
+          URL-джерела. Без цих змінних Google забирає файл за власним
+          розкладом — генерація файлу не є доказом обробки товарів.
         </p>
       </div>
 
@@ -386,7 +390,11 @@ export default function GoogleSettingsPage() {
           <li>GTIN/EAN: береться лише з <code>products.barcode</code> і лише після перевірки контрольної цифри. Немає поля — немає і GTIN.</li>
           <li>MPN: у каталозі немає колонки, тому поле не вигадується.</li>
           <li>Ціна: завжди <code>products.price / 100</code> у UAH. Націнка/комісія каналів не застосовується.</li>
-          <li>Вхід у Merchant Center, OAuth, Content API, рекламні кампанії — поза межами цього каналу.</li>
+          <li>
+            OAuth через UI, Content API (пряме завантаження товарів) і рекламні
+            кампанії — поза межами цього каналу. Опційно підтримується лише
+            Merchant API <code>datasources.fetch</code> для наявного Feed URL.
+          </li>
         </ul>
       </div>
     </div>

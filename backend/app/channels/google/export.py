@@ -6,21 +6,22 @@ Every field comes from the live Gadgeto-new catalogue.  There is no dependency
 on any other site, feed or identifier store, and nothing is imported to make
 Google work.
 
-Product selection (deliberately NOT the Rozetka rule)
------------------------------------------------------
+Product selection (availability aligned with Prom / Rozetka)
+------------------------------------------------------------
 An item is eligible when ALL of these hold:
 
 * ``products.is_active``            - admin did not deactivate it
 * ``products.is_visible``           - visible on the storefront
 * ``products.status = 'PUBLISHED'`` - it is a real published product
 * ``products.price > 0``            - a zero price is a Google disapproval
+* ``products.stock_status = 'in_stock'`` - same availability signal as the
+  Prom feed and ``rozetka.payload.final_stock_quantity`` (DC-Link may keep
+  ``stock_qty = 0`` while still ``in_stock``; that product remains eligible)
 * it has at least one usable image  - ``is_suppressed = FALSE``, non-blank URL
 
-Products failing any gate are EXCLUDED FROM THE FEED.  They are deliberately
-not exported as ``out_of_stock``: that is the Rozetka deactivation semantic
-(keep the marketplace listing, zero its stock) and for Google it would mean
-advertising thousands of withdrawn products.  A product that must not be
-published does not belong in the feed at all.
+Products failing any gate are EXCLUDED FROM THE FEED — not exported as
+``out of stock``.  Unpublished or unavailable products must not appear in
+the Merchant Center feed at all.
 
 Unlike Prom.ua a category mapping is NOT a gate.  ``google_product_category``
 is an optional Google field; requiring a mapping would produce an empty feed
@@ -38,6 +39,7 @@ import logging
 from typing import Optional
 from urllib.parse import urlparse
 
+from app.channels.prom.export_selection import IN_STOCK_STATUS
 from app.channels.google.model import build_item
 from app.channels.google.text import clean_xml_text
 from app.channels.google.validation import (
@@ -118,7 +120,7 @@ def product_url(site_url: str, slug: Optional[str]) -> str:
 #: The selection gate.  ``DISTINCT ON (p.id)`` is NOT used: a product may sit
 #: in several internal categories and the primary one is picked separately
 #: (see ``_load_primary_categories``) so the tie-break stays explicit.
-_ELIGIBLE_SQL = """
+_ELIGIBLE_SQL = f"""
     SELECT p.id, p.sku, p.name, p.slug, p.description, p.short_description,
            p.price, p.currency, p.stock_status, p.status, p.barcode, p.brand_id
       FROM products p
@@ -126,6 +128,7 @@ _ELIGIBLE_SQL = """
        AND p.is_visible = TRUE
        AND p.status = 'PUBLISHED'
        AND p.price > 0
+       AND p.stock_status = '{IN_STOCK_STATUS}'
        AND EXISTS (
              SELECT 1 FROM product_images pi
               WHERE pi.product_id = p.id

@@ -179,17 +179,19 @@ def test_stock_status_maps_to_google_availability():
 
 
 @pytest.mark.unit
-def test_unpublished_product_is_never_emitted_as_out_of_stock():
-    """Out-of-stock is for STOCK, not for publication state.
-
-    Publication is decided by the selection gate in ``app.channels.google.export``
-    (a non-published product never reaches ``build_item``), so this test pins the
-    contract that the feed builder has no 'hide' semantics of its own.
-    """
+def test_eligible_sql_requires_published_and_in_stock():
+    """Selection gate matches Prom availability (``in_stock`` only)."""
     from app.channels.google.export import _ELIGIBLE_SQL
+    from app.channels.prom.export_selection import IN_STOCK_STATUS
 
     assert "status = 'PUBLISHED'" in _ELIGIBLE_SQL
-    # The stock gate is the ONLY thing that can produce out_of_stock.
+    assert f"stock_status = '{IN_STOCK_STATUS}'" in _ELIGIBLE_SQL
+
+
+@pytest.mark.unit
+def test_build_item_still_maps_stock_status_for_eligible_rows():
+    """``build_item`` maps availability; the SQL gate excludes non-``in_stock``."""
+    assert _item(stock_status="in_stock")["availability"] == AVAILABILITY_IN_STOCK
     assert _item(stock_status="out_of_stock")["availability"] == (
         AVAILABILITY_OUT_OF_STOCK
     )

@@ -156,15 +156,40 @@ def test_item_without_any_description_is_skipped_with_an_issue(db_cursor):
 
 # ── availability ───────────────────────────────────────────────────────────
 
-def test_availability_follows_stock_status(db_cursor):
+def test_out_of_stock_product_is_excluded_from_feed(db_cursor):
+    """Same rule as Prom: only ``in_stock`` products are exportable."""
     a = _product(db_cursor, "В наявності")
     _image(db_cursor, a, "https://cdn.example.com/a.jpg", is_primary=True)
     b = _product(db_cursor, "Немає", slug="p-b")
     _image(db_cursor, b, "https://cdn.example.com/b.jpg", is_primary=True)
-    db_cursor.execute("UPDATE products SET stock_status='out_of_stock' WHERE id=%s", (b,))
-    by_id = {int(i["id"]): i for i in _items(db_cursor)["items"]}
-    assert by_id[a]["availability"] == "in stock"
-    assert by_id[b]["availability"] == "out of stock"
+    db_cursor.execute(
+        "UPDATE products SET stock_status='out_of_stock' WHERE id=%s", (b,)
+    )
+    exported = {int(i["id"]) for i in _items(db_cursor)["items"]}
+    assert a in exported
+    assert b not in exported
+    assert _items(db_cursor)["items"][0]["availability"] == "in stock"
+
+
+def test_backorder_product_is_excluded(db_cursor):
+    pid = _product(db_cursor, "Під замовлення", slug="p-backorder")
+    _image(db_cursor, pid, "https://cdn.example.com/bo.jpg", is_primary=True)
+    db_cursor.execute(
+        "UPDATE products SET stock_status='backorder' WHERE id=%s", (pid,)
+    )
+    assert pid not in {int(i["id"]) for i in _items(db_cursor)["items"]}
+
+
+def test_in_stock_with_zero_qty_is_still_exported(db_cursor):
+    """DC-Link pattern: ``stock_qty=0`` but ``in_stock`` stays eligible."""
+    pid = _product(db_cursor, "Нуль qty in_stock", slug="p-zero-qty")
+    _image(db_cursor, pid, "https://cdn.example.com/zq.jpg", is_primary=True)
+    db_cursor.execute(
+        "UPDATE products SET stock_qty=0, stock_status='in_stock' WHERE id=%s",
+        (pid,),
+    )
+    exported = {int(i["id"]) for i in _items(db_cursor)["items"]}
+    assert pid in exported
 
 
 # ── price ──────────────────────────────────────────────────────────────────

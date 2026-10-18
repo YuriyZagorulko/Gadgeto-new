@@ -6,9 +6,11 @@ const test = require('node:test');
 /**
  * Guards the Google Merchant Settings page UX contract.
  *
- * The page must make it obvious HOW the generated feed is used by Google
- * Merchant Center, without ever implying a Gadgeto <-> Merchant Center
- * connection (there is no OAuth/Content API integration).
+ * Products reach Merchant Center via the public URL feed (Scheduled fetch).
+ * Gadgeto generates that file; it does not upload catalog rows through the
+ * Content API. Optional Merchant API credentials only trigger
+ * datasources.fetch on the existing URL data source — not a separate product
+ * push and not OAuth through this admin UI.
  */
 const ROOT = path.join(__dirname, '..');
 const SETTINGS = path.join(ROOT, 'src', 'app', 'export', 'google', 'settings', 'page.tsx');
@@ -52,11 +54,13 @@ test('shows export result: status, exported, skipped, errors, warnings', () => {
 test('distinguishes "feed generated" from "Merchant Center connected"', () => {
   assert.match(src, /Файл фіду згенеровано/);
   assert.match(src, /merchant_center_connected/);
-  assert.match(src, /Обліковий запис Merchant Center/);
-  assert.match(src, /Ні — API-з.?єднання немає/);
-  // Must not claim an integration that does not exist.
+  assert.match(src, /Merchant API \(fetch URL-фіду\)/);
+  assert.match(src, /Scheduled fetch за Feed URL/);
+  assert.match(src, /datasources\.fetch/);
+  // Must not imply OAuth UI login or Content API product upload.
   assert.doesNotMatch(src, /Підключено до Merchant Center/);
-  assert.match(src, /не завантажує товари через Content/);
+  assert.match(src, /не завантажує товари через Content API/);
+  assert.match(src, /не надсилає товари в Google/);
 });
 
 test('explains the scheduled-fetch data source and that generate != upload', () => {
