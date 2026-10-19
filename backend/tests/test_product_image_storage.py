@@ -7,6 +7,7 @@ import os
 import threading
 from unittest.mock import MagicMock
 
+import psycopg2.errors
 import pytest
 import requests
 
@@ -37,9 +38,17 @@ class FakeMediaCursor:
         self.failures: list[dict] = []
         self._next = 1
         self._pending = None
+        self.connection = self
+
+    def cursor(self, cursor_factory=None):
+        return self
 
     def execute(self, sql, params=None):
         s = " ".join(sql.split()).upper()
+        if s.startswith("SAVEPOINT") or s.startswith("RELEASE SAVEPOINT"):
+            return
+        if s.startswith("ROLLBACK TO SAVEPOINT"):
+            return
         # Supplier dedup queries carry an extra `storage_path NOT LIKE %s`
         # parameter that excludes manual custom-uploads files. Honour it so the
         # fake matches the real SQL semantics.
@@ -110,6 +119,9 @@ class FakeMediaCursor:
 
     def fetchone(self):
         return self._pending
+
+    def close(self):
+        pass
 
 
 @pytest.fixture
@@ -792,3 +804,324 @@ def test_public_surfaces_exclude_local_supplier_cdn_urls():
     ).fetchall()
     assert [r[0] for r in rows] == [105]
     con.close()
+
+
+def _make_unique_violation(constraint: str = "media_files_storage_path_key"):
+    return psycopg2.errors.UniqueViolation(
+        f'duplicate key value violates unique constraint "{constraint}"'
+    )
+
+
+class _PgLikeConn:
+    """Minimal PostgreSQL transaction + savepoint semantics for media insert tests."""
+
+    def __init__(self):
+        self.aborted = False
+        self.media: dict[int, dict] = {}
+        self.storage_paths: set[str] = set()
+        self._next_id = 1
+
+    def cursor(self, cursor_factory=None):
+        return _PgLikeCursor(self)
+
+
+class _PgLikeCursor:
+    def __init__(self, conn: _PgLikeConn):
+        self.conn = conn
+        self._pending = None
+
+    @property
+    def connection(self):
+        return self.conn
+
+    def execute(self, sql, params=None):
+        if self.conn.aborted:
+            raise psycopg2.errors.InFailedSqlTransaction(
+                "current transaction is aborted, commands ignored until end of "
+                "transaction block"
+            )
+        s = " ".join(sql.split()).upper()
+        if s.startswith("SAVEPOINT") or s.startswith("RELEASE SAVEPOINT"):
+            return
+        if s.startswith("ROLLBACK TO SAVEPOINT"):
+            self.conn.aborted = False
+            return
+        exclude_custom = "STORAGE_PATH NOT LIKE" in s
+        if "FROM MEDIA_FILES WHERE SOURCE_URL" in s:
+            url = params[0]
+            for row in self.conn.media.values():
+                if row.get("source_url") != url:
+                    continue
+                if exclude_custom and (row.get("storage_path") or "").startswith(
+                    "custom-uploads/"
+                ):
+                    continue
+                self._pending = row
+                return
+            self._pending = None
+        elif "FROM MEDIA_FILES WHERE SHA256" in s:
+            h = params[0]
+            for row in self.conn.media.values():
+                if row.get("sha256") != h:
+                    continue
+                if exclude_custom and (row.get("storage_path") or "").startswith(
+                    "custom-uploads/"
+                ):
+                    continue
+                self._pending = row
+                return
+            self._pending = None
+        elif "FROM MEDIA_FILES WHERE STORAGE_PATH" in s:
+            path = params[0]
+            row = next(
+                (r for r in self.conn.media.values() if r.get("storage_path") == path),
+                None,
+            )
+            self._pending = row
+        elif "INSERT INTO MEDIA_FILES" in s:
+            storage_path = params[1]
+            if storage_path in self.conn.storage_paths:
+                self.conn.aborted = True
+                raise _make_unique_violation()
+            mid = self.conn._next_id
+            self.conn._next_id += 1
+            row = {
+                "id": mid,
+                "filename": params[0],
+                "storage_path": storage_path,
+                "url": params[2],
+                "mime_type": params[3],
+                "size_bytes": params[4],
+                "width": params[5],
+                "height": params[6],
+                "sha256": params[7],
+                "source_url": params[8],
+            }
+            self.conn.media[mid] = row
+            self.conn.storage_paths.add(storage_path)
+            self._pending = {"id": mid}
+        elif "UPDATE MEDIA_FILES SET SOURCE_URL" in s:
+            src, mid = params[0], params[1]
+            if mid in self.conn.media and not self.conn.media[mid].get("source_url"):
+                self.conn.media[mid]["source_url"] = src
+            self._pending = None
+        else:
+            self._pending = None
+
+    def fetchone(self):
+        return self._pending
+
+    def close(self):
+        pass
+
+
+def test_storage_path_unique_violation_reuses_row_without_aborted_transaction(
+    media_root, monkeypatch
+):
+    """23505 on media_files.storage_path must not poison the outer transaction."""
+    import hashlib
+
+    from app.services.product_image_storage import _download_once
+
+    url = "https://cdn.example.com/race.png"
+    sha = hashlib.sha256(PNG_1X1).hexdigest()
+    rel = f"supplier-images/dclink/{sha}.png"
+    abs_path = media_root / rel
+    abs_path.parent.mkdir(parents=True, exist_ok=True)
+    abs_path.write_bytes(PNG_1X1)
+
+    conn = _PgLikeConn()
+    conn.storage_paths.add(rel)
+    conn.media[99] = {
+        "id": 99,
+        "filename": f"{sha}.png",
+        "storage_path": rel,
+        "url": f"/media/{rel}",
+        "sha256": sha,
+        "source_url": "https://cdn.example.com/other.png",
+    }
+
+    cur = conn.cursor()
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+
+    out = _download_once(
+        url,
+        cur,
+        lambda u, timeout, stream: _mock_response(PNG_1X1, url=u),
+        product_id=1,
+        media_root=str(media_root),
+        supplier_code="dclink",
+    )
+    assert isinstance(out, StoredImage)
+    assert out.media_id == 99
+    assert out.sha256 == sha
+    assert conn.aborted is False
+    cur.execute("SELECT 1")
+    assert cur.fetchone() is None
+
+
+def test_storage_path_conflict_without_reusable_row_raises_not_aborted(
+    media_root, monkeypatch
+):
+    """Unresolvable 23505 propagates as db_error; transaction stays usable."""
+    from app.services.product_image_storage import _download_once
+
+    url = "https://cdn.example.com/orphan.png"
+    conn = _PgLikeConn()
+    cur = conn.cursor()
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+
+    def fail_insert(cur, **kwargs):
+        raise _make_unique_violation()
+
+    monkeypatch.setattr(pis, "_insert_media", fail_insert)
+
+    with pytest.raises(pis._PermanentDownloadError) as excinfo:
+        _download_once(
+            url,
+            cur,
+            lambda u, timeout, stream: _mock_response(PNG_1X1, url=u),
+            product_id=1,
+            media_root=str(media_root),
+            supplier_code="dclink",
+        )
+    assert "23505" not in str(excinfo.value) or "duplicate key" in str(excinfo.value).lower()
+    assert conn.aborted is False
+    cur.execute("SELECT 1")
+
+
+def test_non_storage_path_unique_violation_propagates(media_root, monkeypatch):
+    from app.services.product_image_storage import _download_once
+
+    url = "https://cdn.example.com/other-unique.png"
+    conn = _PgLikeConn()
+    cur = conn.cursor()
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+
+    def bad_insert(cur, **kwargs):
+        raise _make_unique_violation("media_files_url_key")
+
+    monkeypatch.setattr(pis, "_insert_media", bad_insert)
+
+    with pytest.raises(psycopg2.errors.UniqueViolation):
+        _download_once(
+            url,
+            cur,
+            lambda u, timeout, stream: _mock_response(PNG_1X1, url=u),
+            product_id=1,
+            media_root=str(media_root),
+            supplier_code="dclink",
+        )
+
+
+def test_non_duplicate_db_error_propagates(media_root, monkeypatch):
+    from app.services.product_image_storage import _download_once
+
+    url = "https://cdn.example.com/db-broken.png"
+    conn = _PgLikeConn()
+    cur = conn.cursor()
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+
+    def broken_insert(cur, **kwargs):
+        raise psycopg2.errors.UndefinedColumn("column \"nope\" does not exist")
+
+    monkeypatch.setattr(pis, "_insert_media", broken_insert)
+
+    with pytest.raises(psycopg2.errors.UndefinedColumn):
+        _download_once(
+            url,
+            cur,
+            lambda u, timeout, stream: _mock_response(PNG_1X1, url=u),
+            product_id=1,
+            media_root=str(media_root),
+            supplier_code="dclink",
+        )
+
+
+def test_unique_violation_without_savepoint_recovery_blocks_followup_select():
+    """Documents the production failure mode: SELECT after 23505 without rollback."""
+    conn = _PgLikeConn()
+    cur = conn.cursor()
+    sha = "abc123"
+    rel = f"supplier-images/dclink/{sha}.png"
+    conn.storage_paths.add(rel)
+    conn.media[1] = {
+        "id": 1,
+        "storage_path": rel,
+        "url": f"/media/{rel}",
+        "sha256": sha,
+        "source_url": "https://old.example/x.png",
+    }
+    with pytest.raises(psycopg2.errors.UniqueViolation):
+        cur.execute(
+            """INSERT INTO media_files
+               (filename, storage_path, url, mime_type, size_bytes,
+                width, height, sha256, source_url, created_at, updated_at)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,NOW(),NOW())""",
+            (
+                f"{sha}.png",
+                rel,
+                f"/media/{rel}",
+                "image/png",
+                1,
+                1,
+                1,
+                sha,
+                "https://cdn.example.com/new.png",
+            ),
+        )
+    with pytest.raises(psycopg2.errors.InFailedSqlTransaction):
+        pis.lookup_by_sha256(cur, sha)
+
+
+def test_nested_import_savepoint_survives_storage_path_race(
+    media_root, monkeypatch
+):
+    """ImportRunner-style outer savepoint stays usable after image 23505 recovery."""
+    import hashlib
+
+    from app.services.product_image_storage import _download_once
+
+    sha = hashlib.sha256(PNG_1X1).hexdigest()
+    rel = f"supplier-images/dclink/{sha}.png"
+    abs_path = media_root / rel
+    abs_path.parent.mkdir(parents=True, exist_ok=True)
+    abs_path.write_bytes(PNG_1X1)
+
+    conn = _PgLikeConn()
+    conn.storage_paths.add(rel)
+    conn.media[99] = {
+        "id": 99,
+        "filename": f"{sha}.png",
+        "storage_path": rel,
+        "url": f"/media/{rel}",
+        "sha256": sha,
+        "source_url": "https://cdn.example.com/preexisting.png",
+    }
+    cur = conn.cursor()
+    monkeypatch.setattr(pis, "validate_remote_url", lambda u: None)
+
+    cur.execute("SAVEPOINT batch_product_0")
+    first = _download_once(
+        "https://cdn.example.com/nested-race.png",
+        cur,
+        lambda u, timeout, stream: _mock_response(PNG_1X1, url=u),
+        product_id=1,
+        media_root=str(media_root),
+        supplier_code="dclink",
+    )
+    cur.execute("RELEASE SAVEPOINT batch_product_0")
+    assert isinstance(first, StoredImage)
+
+    cur.execute("SAVEPOINT batch_product_1")
+    second = _download_once(
+        "https://cdn.example.com/fresh.png",
+        cur,
+        lambda u, timeout, stream: _mock_response(PNG_1X1, url=u),
+        product_id=2,
+        media_root=str(media_root),
+        supplier_code="dclink",
+    )
+    cur.execute("RELEASE SAVEPOINT batch_product_1")
+    assert isinstance(second, StoredImage)
+    assert conn.aborted is False

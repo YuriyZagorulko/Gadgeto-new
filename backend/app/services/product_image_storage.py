@@ -27,9 +27,11 @@ from dataclasses import dataclass
 from typing import Callable, Optional, Protocol
 from urllib.parse import urlparse
 
+import psycopg2.errors
 import requests
 
 from app.core.config import settings
+from app.core.db_connect import savepoint
 
 logger = logging.getLogger(__name__)
 
@@ -320,6 +322,59 @@ def lookup_by_sha256(cur, sha256: str) -> Optional[StoredImage]:
     )
 
 
+def lookup_by_storage_path(cur, storage_path: str) -> Optional[StoredImage]:
+    """Supplier dedup by on-disk path — never matches manual custom-uploads."""
+    if not storage_path or storage_path.startswith(f"{CUSTOM_UPLOADS_PREFIX}/"):
+        return None
+    cur.execute(
+        """SELECT id, url, storage_path, sha256 FROM media_files
+           WHERE storage_path = %s AND storage_path NOT LIKE %s LIMIT 1""",
+        (storage_path, _CUSTOM_UPLOADS_LIKE),
+    )
+    row = cur.fetchone()
+    if not row:
+        return None
+    if not _storage_path_on_disk(row["storage_path"]):
+        return None
+    return StoredImage(
+        url=row["url"],
+        media_id=row["id"],
+        storage_path=row["storage_path"],
+        sha256=row["sha256"] or "",
+    )
+
+
+def _is_media_storage_path_unique_violation(exc: BaseException) -> bool:
+    if not isinstance(exc, psycopg2.errors.UniqueViolation):
+        return False
+    diag = getattr(exc, "diag", None)
+    name = getattr(diag, "constraint_name", None) if diag is not None else None
+    if name == "media_files_storage_path_key":
+        return True
+    return "media_files_storage_path_key" in str(exc)
+
+
+def _reuse_media_after_storage_path_conflict(
+    cur,
+    *,
+    sha256: str,
+    rel_path: str,
+    source_url: str,
+) -> Optional[StoredImage]:
+    """Return an existing supplier media row after a storage_path race (23505).
+
+    The physical file must exist; a DB row alone is not enough to reuse.
+    """
+    dup = lookup_by_sha256(cur, sha256) or lookup_by_storage_path(cur, rel_path)
+    if not dup:
+        return None
+    cur.execute(
+        "UPDATE media_files SET source_url = COALESCE(source_url, %s) WHERE id = %s",
+        (source_url, dup.media_id),
+    )
+    return dup
+
+
 def _failure_product_key(product_id: Optional[int]) -> int:
     return int(product_id) if product_id else 0
 
@@ -597,24 +652,30 @@ def _download_once(
     width, height = _image_dimensions(body_for_dims)
 
     try:
-        media_id = _insert_media(
+        with savepoint(cur.connection):
+            media_id = _insert_media(
+                cur,
+                filename=filename,
+                rel_path=rel_path,
+                local_url=local_url,
+                mime=mime,
+                size=size,
+                sha256=sha256,
+                source_url=source_url,
+                width=width,
+                height=height,
+            )
+    except psycopg2.errors.UniqueViolation as exc:
+        if not _is_media_storage_path_unique_violation(exc):
+            raise
+        dup = _reuse_media_after_storage_path_conflict(
             cur,
-            filename=filename,
-            rel_path=rel_path,
-            local_url=local_url,
-            mime=mime,
-            size=size,
             sha256=sha256,
+            rel_path=rel_path,
             source_url=source_url,
-            width=width,
-            height=height,
         )
-    except Exception as exc:
-        # Unique violation on storage_path — another worker won the race
-        if os.path.isfile(abs_path):
-            dup = lookup_by_sha256(cur, sha256)
-            if dup:
-                return dup
+        if dup:
+            return dup
         raise _PermanentDownloadError("db_error", str(exc)) from exc
 
     logger.info("Stored product image %s -> %s", source_url, local_url)
