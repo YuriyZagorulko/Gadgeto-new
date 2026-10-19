@@ -54,6 +54,16 @@ from app.core.db_connect import get_cursor_dep
 router = APIRouter()
 
 
+def _homepage_rows_with_image(rows):
+    """Drop rows whose selected primary image URL is blank (defence in depth)."""
+    out = []
+    for row in rows:
+        item = dict(row)
+        if (item.get("image") or "").strip():
+            out.append(item)
+    return out
+
+
 @router.get("/home")
 def get_homepage(cur=Depends(get_cursor_dep)):
     """Return all datasets needed by the storefront homepage."""
@@ -66,10 +76,10 @@ def get_homepage(cur=Depends(get_cursor_dep)):
     """)
     slides = [dict(r) for r in cur.fetchall()]
 
-    # The admin order is preserved, but availability is decided HERE, before the
-    # LIMIT: an out-of-stock pick must not consume one of the 12 slots, and the
-    # block must keep pulling the next admin pick until it is full.  Image
-    # eligibility stays in the product query below (it needs the image columns).
+    # The admin order is preserved, but availability and image eligibility are
+    # decided HERE, before the LIMIT: an ineligible pick must not consume one of
+    # the 12 slots, and the block must keep pulling the next admin pick until
+    # it is full.
     cur.execute(f"""
         SELECT hrp.product_id
         FROM homepage_recommended_products hrp
@@ -77,6 +87,12 @@ def get_homepage(cur=Depends(get_cursor_dep)):
         WHERE p.is_active = true
           AND p.is_visible = true
           AND {IN_STOCK_SQL}
+          AND EXISTS (
+                SELECT 1 FROM product_images i
+                WHERE i.product_id = p.id
+                  AND i.is_suppressed = FALSE
+                  AND {publicly_visible_image_sql("i", "p.supplier_id")}
+          )
         ORDER BY hrp.sort_order, hrp.id
         LIMIT 12
     """)
@@ -106,7 +122,9 @@ def get_homepage(cur=Depends(get_cursor_dep)):
               )
         """, (recommended_ids,))
         rows = {r["id"]: dict(r) for r in cur.fetchall()}
-        recommended = [rows[pid] for pid in recommended_ids if pid in rows]
+        recommended = _homepage_rows_with_image(
+            [rows[pid] for pid in recommended_ids if pid in rows]
+        )
 
     cur.execute(f"""
         SELECT p.id, p.sku, p.name, p.slug, p.price, p.old_price,
@@ -130,7 +148,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
         ORDER BY p.created_at DESC
         LIMIT 12
     """)
-    new_arrivals = [dict(r) for r in cur.fetchall()]
+    new_arrivals = _homepage_rows_with_image(cur.fetchall())
 
     # Discount eligibility (existing pricing fields) AND availability. A
     # discontinued product is never advertised as a deal, so the canonical
@@ -164,7 +182,7 @@ def get_homepage(cur=Depends(get_cursor_dep)):
         ORDER BY discount_percent DESC, p.created_at DESC
         LIMIT 12
     """)
-    special_offers = [dict(r) for r in cur.fetchall()]
+    special_offers = _homepage_rows_with_image(cur.fetchall())
 
     # One grouped query, so adding the brand rail does not introduce N+1 work.
     # The joined products are subject to the same availability + image rules as

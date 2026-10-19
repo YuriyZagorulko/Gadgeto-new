@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import ProductCard from '@/components/ProductCard';
 import type { HomepageProduct } from '@/components/HomepageProductSection';
+import { normalizeProductImageSrc } from '@/lib/productImageUrl';
 
 const STORAGE_KEY = 'gadgeto_viewed_products';
 const MAX_IDS = 12;
@@ -23,7 +24,8 @@ export default function HomepageViewedProducts({ products }: { products: Homepag
       const byId = new Map(products.map((product) => [product.id, product]));
       const found = unique
         .map((id) => byId.get(id))
-        .filter((product): product is HomepageProduct => Boolean(product));
+        .filter((product): product is HomepageProduct => Boolean(product))
+        .filter((product) => Boolean(normalizeProductImageSrc(product.image)));
       if (found.length >= MIN_SHOW) setViewed(found.slice(0, MAX_IDS));
     } catch {
       // Ignore malformed local storage and keep the rest of the homepage usable.

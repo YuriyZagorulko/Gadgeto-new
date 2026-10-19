@@ -1,4 +1,5 @@
 import ProductCard from '@/components/ProductCard';
+import { normalizeProductImageSrc } from '@/lib/productImageUrl';
 
 export interface HomepageProduct {
   id: number;
@@ -25,6 +26,11 @@ function isAvailable(product: HomepageProduct): boolean {
   return product.stock_status === 'in_stock';
 }
 
+/** Same non-blank URL rule the backend uses before returning homepage rows. */
+function hasPublicImage(product: HomepageProduct): boolean {
+  return Boolean(normalizeProductImageSrc(product.image));
+}
+
 export default function HomepageProductSection({
   title,
   eyebrow,
@@ -38,7 +44,7 @@ export default function HomepageProductSection({
 }) {
   // Cap the rendered set first, then drop unavailable products: the backend
   // already limits each block, so this only guards against regressions.
-  const available = products.slice(0, 12).filter(isAvailable);
+  const available = products.slice(0, 12).filter(isAvailable).filter(hasPublicImage);
   if (available.length === 0) return null;
 
   return (

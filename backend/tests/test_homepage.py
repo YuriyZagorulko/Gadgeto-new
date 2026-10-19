@@ -23,12 +23,12 @@ def test_homepage_returns_algorithmic_sections_and_preserves_recommended_order()
           "button_text": "Open", "url": "/catalog", "sort_order": 0}],
         [{"product_id": 2}, {"product_id": 1}],
         [
-            {"id": 1, "name": "One", "slug": "one", "price": 100},
-            {"id": 2, "name": "Two", "slug": "two", "price": 200},
+            {"id": 1, "name": "One", "slug": "one", "price": 100, "image": "/1.jpg"},
+            {"id": 2, "name": "Two", "slug": "two", "price": 200, "image": "/2.jpg"},
         ],
-        [{"id": 3, "name": "New", "slug": "new", "price": 300}],
+        [{"id": 3, "name": "New", "slug": "new", "price": 300, "image": "/3.jpg"}],
         [{"id": 4, "name": "Offer", "slug": "offer", "price": 400,
-          "old_price": 500, "discount_percent": 20}],
+          "old_price": 500, "discount_percent": 20, "image": "/4.jpg"}],
         [{"id": 7, "name": "Brand", "slug": "brand", "logo": "",
           "product_count": 12}],
     ])
@@ -56,7 +56,7 @@ def test_homepage_handles_empty_recommended_without_extra_query():
     cursor = FakeCursor([
         [],
         [],
-        [{"id": 3, "name": "New", "slug": "new", "price": 300}],
+        [{"id": 3, "name": "New", "slug": "new", "price": 300, "image": "/3.jpg"}],
         [],
         [],
     ])
@@ -106,7 +106,7 @@ def test_every_product_block_filters_on_a_real_image():
 
 
 def test_recommended_block_filters_on_a_real_image():
-    """The recommended block's product query filters, not just its id list."""
+    """The recommended block filters images before LIMIT and in the product query."""
     cursor = FakeCursor([
         [],                                  # slides
         [{"product_id": 2}, {"product_id": 1}],   # recommended ids
@@ -118,9 +118,8 @@ def test_recommended_block_filters_on_a_real_image():
     get_homepage(cursor)
     # index 2 is the recommended PRODUCT query (index 1 is the id query)
     assert _image_predicate(cursor.queries[2])
-    # The id query itself must stay free of the image filter: recommended ids
-    # are admin-ordered, and eligibility belongs to the product query.
-    assert "product_images" not in cursor.queries[1]
+    assert _image_predicate(cursor.queries[1]), (
+        "the recommended id query must drop image-less picks before LIMIT")
 
 
 def test_image_predicate_rejects_blank_and_suppressed_images():
@@ -134,9 +133,9 @@ def test_image_predicate_rejects_blank_and_suppressed_images():
     # The eligibility predicate lives in publicly_visible_image_sql and is
     # applied to all 4 product blocks (recommended, new, offers, brands);
     # NULLIF/is_suppressed details live in that shared SQL builder.
-    # 7 = import + 3 image selects + 3 EXISTS filters (brands reuses the
-    # same filter shape inside its join).
-    assert source.count("publicly_visible_image_sql") == 7
+    # 8 = import + 3 image selects + 4 EXISTS filters (recommended ids + the
+    # three product blocks; brands reuses the same filter inside its join).
+    assert source.count("publicly_visible_image_sql") == 8
     predicate = catalog_new.publicly_visible_image_sql("i", "p.supplier_id")
     assert "NULLIF(BTRIM(i.url), '') IS NOT NULL" in predicate
     assert "i.is_suppressed = FALSE" in source
@@ -197,8 +196,11 @@ def homepage_products(db_connection):
 
 def _new_arrivals_for(cur, ids, limit=12):
     """The exact new_arrivals predicate used by the endpoint."""
+    from app.api.v1.catalog_new import publicly_visible_image_sql
+
+    vis = publicly_visible_image_sql("i", "p.supplier_id")
     cur.execute(
-        """
+        f"""
         SELECT p.id
         FROM products p
         WHERE p.id = ANY(%s)
@@ -209,7 +211,7 @@ def _new_arrivals_for(cur, ids, limit=12):
                 SELECT 1 FROM product_images i
                 WHERE i.product_id = p.id
                   AND i.is_suppressed = FALSE
-                  AND NULLIF(BTRIM(i.url), '') IS NOT NULL
+                  AND {vis}
           )
         ORDER BY p.created_at DESC
         LIMIT %s
@@ -276,6 +278,145 @@ def test_case_e_limit_counts_eligible_not_raw_candidates(
         "the ordered+limited query")
 
 
+def test_homepage_strips_rows_with_blank_selected_image():
+    """Defence in depth: a blank ``image`` column must not reach the client."""
+    cursor = FakeCursor([
+        [],
+        [],
+        [{"id": 3, "name": "New", "slug": "new", "price": 300, "image": "  "}],
+        [{"id": 4, "name": "Offer", "slug": "offer", "price": 400,
+          "old_price": 500, "discount_percent": 20, "image": "/ok.jpg"}],
+        [],
+    ])
+    result = get_homepage(cursor)
+    assert result["new_arrivals"] == []
+    assert len(result["special_offers"]) == 1
+
+
+def test_recommended_block_limit_skips_imageless_picks(
+        db_cursor, homepage_cms_tables):
+    """Image-less admin picks must not consume recommended slots before LIMIT."""
+    import uuid as _uuid
+
+    from app.api.v1.catalog_new import publicly_visible_image_sql
+
+    tag = _uuid.uuid4().hex[:8]
+    seq = iter(range(1000))
+    vis = publicly_visible_image_sql("i", "p.supplier_id")
+
+    def _seed(name, with_image):
+        slug = f"T_HIMG_{tag}_{next(seq)}_{name}"
+        db_cursor.execute(
+            "INSERT INTO products (name, slug, price, currency, stock_qty, "
+            "stock_status, status, is_active, is_visible, created_at, updated_at) "
+            "VALUES (%s, %s, 1000, 'UAH', 5, 'in_stock', 'PUBLISHED', true, true, "
+            "NOW(), NOW()) RETURNING id",
+            (slug, slug))
+        pid = db_cursor.fetchone()["id"]
+        if with_image:
+            db_cursor.execute(
+                "INSERT INTO product_images (product_id, url, sort_order, "
+                "is_primary, is_suppressed, is_supplier_image, created_at, "
+                "updated_at) VALUES (%s, %s, 0, true, false, false, NOW(), NOW())",
+                (pid, f"/media/{tag}_{name}.jpg"))
+        return pid
+
+    noimg = [_seed(f"NO{i}", False) for i in range(12)]
+    ok = [_seed(f"OK{i}", True) for i in range(2)]
+
+    for order, pid in enumerate(noimg + ok):
+        db_cursor.execute(
+            "INSERT INTO homepage_recommended_products (product_id, sort_order) "
+            "VALUES (%s, %s)", (pid, order))
+
+    ids = {p["id"] for p in get_homepage(db_cursor)["recommended"]}
+    assert not (ids & set(noimg))
+    assert ids == set(ok)
+
+    # The id-list SQL itself must apply the shared predicate before LIMIT.
+    db_cursor.execute(
+        f"""
+        SELECT hrp.product_id
+        FROM homepage_recommended_products hrp
+        JOIN products p ON p.id = hrp.product_id
+        WHERE p.is_active = true AND p.is_visible = true
+          AND p.stock_status = 'in_stock'
+          AND EXISTS (
+                SELECT 1 FROM product_images i
+                WHERE i.product_id = p.id AND i.is_suppressed = FALSE
+                  AND {vis}
+          )
+        ORDER BY hrp.sort_order, hrp.id
+        LIMIT 12
+        """
+    )
+    assert {r["product_id"] for r in db_cursor.fetchall()} == set(ok)
+
+
+def test_local_mode_supplier_cdn_only_image_excluded_from_new_arrivals(db_cursor):
+    """Legacy supplier-CDN rows must not satisfy homepage merchandising."""
+    import uuid as _uuid
+
+    from app.api.v1.catalog_new import IN_STOCK_SQL, publicly_visible_image_sql
+
+    tag = _uuid.uuid4().hex[:8]
+    db_cursor.execute(
+        "INSERT INTO suppliers (code, name, config_json, enabled, created_at, updated_at) "
+        "VALUES (%s, %s, %s, true, NOW(), NOW()) RETURNING id",
+        (f"sup_{tag}", f"Sup {tag}", '{"image_storage_mode": "local"}'))
+    supplier_id = db_cursor.fetchone()["id"]
+    slug = f"T_LOCALCDN_{tag}"
+    db_cursor.execute(
+        "INSERT INTO products (name, slug, price, currency, stock_qty, "
+        "stock_status, status, is_active, is_visible, supplier_id, "
+        "created_at, updated_at) "
+        "VALUES (%s, %s, 1000, 'UAH', 5, 'in_stock', 'PUBLISHED', true, true, "
+        "%s, NOW(), NOW()) RETURNING id",
+        (slug, slug, supplier_id))
+    pid = db_cursor.fetchone()["id"]
+    db_cursor.execute(
+        "INSERT INTO product_images (product_id, url, sort_order, is_primary, "
+        "is_suppressed, is_supplier_image, created_at, updated_at) "
+        "VALUES (%s, %s, 0, true, false, true, NOW(), NOW())",
+        (pid, "https://cdn.example.test/only-cdn.jpg"))
+
+    vis = publicly_visible_image_sql("i", "p.supplier_id")
+    db_cursor.execute(
+        f"""
+        SELECT p.id FROM products p
+        WHERE p.id = %s AND p.is_active AND p.is_visible AND {IN_STOCK_SQL}
+          AND EXISTS (
+                SELECT 1 FROM product_images i
+                WHERE i.product_id = p.id AND i.is_suppressed = FALSE
+                  AND {vis}
+          )
+        """,
+        (pid,),
+    )
+    assert db_cursor.fetchone() is None
+
+    db_cursor.execute(
+        "UPDATE product_images SET url = %s WHERE product_id = %s",
+        (f"/media/{tag}/local.jpg", pid))
+    db_cursor.execute(
+        f"""
+        SELECT p.id FROM products p
+        WHERE p.id = %s AND p.is_active AND p.is_visible AND {IN_STOCK_SQL}
+          AND EXISTS (
+                SELECT 1 FROM product_images i
+                WHERE i.product_id = p.id AND i.is_suppressed = FALSE
+                  AND {vis}
+          )
+        """,
+        (pid,),
+    )
+    assert db_cursor.fetchone()["id"] == pid
+
+    db_cursor.execute("DELETE FROM product_images WHERE product_id = %s", (pid,))
+    db_cursor.execute("DELETE FROM products WHERE id = %s", (pid,))
+    db_cursor.execute("DELETE FROM suppliers WHERE id = %s", (supplier_id,))
+
+
 def test_case_f_every_block_returns_only_image_bearing_products(
         db_cursor, homepage_products):
     """E: the invariant holds independently for every homepage product block.
@@ -287,29 +428,33 @@ def test_case_f_every_block_returns_only_image_bearing_products(
     """
     all_ids = (homepage_products["with_image"]
                + homepage_products["without_image"])
+    from app.api.v1.catalog_new import IN_STOCK_SQL, publicly_visible_image_sql
+
     noimg = set(homepage_products["without_image"])
+    vis = publicly_visible_image_sql("i", "p.supplier_id")
 
     blocks = {
-        "recommended": """
+        "recommended": f"""
             SELECT p.id FROM products p
             WHERE p.id = ANY(%s) AND p.is_active AND p.is_visible
               AND EXISTS (SELECT 1 FROM product_images i
                           WHERE i.product_id = p.id AND i.is_suppressed = FALSE
-                            AND NULLIF(BTRIM(i.url), '') IS NOT NULL)""",
-        "new_arrivals": """
+                            AND {vis})""",
+        "new_arrivals": f"""
             SELECT p.id FROM products p
             WHERE p.id = ANY(%s) AND p.is_active AND p.is_visible
-              AND p.stock_status = 'in_stock'
+              AND {IN_STOCK_SQL}
               AND EXISTS (SELECT 1 FROM product_images i
                           WHERE i.product_id = p.id AND i.is_suppressed = FALSE
-                            AND NULLIF(BTRIM(i.url), '') IS NOT NULL)""",
-        "special_offers": """
+                            AND {vis})""",
+        "special_offers": f"""
             SELECT p.id FROM products p
             WHERE p.id = ANY(%s) AND p.is_active AND p.is_visible
               AND p.price > 0 AND p.old_price > p.price
+              AND {IN_STOCK_SQL}
               AND EXISTS (SELECT 1 FROM product_images i
                           WHERE i.product_id = p.id AND i.is_suppressed = FALSE
-                            AND NULLIF(BTRIM(i.url), '') IS NOT NULL)""",
+                            AND {vis})""",
     }
     for name, sql in blocks.items():
         db_cursor.execute(sql, (all_ids,))
@@ -412,6 +557,22 @@ def test_every_product_block_filters_by_availability():
         "the recommended id query must drop unavailable picks before LIMIT")
     assert _AVAILABILITY_SQL in recommended_cursor.queries[2], (
         "the recommended product query must re-check availability")
+
+
+def test_image_eligibility_precedes_order_by_and_limit():
+    """Image EXISTS must live in WHERE before the block ORDER BY / LIMIT."""
+    queries = _empty_homepage_sql()
+    for index, name in ((1, "recommended_ids"), (2, "new_arrivals"),
+                        (3, "special_offers"), (4, "popular_brands")):
+        query = queries[index]
+        assert "product_images" in query, f"{name} lacks the image predicate"
+        exists_at = query.index("EXISTS")
+        block_order_at = query.rindex("ORDER BY")
+        limit_at = query.rindex("LIMIT")
+        assert exists_at < block_order_at, (
+            f"{name}: image eligibility must precede ordering")
+        assert exists_at < limit_at, (
+            f"{name}: image eligibility must precede LIMIT")
 
 
 def test_availability_precedes_order_by_and_limit():

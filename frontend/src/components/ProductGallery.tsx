@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { ProductImageEmptyPanel, ProductImageView } from '@/components/ProductImage';
 
 export interface ProductGalleryImage {
   id: number;
@@ -19,7 +20,6 @@ const SWIPE_THRESHOLD = 50;
 
 export default function ProductGallery({ images, alt }: ProductGalleryProps) {
   const t = useTranslations('product');
-  const tProducts = useTranslations('products');
 
   const count = images.length;
 
@@ -97,11 +97,7 @@ export default function ProductGallery({ images, alt }: ProductGalleryProps) {
   };
 
   if (count === 0) {
-    return (
-      <div className="aspect-square bg-gray-100 rounded-lg flex items-center justify-center text-gray-400">
-        {tProducts('noImage')}
-      </div>
-    );
+    return <ProductImageEmptyPanel />;
   }
 
   const activeImage = images[activeIndex] ?? images[0];
@@ -116,7 +112,12 @@ export default function ProductGallery({ images, alt }: ProductGalleryProps) {
         aria-label={t('gallery.openLightbox')}
         className="group relative block w-full aspect-square bg-gray-100 rounded-lg overflow-hidden cursor-zoom-in"
       >
-        <img src={activeImage.url} alt={alt} className="w-full h-full object-contain" />
+        <ProductImageView
+          key={activeImage.url}
+          src={activeImage.url}
+          alt={alt}
+          fit="contain"
+        />
         <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-white/80 p-1.5 text-gray-600 opacity-0 transition group-hover:opacity-100">
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clipRule="evenodd" />
@@ -144,7 +145,14 @@ export default function ProductGallery({ images, alt }: ProductGalleryProps) {
                   : 'border-transparent hover:border-gray-300'
               }`}
             >
-              <img src={img.url} alt="" className="w-full h-full object-cover" />
+              <ProductImageView
+                key={img.url}
+                src={img.url}
+                alt=""
+                fit="cover"
+                compact
+                showLabel={false}
+              />
             </button>
           ))}
         </div>
@@ -187,7 +195,15 @@ export default function ProductGallery({ images, alt }: ProductGalleryProps) {
           )}
 
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 sm:p-16">
-            <img src={activeImage.url} alt={alt} className="pointer-events-auto max-h-full max-w-full select-none object-contain" />
+            <div className="pointer-events-auto h-full w-full max-h-full max-w-full select-none">
+              <ProductImageView
+                key={`lb-${activeImage.url}`}
+                src={activeImage.url}
+                alt={alt}
+                fit="contain"
+                tone="dark"
+              />
+            </div>
           </div>
 
           {count > 1 && (

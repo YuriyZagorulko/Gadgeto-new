@@ -34,7 +34,7 @@
 }
 
 /*
- * Product image placeholder (`ProductCard`).
+ * Product image placeholder (`ProductImage` / `ProductCard`).
  *
  * Light, blue-grey plate that sits in the image box while `next/image` is
  * fetching, so a slow network shows a deliberate "loading" surface instead of

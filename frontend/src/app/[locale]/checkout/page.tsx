@@ -10,6 +10,7 @@ import { isBelowMinOrder, missingToMinOrderKop } from '@/lib/minOrder';
 import { trackBeginCheckout, trackViewCart } from '@/lib/analytics';
 import { getAttribution } from '@/lib/attribution';
 import type { NPCity, NPWarehouse, NPStreet } from '@/lib/api';
+import { ProductImageView } from '@/components/ProductImage';
 
 interface SelectedCity { ref: string; name: string; }
 interface SelectedBranch { ref: string; number: string; address: string; }
@@ -379,12 +380,14 @@ export default function CheckoutPage() {
             <ul className="divide-y divide-gray-100 max-h-64 overflow-auto">
               {items.map((item) => (
                 <li key={item.product_id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                  <Link href={`/product/${item.slug}`} target="_blank" rel="noopener noreferrer" className="w-14 h-14 flex-shrink-0 rounded-md overflow-hidden bg-gray-100 hover:opacity-80 transition-opacity">
-                    {item.image ? (
-                      <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-[10px] text-gray-400">{t('noImage')}</div>
-                    )}
+                  <Link href={`/product/${item.slug}`} target="_blank" rel="noopener noreferrer" className="w-14 h-14 flex-shrink-0 rounded-md overflow-hidden hover:opacity-80 transition-opacity">
+                    <ProductImageView
+                      key={item.image ?? String(item.product_id)}
+                      src={item.image}
+                      alt={item.name}
+                      compact
+                      showLabel={false}
+                    />
                   </Link>
                   <div className="flex-1 min-w-0">
                     <Link href={`/product/${item.slug}`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-gray-800 line-clamp-2 hover:text-blue-600 transition-colors">{item.name}</Link>

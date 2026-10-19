@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import PriceDisplay from '@/components/PriceDisplay';
+import { ProductImageView } from '@/components/ProductImage';
 
 interface Suggestion {
   id: number;
@@ -362,13 +363,15 @@ export default function SearchBox({
                       : 'bg-white hover:bg-gray-50'
                   }`}
                 >
-                  {p.image ? (
-                    <img src={p.image} alt="" className="w-8 h-8 rounded object-cover flex-shrink-0" />
-                  ) : (
-                    <span className="w-8 h-8 rounded bg-gray-100 flex items-center justify-center text-xs text-gray-400 flex-shrink-0">
-                      {t('noImage')}
-                    </span>
-                  )}
+                  <span className="w-8 h-8 flex-shrink-0 overflow-hidden rounded">
+                    <ProductImageView
+                      key={p.image ?? String(p.id)}
+                      src={p.image}
+                      alt=""
+                      compact
+                      showLabel={false}
+                    />
+                  </span>
                   <span className="flex-1 min-w-0 truncate">{p.name}</span>
                   <PriceDisplay price={p.price} oldPrice={p.old_price} variant="inline" />
                 </button>

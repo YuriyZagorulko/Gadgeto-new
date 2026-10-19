@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { formatPrice } from '@/lib/format';
 import { useCartStore, useCartTotalItems, useCartSubtotal } from '@/lib/cart-store';
+import { ProductImageView } from '@/components/ProductImage';
 
 interface CartModalProps {
   open: boolean;
@@ -13,7 +14,6 @@ interface CartModalProps {
 
 export default function CartModal({ open, onClose }: CartModalProps) {
   const t = useTranslations('cart');
-  const tProducts = useTranslations('products');
   const locale = useLocale();
   const overlayRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -104,14 +104,14 @@ export default function CartModal({ open, onClose }: CartModalProps) {
               {items.map((item) => (
                 <li key={item.product_id} className="flex gap-3 pb-4 border-b border-gray-100 last:border-0">
                   {/* Image */}
-                  <div className="w-16 h-16 flex-shrink-0 rounded-md overflow-hidden bg-gray-100">
-                    {item.image ? (
-                      <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-xs text-gray-400">
-                        {tProducts('noImage')}
-                      </div>
-                    )}
+                  <div className="w-16 h-16 flex-shrink-0 rounded-md overflow-hidden">
+                    <ProductImageView
+                      key={item.image ?? String(item.product_id)}
+                      src={item.image}
+                      alt={item.name}
+                      compact
+                      showLabel={false}
+                    />
                   </div>
 
                   {/* Info */}
