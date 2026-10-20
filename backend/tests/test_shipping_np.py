@@ -143,6 +143,16 @@ async def test_branches_success_mapping(np_key, monkeypatch):
     assert payload["methodProperties"]["FindByString"] == "Хрещатик"
 
 
+async def test_branches_forwards_single_character_search(np_key, monkeypatch):
+    resp = _np_response(data=[])
+    client, _ = _patch_async_client(monkeypatch, resp)
+
+    await np_api.get_branches(city_ref="city-ref-1", search="1")
+
+    payload = client.post.call_args.kwargs["json"]
+    assert payload["methodProperties"]["FindByString"] == "1"
+
+
 async def test_limit_and_page_clamped(np_key, monkeypatch):
     resp = _np_response(data=[])
     client, _ = _patch_async_client(monkeypatch, resp)

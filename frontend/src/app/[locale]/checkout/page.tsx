@@ -7,6 +7,7 @@ import { formatPrice } from '@/lib/format';
 import { useCartStore, useCartTotalItems, useCartSubtotal } from '@/lib/cart-store';
 import { getCities, getWarehouses, getStreets, getShopConfig } from '@/lib/api';
 import { isBelowMinOrder, missingToMinOrderKop } from '@/lib/minOrder';
+import { shouldRunBranchSearch, shouldShowBranchNotFound } from '@/lib/npBranchSearch';
 import { trackBeginCheckout, trackViewCart } from '@/lib/analytics';
 import { getAttribution } from '@/lib/attribution';
 import type { NPCity, NPWarehouse, NPStreet } from '@/lib/api';
@@ -133,7 +134,11 @@ export default function CheckoutPage() {
     if (!branchesOpen || !city) return;
     const query = branchInput.trim();
     if (branch && query === branch.number) return;
-    if (query.length < 2) { setBranchOptions([]); return; }
+    if (!shouldRunBranchSearch(query)) {
+      setBranchOptions([]);
+      setBranchesLoading(false);
+      return;
+    }
     const timer = setTimeout(() => {
       setBranchesLoading(true);
       setBranchError('');
@@ -323,7 +328,9 @@ export default function CheckoutPage() {
                 {branchesOpen && city && (
                   <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-auto">
                     {branchesLoading && <div className="p-3 text-sm text-gray-500">{t('searching')}</div>}
-                    {!branchesLoading && branchOptions.length === 0 && <div className="p-3 text-sm text-gray-500">{t('noBranchesFound')}</div>}
+                    {shouldShowBranchNotFound(branchInput, branchesLoading, branchOptions.length) && (
+                      <div className="p-3 text-sm text-gray-500">{t('noBranchesFound')}</div>
+                    )}
                     {!branchesLoading && branchOptions.map((b) => (
                       <button type="button" key={b.ref} onClick={() => selectBranch(b)} className="w-full text-left px-3 py-2 text-sm hover:bg-blue-50">
                         <span className="font-medium">№{b.number}</span>
