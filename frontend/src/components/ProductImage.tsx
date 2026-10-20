@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   initialProductImageStatus,
@@ -108,6 +108,14 @@ export function ProductCardImage({ src, alt }: { src?: string | null; alt: strin
   const normalized = normalizeProductImageSrc(src);
   const [status, setStatus] = useState<ProductImageStatus>(() => initialProductImageStatus(src));
 
+  // Re-initialize status when the image URL changes. The `useState` initializer
+  // only runs on mount, so without this a `src` change without remounting would
+  // leave a stale status and the new image would never render / the placeholder
+  // would stay stuck.
+  useEffect(() => {
+    setStatus(initialProductImageStatus(src));
+  }, [src]);
+
   const isLoading = status === 'loading';
 
   return (
@@ -164,6 +172,26 @@ export function ProductImageView({
 }) {
   const normalized = normalizeProductImageSrc(src);
   const [status, setStatus] = useState<ProductImageStatus>(() => initialProductImageStatus(src));
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // Re-initialize status when the image URL changes. The `useState` initializer
+  // only runs on mount, so without this a `src` change without remounting would
+  // leave a stale status and the new image would never render / the placeholder
+  // would stay stuck.
+  useEffect(() => {
+    setStatus(initialProductImageStatus(src));
+  }, [src]);
+
+  // If the image is already complete (loaded from cache, or fetched before the
+  // `onLoad` handler could be attached during hydration — e.g. a cold page load
+  // where `loading="lazy"` is treated as eager for in-viewport images), mark it
+  // loaded immediately instead of waiting for an `onLoad` that may never fire.
+  // Genuine load failures still go through `onError` → 'error' and are not hidden.
+  useEffect(() => {
+    if (status === 'loading' && imgRef.current?.complete) {
+      setStatus('loaded');
+    }
+  }, [src, status]);
 
   const objectClass = fit === 'contain' ? 'object-contain' : 'object-cover';
   const showPlaceholder = status !== 'loaded';
@@ -172,6 +200,7 @@ export function ProductImageView({
     <div className={`relative h-full w-full overflow-hidden bg-gray-100 ${className}`.trim()}>
       {normalized && status !== 'error' ? (
         <img
+          ref={imgRef}
           src={normalized}
           alt={alt}
           className={`h-full w-full ${objectClass} ${imgClassName}`.trim()}
