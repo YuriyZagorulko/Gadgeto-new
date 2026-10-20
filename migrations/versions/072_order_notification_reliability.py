@@ -8,8 +8,6 @@ atomic per-recipient claims.
 Prepared only — NOT applied to staging/production without explicit approval.
 """
 
-import json
-
 from alembic import op
 
 revision = "072_order_notification_reliability"
