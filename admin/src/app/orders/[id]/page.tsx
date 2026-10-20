@@ -6,7 +6,8 @@ import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import {
   formatPrice, formatDateTime, ORDER_STATUSES, ORDER_STATUS_LABELS,
-  PAYMENT_STATUS_LABELS, orderStatusTone,
+  PAYMENT_STATUS_LABELS,
+  paymentMethodLabel, paymentMethodNote, orderStatusTone,
 } from '@/lib/format';
 import { PageHeader, Button, Select, Table, Th, Td, Badge, LoadingState, ErrorState, ConfirmDialog, useToast } from '@/components/ui';
 import { formatAttribution, attributionDetails } from '@/lib/attribution-label';
@@ -16,7 +17,8 @@ type Order = {
   buyer_name: string; email: string; phone: string;
   status: string; payment_status: string | null; payment_method: string | null;
   total_amount: number; subtotal_amount: number; shipping_amount: number;
-  city_ref?: string | null; warehouse_number?: string | null; warehouse_ref?: string | null;
+  city_ref?: string | null; city_name?: string | null;
+  warehouse_number?: string | null; warehouse_ref?: string | null;
   area_name?: string | null; delivery_address?: string | null;
   notes?: string | null; ip_address?: string | null; created_at: string; updated_at?: string;
   first_source?: string | null; first_medium?: string | null; first_campaign?: string | null;
@@ -30,6 +32,26 @@ type Event = { id: number; event: string; actor: string | null; payload: Record<
 type Payment = { id: number; payment_id: string; status: string; amount: number; currency: string; card_mask: string | null; card_type: string | null; created_at: string };
 type Shipping = Record<string, string> | null;
 type Detail = { order: Order; items: Item[]; events: Event[]; payments: Payment[]; shipping: Shipping };
+
+const LEGACY_SETTLEMENT_LABEL = 'Назва населеного пункту не збережена';
+
+function copyableRef(label: string, value?: string | null) {
+  if (!value) return null;
+  return (
+    <span className="text-xs text-gray-400 font-mono break-all" title={label}>
+      {label}: {value}
+    </span>
+  );
+}
+
+/** Human-readable settlement label; legacy orders may only have Nova Poshta refs. */
+function settlementLabel(cityName?: string | null, cityRef?: string | null, areaName?: string | null) {
+  const name = (cityName || '').trim();
+  if (name) return name;
+  if (cityRef) return LEGACY_SETTLEMENT_LABEL;
+  if (areaName) return areaName;
+  return '—';
+}
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -99,11 +121,25 @@ export default function OrderDetailPage() {
           </div>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <div className="text-xs text-gray-500 mb-1">Оплата</div>
-          <Badge tone={o.payment_status === 'paid' ? 'green' : 'gray'}>
-            {PAYMENT_STATUS_LABELS[o.payment_status || ''] || o.payment_status || '—'}
-          </Badge>
-          <div className="text-sm text-gray-600 mt-2">{o.payment_method || 'Спосіб оплати не вказано'}</div>
+          <div className="text-xs text-gray-500 mb-1">Спосіб оплати</div>
+          <div className="text-sm font-medium">{paymentMethodLabel(o.payment_method)}</div>
+          {paymentMethodNote(o.payment_method) && (
+            <div className="text-xs text-blue-600 mt-1">{paymentMethodNote(o.payment_method)}</div>
+          )}
+          <div className="text-xs text-gray-500 mt-2">
+            Статус:{' '}
+            <Badge
+              tone={
+                o.payment_status === 'paid'
+                  ? 'green'
+                  : o.payment_status === 'failed'
+                    ? 'red'
+                    : 'gray'
+              }
+            >
+              {PAYMENT_STATUS_LABELS[o.payment_status || ''] || o.payment_status || '—'}
+            </Badge>
+          </div>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <div className="text-xs text-gray-500 mb-1">Сума</div>
@@ -121,19 +157,23 @@ export default function OrderDetailPage() {
           <div><span className="text-gray-500">Телефон:</span> {o.phone}</div>
           <div><span className="text-gray-500">Email:</span> {o.email}</div>
           <div><span className="text-gray-500">Створено:</span> {formatDateTime(o.created_at)}</div>
+          {o.updated_at && <div><span className="text-gray-500">Оновлено:</span> {formatDateTime(o.updated_at)}</div>}
           {o.notes && <div><span className="text-gray-500">Примітка:</span> {o.notes}</div>}
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4 text-sm space-y-1">
           <h3 className="font-semibold mb-2">Доставка</h3>
+          <div><span className="text-gray-500">Постачальник:</span> Нова Пошта</div>
           {shippingLines.length > 0 ? (
             shippingLines.map(([k, v]) => (
               <div key={k}><span className="text-gray-500">{k}:</span> {String(v)}</div>
             ))
           ) : (
             <>
-              <div><span className="text-gray-500">Область:</span> {o.area_name || '—'}</div>
-              <div><span className="text-gray-500">Місто (ref):</span> {o.city_ref || '—'}</div>
+              <div><span className="text-gray-500">Населений пункт:</span> {settlementLabel(o.city_name, o.city_ref, o.area_name)}</div>
+              {copyableRef('Nova Poshta місто (ref)', o.city_ref)}
+              <div><span className="text-gray-500">Область / регіон:</span> {o.area_name || '—'}</div>
               <div><span className="text-gray-500">Відділення:</span> {o.warehouse_number || '—'}</div>
+              {copyableRef('Відділення Nova Poshta (ref)', o.warehouse_ref)}
               <div><span className="text-gray-500">Адреса:</span> {o.delivery_address || '—'}</div>
             </>
           )}
@@ -158,9 +198,15 @@ export default function OrderDetailPage() {
           {detail.items.map((i) => (
             <tr key={i.id}>
               <Td>
-                {i.product_slug
-                  ? <Link href={`/products`} className="text-blue-600 hover:underline">{i.product_name}</Link>
-                  : i.product_name}
+                {i.product_id ? (
+                  <Link
+                    href={`/products/${i.product_id}`}
+                    className="text-blue-600 hover:underline"
+                    title={i.product_sku || i.product_name}
+                  >
+                    {i.product_name}
+                  </Link>
+                ) : i.product_name}
               </Td>
               <Td className="text-xs text-gray-500">{i.product_sku || '—'}</Td>
               <Td>{i.qty}</Td>

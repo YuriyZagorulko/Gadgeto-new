@@ -76,6 +76,7 @@ class Order(Base):
     payment_status = Column(String(50), default="pending")
     shipping_address_json = Column(Text, nullable=True)
     city_ref = Column(String(255), nullable=True)
+    city_name = Column(String(255), nullable=True)
     warehouse_ref = Column(String(255), nullable=True)
     warehouse_number = Column(String(50), nullable=True)
     area_name = Column(String(255), nullable=True)

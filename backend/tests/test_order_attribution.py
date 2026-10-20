@@ -204,3 +204,47 @@ def test_attribution_truncated_to_column_limits(db_connection, checkout_setup, t
         assert len(row[1]) == 500
     finally:
         cur.close()
+
+
+def test_checkout_persists_city_name(db_connection, checkout_setup, test_settings):
+    """The storefront sends the human-readable city name; it must be stored
+    on the order so the admin panel can display it instead of a raw
+    Nova Poshta ref."""
+    resp = client.post(
+        "/api/v1/checkout",
+        json=_checkout_payload(checkout_setup["session_token"], checkout_setup["token"]),
+    )
+    assert resp.status_code == 200, resp.text
+    order_id = resp.json()["order_id"]
+
+    cur = db_connection.cursor()
+    try:
+        cur.execute(
+            "SELECT city_ref, city_name FROM orders WHERE id = %s",
+            (order_id,),
+        )
+        row = cur.fetchone()
+        assert row[0] == "city-ref"
+        assert row[1] == "Kyiv"
+    finally:
+        cur.close()
+
+
+def test_checkout_stores_blank_city_name_as_empty_string(db_connection, checkout_setup, test_settings):
+    """A checkout without a city name must not fail — the column is nullable
+    and the storefront always sends a city, but the API must stay tolerant."""
+    payload = _checkout_payload(checkout_setup["session_token"], checkout_setup["token"])
+    payload["city_name"] = ""
+    resp = client.post("/api/v1/checkout", json=payload)
+    assert resp.status_code == 200, resp.text
+
+    cur = db_connection.cursor()
+    try:
+        cur.execute(
+            "SELECT city_name FROM orders WHERE id = %s",
+            (resp.json()["order_id"],),
+        )
+        assert cur.fetchone()[0] in (None, "")
+    finally:
+        cur.close()
+

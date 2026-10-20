@@ -11,13 +11,6 @@ from app.core.db_connect import admin_cursor
 router = APIRouter()
 
 
-def db():
-    conn = psycopg2.connect(DB)
-    conn.autocommit = True
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-    return conn, cur
-
-
 ORDER_STATUSES = ("PENDING", "PROCESSING", "PAID", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED")
 
 
@@ -163,8 +156,8 @@ def update_order_status(
         )
         payload = json.dumps({"from": str(order["status"]), "to": data.status})
         cur.execute(
-            "INSERT INTO order_events (order_id, event, actor, payload_json, created_at) "
-            "VALUES (%s, 'status_changed', %s, %s, NOW())",
+            "INSERT INTO order_events (order_id, event, actor, payload_json, created_at, updated_at) "
+            "VALUES (%s, 'status_changed', %s, %s, NOW(), NOW())",
             (order_id, user.get("email") or "admin", payload),
         )
         cur.execute("SELECT status FROM orders WHERE id = %s", (order_id,))

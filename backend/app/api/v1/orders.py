@@ -194,18 +194,20 @@ def checkout(req: CheckoutRequest, _db: tuple = Depends(get_connection_dep)):
     buyer_name = f"{req.first_name} {req.last_name}".strip()
     order_number = f"GDT-{secrets.token_hex(4).upper()}"
 
+    city_name_snapshot = (req.city_name or "").strip() or None
+
     cur.execute("""
         INSERT INTO orders (number, channel_code, user_id, buyer_name, email, phone, status, total_amount, subtotal_amount,
-            shipping_amount, city_ref, warehouse_ref, warehouse_number, delivery_address, shipping_address_json,
+            shipping_amount, city_ref, city_name, warehouse_ref, warehouse_number, delivery_address, shipping_address_json,
             notes, payment_method, payment_status,
             first_source, first_medium, first_campaign, first_term, first_content, first_landing_page, first_gclid,
             last_source, last_medium, last_campaign, last_term, last_content, last_landing_page, last_gclid,
             created_at, updated_at)
-        VALUES (%s,'website',%s,%s,%s,%s,'PENDING',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending',
+        VALUES (%s,'website',%s,%s,%s,%s,'PENDING',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending',
             %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,NOW(),NOW())
         RETURNING id
     """, (order_number, user["id"] if user else None, buyer_name, req.email, req.phone,
-          total, subtotal, shipping, req.city_ref, req.warehouse_ref, req.warehouse_number,
+          total, subtotal, shipping, req.city_ref, city_name_snapshot, req.warehouse_ref, req.warehouse_number,
           delivery_address,
           json.dumps(shipping_json, ensure_ascii=False) if shipping_json else None,
           req.notes, payment_method,

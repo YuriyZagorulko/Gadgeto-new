@@ -73,6 +73,30 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   refunded: 'Повернено',
 };
 
+// Labels mirror the customer-facing wording in frontend/messages/uk.json
+// ("Накладений платіж", "Оплата карткою (LiqPay)", "Банківський переказ"),
+// so the admin panel and the checkout page describe the same method
+// identically.
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cod: 'Накладений платіж',
+  liqpay: 'Оплата карткою (LiqPay)',
+  bank_transfer: 'Банківський переказ',
+};
+export const PAYMENT_METHOD_UNKNOWN = 'Спосіб оплати не визначено';
+
+export function paymentMethodLabel(method?: string | null): string {
+  if (!method) return PAYMENT_METHOD_UNKNOWN;
+  return PAYMENT_METHOD_LABELS[method] || PAYMENT_METHOD_UNKNOWN;
+}
+
+/** Human-readable explanation shown only when the saved method is cash on delivery. */
+export function paymentMethodNote(method?: string | null): string | null {
+  if (method === 'cod') {
+    return 'Оплата при отриманні у відділенні Нова Пошти.';
+  }
+  return null;
+}
+
 export const USER_ROLE_LABELS: Record<string, string> = {
   CUSTOMER: 'Покупець',
   STAFF: 'Персонал',
