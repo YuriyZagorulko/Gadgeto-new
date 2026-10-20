@@ -21,6 +21,7 @@ celery_app = Celery(
         "app.tasks.catalog_sync",
         "app.tasks.prom",
         "app.tasks.channel_orders",
+        "app.tasks.order_notifications",
     ],
 )
 
@@ -66,6 +67,10 @@ def build_beat_schedule() -> dict:
         "catalog-sync-periodic": {
             "task": "app.tasks.catalog_sync.catalog_sync_scheduled",
             "schedule": crontab(minute=0, hour="*"),  # hourly tick; gating in the task
+        },
+        "order-notification-reconcile": {
+            "task": "app.tasks.order_notifications.reconcile_pending_order_notifications",
+            "schedule": crontab(minute="*/5"),
         },
     }
 

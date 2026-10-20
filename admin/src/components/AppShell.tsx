@@ -69,6 +69,7 @@ const navItems: NavItem[] = [
     icon: '⚙️',
     children: [
       { href: '/settings', label: 'Налаштування' },
+      { href: '/settings/notifications', label: 'Сповіщення' },
       { href: '/automation', label: 'Автоматизація' },
     ],
   },
@@ -116,6 +117,7 @@ const navItems: NavItem[] = [
 const LEGACY_LABELS: Record<string, string> = {
   '/imports': 'Імпорт — історія завдань',
   '/settings': 'Налаштування',
+  '/settings/notifications': 'Сповіщення',
   // /dashboard is now a redirect to /dashboard/info; if the header ever renders
   // before the redirect resolves, keep showing the section name.
   '/dashboard': 'Панель керування',

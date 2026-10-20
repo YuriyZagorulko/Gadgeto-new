@@ -11,6 +11,8 @@ from app.models.cart import Cart, CartItem
 from app.models.order import Order, OrderItem, OrderEvent, Payment, ShippingAddress, OrderStatus
 from app.models.import_job import ImportJob, ImportLog, ImportJobStatus
 from app.models.settings import Setting
+from app.models.notification_delivery import OrderNotificationDelivery
+from app.models.notification_outbox import OrderNotificationOutbox
 from app.models.pricing import MarkupRule
 from app.models.url_alias import URLAlias
 from app.models.filter import CategoryFilter

@@ -78,6 +78,9 @@ class Settings(BaseSettings):
 
     # Frontend
     FRONTEND_URL: str = Field(default="http://localhost:3000")
+    # Admin panel base URL (order notification deep links). Defaults to local
+    # docker-compose admin (host port 3001 → container 3000).
+    ADMIN_URL: str = Field(default="http://localhost:3001")
 
     # LiqPay
     LIQPAY_PUBLIC_KEY: str = Field(default="")

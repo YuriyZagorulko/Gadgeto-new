@@ -241,6 +241,16 @@ def checkout(req: CheckoutRequest, _db: tuple = Depends(get_connection_dep)):
         from app.payments.liqpay_api import generate_liqpay_payment
         response["payment"] = generate_liqpay_payment(order_id, order_number, total)
 
+    # Order + items are committed (autocommit connection). Persist notification
+    # intent, then best-effort Celery enqueue (outbox + beat recover if Redis fails).
+    from app.services.notification_outbox import (
+        enqueue_new_order_notification,
+        register_new_order_outbox,
+    )
+
+    register_new_order_outbox(cur, order_id)
+    enqueue_new_order_notification(order_id)
+
     return response
 
 

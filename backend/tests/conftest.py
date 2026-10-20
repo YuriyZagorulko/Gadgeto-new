@@ -259,8 +259,46 @@ def _ensure_test_schema() -> None:
     engine = create_engine(sync_dsn)
     try:
         main_metadata.create_all(engine, checkfirst=True)
+        _sync_notification_reliability_schema(engine)
     finally:
         engine.dispose()
+
+
+def _sync_notification_reliability_schema(engine) -> None:
+    """Align test DB with migration 072 when tables predate new columns."""
+    from sqlalchemy import text
+
+    stmts = [
+        """
+        CREATE TABLE IF NOT EXISTS order_notification_outbox (
+            id SERIAL PRIMARY KEY,
+            order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+            event_type VARCHAR(50) NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'pending',
+            next_attempt_at TIMESTAMP NOT NULL DEFAULT NOW(),
+            attempt_count INTEGER NOT NULL DEFAULT 0,
+            last_error TEXT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+            CONSTRAINT uq_order_notification_outbox UNIQUE (order_id, event_type)
+        )
+        """,
+        """
+        ALTER TABLE order_notification_deliveries
+            ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'sent'
+        """,
+        """
+        ALTER TABLE order_notification_deliveries
+            ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMP NULL
+        """,
+        """
+        ALTER TABLE order_notification_deliveries
+            ADD COLUMN IF NOT EXISTS lease_expires_at TIMESTAMP NULL
+        """,
+    ]
+    with engine.begin() as conn:
+        for sql in stmts:
+            conn.execute(text(sql))
 
 
 @pytest.fixture(scope="session", autouse=True)

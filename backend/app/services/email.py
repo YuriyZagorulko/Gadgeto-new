@@ -589,3 +589,225 @@ def send_catalog_sync_failure_email(
     except Exception as exc:
         logger.error("Error sending catalog sync failure email (run #%s): %s", run_id, exc)
         return False
+
+
+# ── New order (admin) notification ───────────────────────────────────────────
+
+_PAYMENT_METHOD_LABELS = {
+    "cod": "Накладений платіж",
+    "liqpay": "Оплата карткою (LiqPay)",
+    "bank_transfer": "Банківський переказ",
+}
+
+
+def _payment_method_label(code: str | None) -> str:
+    if not code:
+        return "—"
+    return _PAYMENT_METHOD_LABELS.get(code, code)
+
+
+def _format_uah_kop(amount_kop: int | None) -> str:
+    kop = int(amount_kop or 0)
+    whole, frac = divmod(kop, 100)
+    if frac == 0:
+        return f"{whole} ₴"
+    return f"{whole}.{frac:02d} ₴"
+
+
+def _format_order_dt(value) -> str:
+    if value is None:
+        return "—"
+    if hasattr(value, "strftime"):
+        return value.strftime("%d.%m.%Y %H:%M")
+    return str(value)
+
+
+def _order_items_text(items: List[dict]) -> str:
+    lines = []
+    for it in items:
+        name = str(it.get("product_name") or "Товар")
+        sku = it.get("product_sku")
+        qty = it.get("qty") or 0
+        line_total = _format_uah_kop(it.get("total"))
+        sku_part = f" ({sku})" if sku else ""
+        lines.append(f"- {name}{sku_part} × {qty} — {line_total}")
+    return "\n".join(lines) if lines else "—"
+
+
+def _order_items_html(items: List[dict]) -> str:
+    rows = []
+    for it in items:
+        name = html.escape(str(it.get("product_name") or "Товар"))
+        sku = it.get("product_sku")
+        sku_html = f' <span style="color:#6b7280">({html.escape(str(sku))})</span>' if sku else ""
+        qty = it.get("qty") or 0
+        line_total = html.escape(_format_uah_kop(it.get("total")))
+        rows.append(
+            f"<tr><td style=\"padding:6px 0;border-bottom:1px solid #e5e7eb\">"
+            f"{name}{sku_html}</td>"
+            f"<td style=\"padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:center\">{qty}</td>"
+            f"<td style=\"padding:6px 0;border-bottom:1px solid #e5e7eb;text-align:right\">{line_total}</td></tr>"
+        )
+    if not rows:
+        return "<p>—</p>"
+    return (
+        '<table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">'
+        "<tr><th align=\"left\" style=\"color:#6b7280;font-weight:600\">Товар</th>"
+        "<th style=\"color:#6b7280;font-weight:600\">К-сть</th>"
+        "<th align=\"right\" style=\"color:#6b7280;font-weight:600\">Сума</th></tr>"
+        + "".join(rows)
+        + "</table>"
+    )
+
+
+NEW_ORDER_ADMIN_HTML = """\
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="UTF-8"></head>
+<body style="margin:0;padding:24px;background:#f4f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+    <div style="max-width:600px;background:#fff;border-radius:12px;padding:24px;text-align:left">
+      <h1 style="margin:0 0 16px;font-size:20px;color:#111827">Нове замовлення {order_number}</h1>
+      <p style="margin:0 0 12px;color:#374151;font-size:15px;line-height:1.5">
+        <strong>Створено:</strong> {created_at}<br>
+        <strong>Сума:</strong> {total}<br>
+        <strong>Спосіб оплати:</strong> {payment_method}<br>
+        <strong>Покупець:</strong> {buyer_name}<br>
+        <strong>Телефон:</strong> {phone}
+      </p>
+      <h2 style="font-size:16px;margin:20px 0 8px;color:#111827">Склад замовлення</h2>
+      {items_html}
+      <p style="margin:24px 0 0;text-align:center">
+        <a href="{admin_url}" style="display:inline-block;background:#2563eb;color:#fff!important;
+          text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:600">Відкрити в адмінці</a>
+      </p>
+      <p style="margin:16px 0 0;font-size:12px;color:#9ca3af">Автоматичне повідомлення Gadgeto.</p>
+    </div>
+  </td></tr></table>
+</body></html>
+"""
+
+NEW_ORDER_ADMIN_TEXT = """\
+Нове замовлення {order_number}
+
+Створено: {created_at}
+Сума: {total}
+Спосіб оплати: {payment_method}
+Покупець: {buyer_name}
+Телефон: {phone}
+
+Склад замовлення:
+{items_text}
+
+Адмінка: {admin_url}
+"""
+
+
+def send_new_order_admin_email(
+    *,
+    to_email: str,
+    order: dict,
+    items: List[dict],
+    admin_order_url: str,
+) -> bool:
+    """Send one new-order alert to a single admin recipient (sync Brevo call)."""
+    order_number = str(order.get("number") or order.get("id") or "")
+    subject = f"Gadgeto: нове замовлення {order_number}"
+    ctx = {
+        "order_number": html.escape(order_number),
+        "created_at": html.escape(_format_order_dt(order.get("created_at"))),
+        "total": html.escape(_format_uah_kop(order.get("total_amount"))),
+        "payment_method": html.escape(_payment_method_label(order.get("payment_method"))),
+        "buyer_name": html.escape(str(order.get("buyer_name") or "—")),
+        "phone": html.escape(str(order.get("phone") or "—")),
+        "items_html": _order_items_html(items),
+        "admin_url": html.escape(admin_order_url, quote=True),
+    }
+    text_ctx = {
+        "order_number": order_number,
+        "created_at": _format_order_dt(order.get("created_at")),
+        "total": _format_uah_kop(order.get("total_amount")),
+        "payment_method": _payment_method_label(order.get("payment_method")),
+        "buyer_name": str(order.get("buyer_name") or "—"),
+        "phone": str(order.get("phone") or "—"),
+        "items_text": _order_items_text(items),
+        "admin_url": admin_order_url,
+    }
+    payload = {
+        "sender": {
+            "email": settings.BREVO_SENDER_EMAIL or "noreply@gadgeto.com.ua",
+            "name": settings.BREVO_SENDER_NAME or "Gadgeto",
+        },
+        "to": [{"email": to_email}],
+        "subject": subject,
+        "htmlContent": NEW_ORDER_ADMIN_HTML.format(**ctx),
+        "textContent": NEW_ORDER_ADMIN_TEXT.format(**text_ctx),
+    }
+
+    try:
+        headers = _get_headers()
+    except RuntimeError as exc:
+        logger.error(
+            "New order email not sent to %s (order %s): %s",
+            to_email,
+            order_number,
+            exc,
+        )
+        return False
+
+    if not headers or not headers.get("api-key"):
+        if settings.ENVIRONMENT == "development":
+            logger.info(
+                "[DEV EMAIL] To: %s | Subject: %s | order %s",
+                to_email, subject, order_number,
+            )
+            print(
+                f"\n{'='*60}\n"
+                f"  DEV EMAIL to: {to_email}\n"
+                f"  Subject: {subject}\n"
+                f"  Admin: {admin_order_url}\n"
+                f"{'='*60}\n"
+            )
+            return True
+        logger.error(
+            "BREVO_API_KEY missing in non-development environment; "
+            "new order email not sent to %s (order %s)",
+            to_email,
+            order_number,
+        )
+        return False
+
+    try:
+        with httpx.Client(timeout=httpx.Timeout(15.0, connect=10.0)) as client:
+            response = client.post(
+                f"{BREVO_API_URL}/smtp/email",
+                json=payload,
+                headers=headers,
+            )
+            if response.is_success:
+                logger.info(
+                    "New order email sent to %s (order %s, message_id=%s)",
+                    to_email,
+                    order_number,
+                    response.json().get("messageId", "unknown"),
+                )
+                return True
+            logger.error(
+                "Brevo new-order send failed for %s (order %s): HTTP %d, body=%s",
+                to_email,
+                order_number,
+                response.status_code,
+                response.text,
+            )
+            return False
+    except httpx.TimeoutException:
+        logger.error("Timeout sending new order email to %s (order %s)", to_email, order_number)
+        return False
+    except Exception as exc:
+        logger.error(
+            "Error sending new order email to %s (order %s): %s",
+            to_email,
+            order_number,
+            exc,
+        )
+        return False
