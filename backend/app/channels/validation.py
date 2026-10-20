@@ -343,14 +343,20 @@ def _validate(cur, product_id: int, channel_code: str = "rozetka",
         issues.append({"code": ISSUE_MISSING_BRAND, "severity": SEVERITY_WARNING,
                         "message": "Відсутній бренд", "details": {}})
     images = product.get("images") or []
-    active_images = [img for img in images if not img["is_suppressed"]]
-    if not active_images:
+    from app.channels.image_eligibility import usable_image_urls as _usable_urls
+
+    usable_urls = _usable_urls(
+        [{"url": (img.get("url") if isinstance(img, dict) else img),
+          "is_suppressed": bool(img.get("is_suppressed")) if isinstance(img, dict) else False}
+         for img in images]
+    )
+    if not usable_urls:
         issues.append({"code": ISSUE_MISSING_IMAGE, "severity": SEVERITY_ERROR,
-                        "message": "Відсутні зображення товару", "details": {}})
+                        "message": "Відсутні зображення товару",
+                        "details": {"reason": "no_usable_image"}})
         ready = False
     else:
-        for img in active_images:
-            url = img["url"] or ""
+        for url in usable_urls:
             if url.startswith("/media/") and not public_base_url:
                 issues.append({"code": ISSUE_INVALID_IMAGE_URL, "severity": SEVERITY_WARNING,
                                 "message": "Налаштуйте публічний BASE_URL",

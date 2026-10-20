@@ -53,3 +53,51 @@ class TestRecordFeedExportRunDuration:
         sql, params = cur.execute.call_args[0]
         assert "make_interval" in sql
         assert params[-1] == pytest.approx(0.0)
+
+
+class TestRecordFeedExportRunStatus:
+    def _status_of(self, connect, result, **kw):
+        cur = _call(connect, result=result, **kw)
+        sql, params = cur.execute.call_args[0]
+        # INSERT columns: (channel_id, run_type, status, total_count, ...)
+        return params[2]
+
+    def test_no_skips_records_succeeded(self):
+        with patch("psycopg2.connect") as connect:
+            status = self._status_of(
+                connect,
+                {"path": "/tmp/f.xml", "item_count": 5,
+                 "stats": {"exported": 5, "skipped": 0}},
+            )
+        assert status == "SUCCEEDED"
+
+    def test_skips_record_partial_not_silent_success(self):
+        """eligible=2165/exported=125 must never be an unqualified SUCCEEDED."""
+        with patch("psycopg2.connect") as connect:
+            status = self._status_of(
+                connect,
+                {"path": "/tmp/f.xml", "item_count": 125,
+                 "stats": {"eligible": 2165, "exported": 125,
+                           "skipped": 2040}},
+            )
+        assert status == "PARTIAL"
+
+    def test_generator_status_is_respected(self):
+        with patch("psycopg2.connect") as connect:
+            status = self._status_of(
+                connect,
+                {"path": "/tmp/f.xml", "item_count": 3,
+                 "stats": {"exported": 3, "skipped": 1},
+                 "status": "PARTIAL"},
+            )
+        assert status == "PARTIAL"
+
+    def test_explicit_status_still_wins(self):
+        with patch("psycopg2.connect") as connect:
+            status = self._status_of(
+                connect,
+                {"path": "/tmp/f.xml", "item_count": 0,
+                 "stats": {"exported": 0, "skipped": 9}},
+                status="FAILED",
+            )
+        assert status == "FAILED"

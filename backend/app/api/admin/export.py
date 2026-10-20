@@ -1341,18 +1341,21 @@ def export_preview(
                     payload, export_settings, pricing_resolver, code, brand)
                 product["export_price"] = payload.get("export_price")
 
-            # The preview shows the FINAL stock value the real export would
-            # send to Rozetka (publication status HIDDEN/non-PUBLISHED -> 0),
-            # using the SAME canonical rule as the export runner.
-            if payload is not None:
-                from app.channels.rozetka.payload import final_stock_quantity
-                payload["stock_quantity"] = final_stock_quantity(payload)
-
             validation = _validate(pid, channel_code=code,
                                    public_base_url=body.public_base_url,
                                    export_settings=export_settings)
             exportable = validation.get("ready", False)
             issues = validation.get("issues", [])
+
+            # The preview shows the FINAL stock value the real export would
+            # send to Rozetka, using the SAME unified decision as the export
+            # runner: any failed mandatory publication criterion (not
+            # published, no usable image, no category mapping, …) → 0
+            # (absence); otherwise the canonical final_stock_quantity rule.
+            if payload is not None:
+                from app.channels.rozetka.payload import final_stock_quantity
+                payload["stock_quantity"] = (
+                    final_stock_quantity(payload) if exportable else 0)
 
             # Attribute preview details
             attrs_preview = []

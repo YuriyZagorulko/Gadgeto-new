@@ -419,6 +419,227 @@ def test_end_to_end_render_of_a_real_database_product(db_cursor):
     assert item.find(NS + "identifier_exists").text == "NO"
 
 
+# ── regression: eligible products must not be silently discarded ─────────
+# (2,165 eligible -> 125 exported on production: relative image urls were
+# blocked instead of resolved, like Prom does).
+
+def _bulk_product(cur, name, *, slug, description="Опис товару", image=None):
+    pid = _product(cur, name, slug=slug, description=description)
+    _image(cur, pid, image or "https://cdn.example.com/%s.jpg" % slug,
+           is_primary=True)
+    return pid
+
+
+def _exported_ids(result):
+    return {int(i["id"]) for i in result["items"]}
+
+
+def test_300_valid_products_all_exported_no_hidden_cap(db_cursor):
+    """300 eligible + valid -> all 300 exported (not 125, no cap)."""
+    created = [
+        _bulk_product(db_cursor, "Товар %d" % i, slug="p-bulk-%d" % i)
+        for i in range(300)
+    ]
+    result = _items(db_cursor)
+    stats = result["stats"]
+    assert set(created) <= _exported_ids(result)
+    assert stats["skipped"] == stats["eligible"] - stats["exported"]
+
+
+def test_500_valid_products_scale_guard(db_cursor):
+    """500 eligible + valid -> all 500 exported (rules out a 125-cap)."""
+    created = [
+        _bulk_product(db_cursor, "Масштаб %d" % i, slug="p-scale-%d" % i)
+        for i in range(500)
+    ]
+    result = _items(db_cursor)
+    assert set(created) <= _exported_ids(result)
+    assert result["stats"]["skipped"] == (
+        result["stats"]["eligible"] - result["stats"]["exported"])
+
+
+def test_relative_image_paths_resolved_against_site_origin(
+        db_cursor, monkeypatch, tmp_path):
+    """Prom parity: existing /media file -> SITE + path, product exported."""
+    import app.channels.image_eligibility as elig
+
+    root = tmp_path / "media"
+    (root / "uploads").mkdir(parents=True)
+    (root / "uploads" / "x.jpg").write_bytes(b"\xff\xd8\xff fake")
+    monkeypatch.setattr(elig, "_media_root", lambda *_a, **_k: str(root))
+    pid = _product(db_cursor, "Відносна картинка", slug="p-relative")
+    _image(db_cursor, pid, "/media/uploads/x.jpg", is_primary=True)
+    result = _items(db_cursor)
+    assert pid in _exported_ids(result)
+    item = {int(i["id"]): i for i in result["items"]}[pid]
+    assert item["image_link"] == SITE + "/media/uploads/x.jpg"
+    codes = result["stats"]["issues_by_code"]
+    assert codes.get("GOOGLE_IMAGE_NOT_ABSOLUTE", 0) == 0
+
+
+def test_mixed_dataset_exact_counts_and_issue_codes(
+        db_cursor, monkeypatch, tmp_path):
+    """Valid + invalid rows -> exact exported/skipped + issue codes.
+
+    3 valid (2 absolute, 1 existing-local resolved), 1 empty-description,
+    1 junk-image (bare filename, genuinely unusable).  Assertions are scoped
+    to the created products so pre-existing catalog rows cannot pollute them.
+    """
+    import app.channels.image_eligibility as elig
+
+    root = tmp_path / "media"
+    (root / "uploads").mkdir(parents=True)
+    (root / "uploads" / "ok.jpg").write_bytes(b"\xff\xd8\xff fake")
+    monkeypatch.setattr(elig, "_media_root", lambda *_a, **_k: str(root))
+    good1 = _bulk_product(db_cursor, "Добрий 1", slug="p-mix-1")
+    good2 = _bulk_product(db_cursor, "Добрий 2", slug="p-mix-2")
+    pid_rel = _product(db_cursor, "Добрий 3", slug="p-mix-3")
+    _image(db_cursor, pid_rel, "/media/uploads/ok.jpg", is_primary=True)
+    bad_desc = _bulk_product(db_cursor, "Без опису", slug="p-mix-4",
+                             description="",
+                             image="https://cdn.example.com/d.jpg")
+    db_cursor.execute(
+        "UPDATE products SET short_description='' WHERE slug='p-mix-4'")
+    pid_junk = _product(db_cursor, "Битий урл", slug="p-mix-5")
+    _image(db_cursor, pid_junk, "not-a-url", is_primary=True)
+
+    result = _items(db_cursor)
+    by_id = {int(i["id"]): i for i in result["items"]}
+    assert good1 in by_id and good2 in by_id and pid_rel in by_id
+    assert bad_desc not in by_id and pid_junk not in by_id
+    mine = [i for i in result["issues"]
+            if i.get("product_id") in (bad_desc, pid_junk)
+            and i.get("severity") == "error"]
+    mine_by_code = {}
+    for i in mine:
+        mine_by_code.setdefault(i["code"], set()).add(i["product_id"])
+    assert mine_by_code.get("GOOGLE_MISSING_DESCRIPTION") == {bad_desc}
+    assert mine_by_code.get("GOOGLE_MISSING_IMAGE") == {pid_junk}
+
+
+def test_xml_item_count_matches_exported_stat(db_cursor):
+    """_build_xml emits exactly stats['exported'] <item> nodes."""
+    created = [_bulk_product(db_cursor, "XML %d" % i, slug="p-xml-%d" % i)
+               for i in range(7)]
+    result = _items(db_cursor)
+    raw = _build_xml(result["items"], SITE).decode("utf-8")
+    assert raw.count("<item>") == result["stats"]["exported"]
+    assert set(created) <= _exported_ids(result)
+
+
+def test_empty_description_is_reported_not_silent(db_cursor):
+    """Genuinely invalid products: excluded AND counted with issue code."""
+    pid = _bulk_product(db_cursor, "Порожній", slug="p-empty", description="")
+    db_cursor.execute(
+        "UPDATE products SET short_description='' WHERE slug='p-empty'")
+    result = _items(db_cursor)
+    assert pid not in _exported_ids(result)
+    mine = [i for i in result["issues"]
+            if i.get("product_id") == pid and i.get("severity") == "error"]
+    assert {i["code"] for i in mine} == {"GOOGLE_MISSING_DESCRIPTION"}
+
+
+def test_junk_image_is_reported_not_silent(db_cursor):
+    """Bare-filename image: excluded as MISSING_IMAGE with explicit issue."""
+    pid = _product(db_cursor, "Сміття", slug="p-junk")
+    _image(db_cursor, pid, "photo.jpg", is_primary=True)
+    result = _items(db_cursor)
+    assert pid not in _exported_ids(result)
+    mine = [i for i in result["issues"]
+            if i.get("product_id") == pid and i.get("severity") == "error"]
+    assert {i["code"] for i in mine} == {"GOOGLE_MISSING_IMAGE"}
+
+
+def test_bad_extra_image_does_not_block_product(db_cursor):
+    """Prom parity: a bad additional image warns, the product still exports."""
+    pid = _product(db_cursor, "Зайва картинка", slug="p-extra")
+    _image(db_cursor, pid, "https://cdn.example.com/main.jpg", is_primary=True)
+    _image(db_cursor, pid, "https://cdn.example.com/extra.jpg", sort_order=1)
+    result = _items(db_cursor)
+    assert pid in _exported_ids(result)
+
+
+# ── shared image rule: local file existence (isolated media root) ─────────
+
+def _media_root_override(monkeypatch, tmp_path):
+    import app.channels.image_eligibility as elig
+
+    root = tmp_path / "media"
+    (root / "supplier-images" / "t").mkdir(parents=True)
+    (root / "supplier-images" / "t" / "real.jpg").write_bytes(
+        b"\xff\xd8\xff fake")
+    monkeypatch.setattr(elig, "_media_root", lambda *_a, **_k: str(root))
+    return str(root)
+
+
+def test_existing_local_file_qualifies(db_cursor, monkeypatch, tmp_path):
+    _media_root_override(monkeypatch, tmp_path)
+    pid = _product(db_cursor, "Локальний ок", slug="p-glocal-ok")
+    _image(db_cursor, pid, "/media/supplier-images/t/real.jpg",
+           is_primary=True)
+    result = _items(db_cursor)
+    assert pid in _exported_ids(result)
+    by_id = {int(i["id"]): i for i in result["items"]}
+    assert by_id[pid]["image_link"] == SITE + (
+        "/media/supplier-images/t/real.jpg")
+
+
+def test_missing_local_file_excludes_with_issue_code(
+        db_cursor, monkeypatch, tmp_path):
+    _media_root_override(monkeypatch, tmp_path)
+    pid = _product(db_cursor, "Локальний битий", slug="p-glocal-missing")
+    _image(db_cursor, pid, "/media/supplier-images/t/gone.jpg",
+           is_primary=True)
+    result = _items(db_cursor)
+    assert pid not in _exported_ids(result)
+    mine = [i for i in result["issues"]
+            if i.get("product_id") == pid and i.get("severity") == "error"]
+    assert {i["code"] for i in mine} == {"GOOGLE_MISSING_IMAGE"}
+
+
+def test_supplier_cdn_needs_no_local_file(db_cursor, monkeypatch, tmp_path):
+    _media_root_override(monkeypatch, tmp_path)
+    pid = _product(db_cursor, "ЦДН", slug="p-gcdn")
+    _image(db_cursor, pid, "https://cdn.example.com/remote.jpg",
+           is_primary=True)
+    result = _items(db_cursor)
+    assert pid in _exported_ids(result)
+
+
+def test_primary_missing_but_secondary_file_kept(
+        db_cursor, monkeypatch, tmp_path):
+    _media_root_override(monkeypatch, tmp_path)
+    pid = _product(db_cursor, "Фолбек", slug="p-gfallback")
+    _image(db_cursor, pid, "/media/supplier-images/t/gone.jpg",
+           is_primary=True, sort_order=0)
+    _image(db_cursor, pid, "/media/supplier-images/t/real.jpg",
+           sort_order=1)
+    result = _items(db_cursor)
+    assert pid in _exported_ids(result)
+    by_id = {int(i["id"]): i for i in result["items"]}
+    assert by_id[pid]["image_link"] == SITE + (
+        "/media/supplier-images/t/real.jpg")
+
+
+def test_mixed_local_and_cdn_counts(db_cursor, monkeypatch, tmp_path):
+    _media_root_override(monkeypatch, tmp_path)
+    ok1 = _product(db_cursor, "Ок1", slug="p-gmix-1")
+    _image(db_cursor, ok1, "/media/supplier-images/t/real.jpg",
+           is_primary=True)
+    ok2 = _product(db_cursor, "Ок2", slug="p-gmix-2")
+    _image(db_cursor, ok2, "https://cdn.example.com/ok.jpg",
+           is_primary=True)
+    bad = _product(db_cursor, "Битий", slug="p-gmix-3")
+    _image(db_cursor, bad, "/media/supplier-images/t/gone.jpg",
+           is_primary=True)
+    result = _items(db_cursor)
+    by_id = {int(i["id"]): i for i in result["items"]}
+    assert ok1 in by_id and ok2 in by_id and bad not in by_id
+    # XML carries exactly the exported items.
+    raw = _build_xml(result["items"], SITE).decode("utf-8")
+    assert raw.count("<item>") == result["stats"]["exported"]
+
+
 # ── taxonomy parsing ───────────────────────────────────────────────────────
 
 def test_taxonomy_parser_reads_the_google_text_format():

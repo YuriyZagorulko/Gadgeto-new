@@ -234,6 +234,26 @@ def test_additional_images_are_capped():
 
 
 @pytest.mark.unit
+def test_absolute_image_url_resolution_prom_parity():
+    """Root-relative stored urls resolve against the site; junk is dropped."""
+    from app.channels.google.export import absolute_image_url
+
+    assert absolute_image_url(
+        "https://cdn.example.com/x.jpg", SITE) == "https://cdn.example.com/x.jpg"
+    assert absolute_image_url(
+        "/media/uploads/x.jpg", SITE) == SITE + "/media/uploads/x.jpg"
+    # Site with trailing slash: no double slash.
+    assert absolute_image_url("/a.jpg", SITE + "/") == SITE + "/a.jpg"
+    # Genuinely unusable values resolve to "" (dropped, like Prom).
+    assert absolute_image_url("photo.jpg", SITE) == ""
+    assert absolute_image_url("//cdn.example.com/x.jpg", SITE) == ""
+    assert absolute_image_url("data:image/png;base64,x", SITE) == ""
+    assert absolute_image_url("", SITE) == ""
+    # Root-relative with no site to resolve against: dropped, not fabricated.
+    assert absolute_image_url("/media/uploads/x.jpg", "") == ""
+
+
+@pytest.mark.unit
 def test_validation_flags_a_fabricated_media_path():
     """Regression guard for the Prom.ua /media/products/{id}.jpg bug."""
     issues = validate_item(_item(image_url="/media/products/42.jpg"))

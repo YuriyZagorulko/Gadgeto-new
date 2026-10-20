@@ -143,6 +143,11 @@ def load_exportable_images(cur, product_ids: list[int]) -> dict[int, list[str]]:
     NULL / blank urls are dropped here rather than at render time, and no URL
     is ever synthesised: a product without a usable image simply ends up with
     an empty list and gets no ``<picture>``.
+
+    Shared availability rule (``app.channels.image_eligibility``): local
+    ``/media/...`` urls qualify only when the file exists under the media
+    root; supplier http(s) urls qualify syntactically (no HTTP during
+    export).
     """
     if not product_ids:
         return {}
@@ -156,9 +161,16 @@ def load_exportable_images(cur, product_ids: list[int]) -> dict[int, list[str]]:
              {IMAGE_ORDER_SQL}""",
         (list(product_ids),),
     )
+    from app.channels.image_eligibility import is_image_row_usable
+
     images: dict[int, list[str]] = {}
     for row in cur.fetchall():
-        images.setdefault(row["product_id"], []).append(row["url"].strip())
+        url = (row["url"] or "").strip()
+        if not url:
+            continue
+        if not is_image_row_usable({"url": url, "is_suppressed": False}):
+            continue
+        images.setdefault(row["product_id"], []).append(url)
     return images
 
 
@@ -220,9 +232,17 @@ def fetch_exportable_products(cur, channel_id: int,
     # ``load_exportable_images``).  ``image_urls`` is an additive key: the
     # only other consumer of this loader (``app.channels.prom.sync``) reads
     # id / export_price / available / export_qty and is unaffected.
+    # Shared image rule: products with no qualifying image (missing local
+    # file, blank, suppressed) are EXCLUDED here — not exported imageless.
+    # ``load_exportable_images`` already applies the file-existence check,
+    # so an empty ``image_urls`` list means "no usable image".
     images_by_product = load_exportable_images(cur, [p["id"] for p in products])
+    kept = []
     for p in products:
         p["image_urls"] = images_by_product.get(p["id"], [])
+        if p["image_urls"]:
+            kept.append(p)
+    products = kept
 
     # Canonical stock rule → offer availability and quantity_in_stock.
     for p in products:

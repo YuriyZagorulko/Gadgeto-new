@@ -42,6 +42,7 @@ from urllib.parse import urlparse
 from app.channels.prom.export_selection import IN_STOCK_STATUS
 from app.channels.google.model import build_item
 from app.channels.google.text import clean_xml_text
+from app.channels.image_eligibility import usable_image_urls
 from app.channels.google.validation import (
     has_blocking_issue,
     summarize,
@@ -65,6 +66,36 @@ _LOCAL_SUFFIXES = (
     ".localhost", ".local", ".internal", ".intranet", ".private",
     ".home", ".corp", ".lan",
 )
+
+
+def absolute_image_url(url: str, site_url: str = "") -> str:
+    """Absolute URL for one stored ``product_images.url``, or ``""`` to skip it.
+
+    Mirrors ``app.channels.prom.feed._absolute_image_url``: stored urls are
+    usually already absolute (supplier CDN hosts) and pass through untouched.
+    A root-relative value (``/media/uploads/x.jpg``) is completed with the
+    public site origin — a marketplace CAN fetch it once completed, so the
+    product must be kept, not discarded.
+
+    Anything that is neither an absolute http(s) url nor a rooted path
+    (protocol-relative ``//host/x``, ``data:``, bare filenames, junk) returns
+    ``""``: an unusable ``<g:image_link>`` is worse than resolving the rest.
+    Callers drop the ``""`` entries; only a product with zero usable images
+    left is excluded (``GOOGLE_MISSING_IMAGE``).
+    """
+    value = (url or "").strip()
+    if not value:
+        return ""
+    if value.startswith(("http://", "https://")):
+        return value
+    # Protocol-relative (//host/x), bare filenames, data: and junk are NOT
+    # rooted paths — dropped, exactly like Prom's _absolute_image_url.
+    if not value.startswith("/") or value.startswith("//"):
+        return ""
+    site = (site_url or "").strip().rstrip("/")
+    if not site:
+        return ""
+    return site + value
 
 
 def is_local_origin(url: str) -> bool:
@@ -285,9 +316,35 @@ def export_items(cur, channel_id: int, site_url: str = "") -> dict:
 
     for row in products:
         pid = row["id"]
-        product_images = images.get(pid) or []
-        if not product_images:
-            # Belt-and-braces: the SQL gate already requires one image.
+        # Shared availability rule (app.channels.image_eligibility): a local
+        # /media/... image qualifies only when its file exists under the
+        # media root; supplier http(s) urls qualify syntactically (no HTTP
+        # during export).  Suppressed/blank/missing-file rows never qualify.
+        # Root-relative survivors are then completed against the public
+        # origin (Prom parity) BEFORE validating.
+        usable_images = [
+            resolved
+            for resolved in (
+                absolute_image_url(raw, site)
+                for raw in usable_image_urls(
+                    [{"url": u} for u in (images.get(pid) or [])]
+                )
+            )
+            if resolved
+        ]
+        if not usable_images:
+            # Explicit exclusion, not a silent skip: counted in
+            # validation_errors + issues_by_code so skipped products are never
+            # misreported as successfully exported.
+            issue = {
+                "code": "GOOGLE_MISSING_IMAGE",
+                "severity": "error",
+                "message": "Немає доступного зображення",
+                "details": {},
+                "product_id": pid,
+            }
+            validation_errors += 1
+            issues.append(issue)
             continue
 
         link = product_url(site, row.get("slug"))
@@ -302,8 +359,8 @@ def export_items(cur, channel_id: int, site_url: str = "") -> dict:
             description=row.get("description"),
             short_description=row.get("short_description"),
             link=link,
-            image_url=product_images[0],
-            additional_image_urls=product_images[1:],
+            image_url=usable_images[0],
+            additional_image_urls=usable_images[1:],
             # RAW storefront price.  Google requires the feed price to equal
             # the landing-page price, so no commission/markup is applied.
             price_kopecks=row.get("price"),
@@ -332,14 +389,19 @@ def export_items(cur, channel_id: int, site_url: str = "") -> dict:
             continue
         items.append(item)
 
+    skipped = len(products) - len(items)
+    skipped_product_ids = sorted({i.get("product_id") for i in issues if i.get("severity") == "error"})
     stats = {
         "catalog_total": catalog_total,
         "eligible": len(products),
         "exported": len(items),
-        "skipped": len(products) - len(items),
+        "skipped": skipped,
         "validation_errors": validation_errors,
         "warnings": warnings,
         "issues_by_code": summarize(issues),
+        # Unique skipped products (issues_by_code counts issues, so a product
+        # with 2 blockers contributes 2 there but 1 here).
+        "skipped_product_ids": skipped_product_ids[:5000],
         "in_stock": sum(1 for it in items if it.get("availability") == "in stock"),
         "with_brand": sum(1 for it in items if it.get("brand")),
         "with_google_category": sum(
@@ -360,6 +422,7 @@ def export_items(cur, channel_id: int, site_url: str = "") -> dict:
 
 __all__ = [
     "PRODUCT_PATH_TEMPLATE",
+    "absolute_image_url",
     "export_items",
     "is_local_origin",
     "product_url",

@@ -231,7 +231,15 @@ def _enqueue_commercial(ctx: dict, listing_id: int, rz_item_id: int,
                        sku, listing_id, rz_item_id)
         return
     pending = ctx.setdefault("_pending_commercial", [])
-    pending.append({
+    # ── One entry per listing per run — no conflicting updates ─────────────
+    # A product is processed at most once per run, so a duplicate here means
+    # two pipeline stages disagree.  An absence push (need_stock with
+    # stock_quantity=0) must NEVER be overridden by a later positive-stock
+    # entry: once this run has decided the product must be delisted, no later
+    # stage may resurrect it.  Absence wins; same-kind duplicates keep the
+    # first entry (the stored commercial_hash keeps any leftover drift queued
+    # for the next run).
+    entry = {
         "listing_id": listing_id,
         "rz_item_id": rz_id,
         "sku": sku,
@@ -240,30 +248,77 @@ def _enqueue_commercial(ctx: dict, listing_id: int, rz_item_id: int,
         "commercial_hash": commercial_hash,
         "need_stock": need_stock,
         "need_price": need_price,
-    })
-def _desired_stock_from_product(product: dict) -> int:
+    }
+    for idx, existing in enumerate(pending):
+        if existing.get("listing_id") != listing_id:
+            continue
+        existing_absence = (bool(existing.get("need_stock"))
+                            and int(existing.get("stock_qty") or 0) == 0)
+        new_absence = bool(need_stock) and int(stock_qty or 0) == 0
+        if existing_absence and not new_absence:
+            logger.warning(
+                "Conflicting commercial updates for listing_id=%s sku=%s: "
+                "keeping the absence push (stock_quantity=0)",
+                listing_id, sku)
+            return
+        if new_absence and not existing_absence:
+            logger.warning(
+                "Conflicting commercial updates for listing_id=%s sku=%s: "
+                "absence push supersedes the earlier entry",
+                listing_id, sku)
+            pending[idx] = entry
+            return
+        logger.warning(
+            "Duplicate commercial entry for listing_id=%s sku=%s: "
+            "keeping the first one", listing_id, sku)
+        return
+    pending.append(entry)
+def _desired_stock_from_product(product: dict, *, ready: bool) -> int:
     """Desired Rozetka stock_quantity for stock-only reconciliation.
 
-    Uses the canonical ``rozetka_stock_quantity`` rule on a minimal
-    stock-only transform derived straight from the product row, so a
-    reconciliation does NOT depend on building the full content/pricing
-    transform (which may be blocked by content validation).
+    THE single availability decision for a previously-listed product: all
+    exclusion reasons converge here through one verdict — ``ready``, the
+    unified result of validation's mandatory publication criteria.
+
+      * ``ready=False`` — the product failed at least one mandatory
+        criterion (not published, missing title/price, no usable image, no
+        accepted category mapping, non-leaf / empty taxonomy, required
+        attribute problems, empty or duplicate params, …) → the desired
+        stock is 0: the existing Rozetka listing must show absence.  The
+        concrete failing reason is preserved separately in the validation
+        issues (diagnostics), not here.
+      * ``ready=True`` — the canonical ``rozetka_stock_quantity`` rule
+        decides (publication status, availability on Gadgeto, the shared
+        image-eligibility check).
+
+    Uses a minimal stock-only transform derived straight from the product
+    row, so reconciliation does NOT depend on the full content/pricing
+    transform (which may be blocked by validation).
     """
+    if not ready:
+        return 0
     return rozetka_stock_quantity({
         "product_status": product.get("status"),
         "stock_status": product.get("stock_status"),
         "stock_qty": product.get("stock_qty"),
+        # Raw ``product_images`` rows: even on the ready branch the shared
+        # no-usable-image rule of ``final_stock_quantity`` applies, so an
+        # imageless product can never receive a positive stock here.
+        "images": product.get("images"),
     })
 
 
-def _reconcile_stock_only(ctx: dict, listing: dict, product: dict) -> bool:
+def _reconcile_stock_only(ctx: dict, listing: dict, product: dict,
+                          *, ready: bool) -> bool:
     """Enqueue a stock-only update when the bulk remote snapshot shows a
     different Rozetka stock for this listing.
 
     Content validation is deliberately NOT a prerequisite: a product whose
-    content cannot be synced (HIDDEN, out_of_stock, DUPLICATE_EXTERNAL_PARAM,
-    invalid params, …) must still be deactivated on Rozetka via
-    ``stock_quantity=0``.  No request is sent:
+    content cannot be synced must still be deactivated on Rozetka via
+    ``stock_quantity=0``.  ``ready`` is the unified validation verdict —
+    see ``_desired_stock_from_product`` for the single decision rule (any
+    failed mandatory criterion → desired 0; the reason stays in the stored
+    validation issues).  No request is sent:
 
       * when ``rz_item_id`` is unknown;
       * when the remote snapshot lacks the item (nothing to compare);
@@ -278,7 +333,7 @@ def _reconcile_stock_only(ctx: dict, listing: dict, product: dict) -> bool:
     rz_str = str(listing.get("rz_item_id") or "").strip()
     if not rz_str:
         return False
-    desired = _desired_stock_from_product(product)
+    desired = _desired_stock_from_product(product, ready=ready)
     remote_info = (ctx.get("remote_rz_map") or {}).get(rz_str)
     if remote_info is None:
         return False
@@ -922,9 +977,16 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
             # stock drift) — a locally-unavailable product must stop being
             # purchasable on Rozetka.  Content blockers (PRODUCT_NOT_PUBLISHED,
             # DUPLICATE_EXTERNAL_PARAM, invalid params, …) do not gate stock.
+            # The validation verdict decides the desired stock (any failed
+            # mandatory criterion → 0, see _desired_stock_from_product).
+            # product_data is None only when the product row itself could not
+            # be loaded (PRODUCT_NOT_FOUND / incomplete data) — that is NOT a
+            # confirmed absence, so no update is enqueued in that case.
             block_product = validation.get("product_data")
             if block_product is not None:
-                _reconcile_stock_only(ctx, listing, block_product)
+                _reconcile_stock_only(
+                    ctx, listing, block_product,
+                    ready=validation.get("ready", False))
             return {"product_id": product_id, "sku": v_sku, "name": v_name,
                     "status": "skipped", "reason": reason,
                     "issues": _summarize_validation_issues(error_issues, v_cat)}

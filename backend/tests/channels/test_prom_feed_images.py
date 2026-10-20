@@ -187,6 +187,60 @@ def test_product_without_images_yields_no_entry(db_cursor):
     assert load_exportable_images(db_cursor, [pid]) == {}
 
 
+# ── shared rule: local file must exist, supplier CDN needs no file ───────
+
+
+def _media_root_override(monkeypatch, tmp_path):
+    """Point the shared helper at an isolated media root for this test."""
+    import app.channels.image_eligibility as elig
+
+    root = tmp_path / "media"
+    (root / "supplier-images" / "t").mkdir(parents=True)
+    real = root / "supplier-images" / "t" / "real.jpg"
+    real.write_bytes(b"\xff\xd8\xff fake")
+    monkeypatch.setattr(elig, "_media_root", lambda *_a, **_k: str(root))
+    return str(root)
+
+
+def test_existing_local_file_qualifies(db_cursor, monkeypatch, tmp_path):
+    _media_root_override(monkeypatch, tmp_path)
+    pid = _make_product(db_cursor, "PromLocalOk")
+    _add_image(db_cursor, pid, "/media/supplier-images/t/real.jpg",
+               is_primary=True)
+    assert load_exportable_images(db_cursor, [pid]) == {
+        pid: ["/media/supplier-images/t/real.jpg"]}
+
+
+def test_missing_local_file_excludes_product(db_cursor, monkeypatch, tmp_path):
+    _media_root_override(monkeypatch, tmp_path)
+    pid = _make_product(db_cursor, "PromLocalMissing")
+    _add_image(db_cursor, pid, "/media/supplier-images/t/gone.jpg",
+               is_primary=True)
+    assert load_exportable_images(db_cursor, [pid]) == {}
+
+
+def test_supplier_cdn_needs_no_local_file(db_cursor, monkeypatch, tmp_path):
+    _media_root_override(monkeypatch, tmp_path)
+    pid = _make_product(db_cursor, "PromCdn")
+    _add_image(db_cursor, pid, "https://cdn.example.com/remote.jpg",
+               is_primary=True)
+    assert load_exportable_images(db_cursor, [pid]) == {
+        pid: ["https://cdn.example.com/remote.jpg"]}
+
+
+def test_primary_missing_but_secondary_local_file_kept(
+        db_cursor, monkeypatch, tmp_path):
+    _media_root_override(monkeypatch, tmp_path)
+    pid = _make_product(db_cursor, "PromFallback")
+    _add_image(db_cursor, pid, "/media/supplier-images/t/gone.jpg",
+               is_primary=True, sort_order=0)
+    _add_image(db_cursor, pid, "/media/supplier-images/t/real.jpg",
+               sort_order=1)
+    # Primary is missing on disk -> dropped; secondary file kept in order.
+    assert load_exportable_images(db_cursor, [pid]) == {
+        pid: ["/media/supplier-images/t/real.jpg"]}
+
+
 # ── batching (no N+1) ───────────────────────────────────────────────────────
 
 

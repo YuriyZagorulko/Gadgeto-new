@@ -84,6 +84,88 @@ Key endpoints:
 Products are exported to Rozetka via the channel export system. The export
 process validates products against Rozetka-specific requirements before sending.
 
+### Common export availability criteria
+
+A product must NOT be exported to **Prom.ua** or **Google Merchant Center** when:
+
+- the product is out of stock on Gadgeto; or
+- the product has no usable image.
+
+Image usability comes from the shared helper
+`backend/app/channels/image_eligibility.py`:
+
+- a local `/media/...` image qualifies only when the file exists on disk;
+- a correct HTTP(S) supplier-hosted image qualifies without an HTTP check;
+- suppressed, blank and malformed image URLs never qualify.
+
+Channel-specific mandatory criteria (Prom.ua eligibility predicate, Rozetka
+validation rules, …) are applied **in addition** to these common criteria.
+
+### Rozetka: marking a previously published product as absent
+
+If a product was previously published on Rozetka but no longer meets **any**
+mandatory sales or export criterion, it must be marked as **out of stock
+(absent)** on Rozetka. Triggers include, but are not limited to:
+
+- actually out of stock on Gadgeto;
+- no usable images;
+- missing mandatory data (title, price, category mapping, required attributes, …);
+- any other failed publication validation check;
+- exclusion from the export by a business rule.
+
+Rules:
+
+- all reasons converge on ONE desired-stock decision —
+  `export_run._desired_stock_from_product(product, *, ready)`:
+  `ready=False` → desired `stock_quantity = 0`; `ready=True` → the canonical
+  `rozetka.payload.final_stock_quantity()` calculation;
+- send it through the EXISTING reconciliation / stock-only queue
+  (`_reconcile_stock_only` → `_enqueue_commercial` → `PUT /items/mass-update`
+  stock-only item `{"item_rz_id": N, "stock_quantity": 0}` without a `price`
+  field) — never build a separate independent mechanism per reason;
+- diagnostics keep the concrete failure reason (`channel_validation_issues`);
+- a product that was **never** published on Rozetka (no `channel_listings`
+  `external_id` / `rz_item_id`) requires NO absence update.
+
+### Supplier exclusion (intentional business rule)
+
+Excluding a supplier from the export is a deliberate business rule:
+
+- all products of an excluded supplier are considered absent from sale;
+- the existing behavior that zeroes `products.stock_qty` in Gadgeto for
+  excluded suppliers is INTENTIONAL and must not be misclassified as a bug;
+- channel-specific rules and the existing publication-update mechanisms still
+  apply on top of it.
+
+### Safety & consistency
+
+- Never change real Gadgeto stock because of an ordinary validation error or
+  a missing photo — marketplace absence is expressed only through the
+  stock-only update above (supplier exclusion is the separate, intentional
+  exception described earlier).
+- Never mass-zero products because of a DB error, an incomplete import, or a
+  failed/incomplete export run (a crashed run must not flush pending updates).
+- Re-runs must be idempotent: when the remote stock already equals the desired
+  value, no request is sent.
+- If a product must be delisted, no later stage of the SAME run may give it a
+  positive stock back (one stock-only entry per listing per run; absence wins).
+- Do not change pricing logic or other channels' availability rules without a
+  separate explicit requirement.
+
+### Rules for AI agents before changing export code
+
+1. Read the relevant skill first (this one plus the automation-pipeline skill).
+2. Inspect the existing implementation and ALL export paths before assuming
+   anything.
+3. Do NOT assume that dropping a product from a feed automatically delists an
+   already-published marketplace listing.
+4. Check feed generation, validation, reconciliation and update sending
+   separately.
+5. Add regression tests for any behavior change (e.g.
+   `backend/tests/channels/test_rozetka_imageless_availability.py`).
+6. Never run a production export/sync or modify the production DB without
+   explicit permission.
+
 ## Known Implementation Details
 
 - Rozetka auth uses OAuth2 with seller credentials (`ROZETKA_SELLER_LOGIN`,

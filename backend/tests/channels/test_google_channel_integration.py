@@ -131,7 +131,8 @@ def test_google_takes_the_feed_branch_of_the_export_task(monkeypatch):
     monkeypatch.setattr("app.channels.google.feed.generate_feed", fake_generate)
 
     result = channel_export._execute_channel_export("google", run_id=1)
-    assert result["status"] == "SUCCEEDED"
+    # skipped=1 -> PARTIAL (completed with skips, not unqualified success).
+    assert result["status"] == "PARTIAL"
     assert result["channel"] == "google"
     assert result["products"] == 42
     assert result["feed_url"].endswith("google-merchant.xml")

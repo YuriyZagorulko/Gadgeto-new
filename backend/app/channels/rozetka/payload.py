@@ -48,6 +48,24 @@ def final_stock_quantity(transformed: dict) -> int:
     product_status = (transformed.get("product_status") or "").strip()
     if product_status != "PUBLISHED":
         return 0
+    # Business rule 3: a product with NO usable image cannot be sold on
+    # Rozetka (a listing needs at least one picture) and must be pushed as
+    # absent.  This is driven by the shared ``image_eligibility`` helper so
+    # the stock path and the image path agree exactly.  The check only runs
+    # when the caller actually supplied an ``images`` collection; callers
+    # that pass a minimal stock-only dict (Prom, the homepage, raw preview
+    # rows) are intentionally unaffected and keep their current behaviour.
+    images = transformed.get("images")
+    if images is not None:
+        from app.channels.image_eligibility import has_usable_image
+        rows = []
+        for img in images:
+            if isinstance(img, dict):
+                rows.append(img)
+            elif isinstance(img, str):
+                rows.append({"url": img, "is_suppressed": False})
+        if not has_usable_image(rows):
+            return 0
     stock_status = (transformed.get("stock_status") or "").strip()
     if stock_status == "in_stock":
         existing = int(transformed.get("stock_qty") or 0)

@@ -202,12 +202,20 @@ def generate_feed(channel_id: int = 0, public_base_url: str = "",
         "Google Merchant feed written: %s (%d items, %d bytes, %d skipped)",
         target, stats["exported"], len(xml_bytes), stats["skipped"],
     )
+    # Diagnostics honesty (existing PARTIAL convention from
+    # app.channels.export_run.final_run_status): a feed that skipped >=1
+    # eligible product completed normally but is NOT an unqualified full
+    # success.  VALID_STATUSES in app.api.admin.export_history already
+    # includes PARTIAL, so no new status is introduced.
+    run_status = "SUCCEEDED" if stats.get("skipped", 0) == 0 else "PARTIAL"
+    stats = {**stats, "run_status": run_status}
     return {
         "path": target,
         "url": site + FEED_URL_PATH,
         "url_path": FEED_URL_PATH,
         "item_count": stats["exported"],
         "stats": stats,
+        "status": run_status,
         "generated_at": generated_at,
         "issues": result["issues"][:200],
     }

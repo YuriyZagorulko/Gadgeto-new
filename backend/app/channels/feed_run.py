@@ -61,10 +61,15 @@ def record_feed_export_run(
     result: dict,
     user_id: Optional[int] = None,
     duration_seconds: Optional[float] = None,
-    status: str = "SUCCEEDED",
+    status: Optional[str] = None,
     extra: Optional[dict] = None,
 ) -> Optional[int]:
     """Persist one completed feed export into ``sync_runs``.
+
+    When ``status`` is not given explicitly, it is derived from the result:
+    ``SUCCEEDED`` when nothing was skipped, otherwise ``PARTIAL`` (the
+    existing convention from ``app.channels.export_run.final_run_status``).
+    An explicit ``status`` (e.g. FAILED from the worker) still wins.
 
     Returns the new ``sync_runs.id``, or ``None`` when the row could not be
     written (the feed file itself is already on disk at that point, so a
@@ -81,7 +86,18 @@ def record_feed_export_run(
     catalog_total = stats.get("catalog_total", exported)
     skipped = stats.get("skipped", 0)
 
-    run_status = (status or "SUCCEEDED").strip().upper() or "SUCCEEDED"
+    if status is None:
+        # Prefer a status already computed by the generator (Google sets
+        # stats["run_status"]); otherwise derive it Prom-parity style:
+        # any skip turns an unqualified SUCCEEDED into PARTIAL.
+        candidate = str(
+            result.get("status") or stats.get("run_status") or ""
+        ).strip().upper()
+        run_status = candidate if candidate else (
+            "SUCCEEDED" if not skipped else "PARTIAL"
+        )
+    else:
+        run_status = (status or "SUCCEEDED").strip().upper() or "SUCCEEDED"
     payload = {
         "feed_path": result.get("path"),
         "feed_url": result.get("url"),

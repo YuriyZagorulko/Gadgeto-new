@@ -125,10 +125,24 @@ def validate_item(item: dict) -> list:
 
     for extra in item.get("additional_image_links") or ():
         if _FABRICATED_MEDIA_MARKER in (extra or ""):
+            # Warning only (Prom parity: a bad extra picture is dropped at
+            # render time, it must not discard the whole product — only the
+            # main g:image_link is mandatory).
             issues.append(
                 _issue(
                     ISSUE_IMAGE_FABRICATED,
                     "g:additional_image_link виглядає як згенерований шлях",
+                    severity=SEVERITY_WARNING,
+                    url=extra,
+                )
+            )
+        elif extra and not str(extra).strip().startswith(("http://", "https://")):
+            # Same: a bad extra picture never blocks the product.
+            issues.append(
+                _issue(
+                    ISSUE_IMAGE_NOT_ABSOLUTE,
+                    "g:additional_image_link має бути абсолютним URL",
+                    severity=SEVERITY_WARNING,
                     url=extra,
                 )
             )

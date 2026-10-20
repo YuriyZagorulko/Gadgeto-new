@@ -154,6 +154,12 @@ def _execute_feed_export(channel_code: str, run_id: int) -> dict:
             if publish_status == "fetch_failed":
                 status = "FAILED"
                 error = publish.get("error") or "Google Merchant fetch failed"
+            elif stats.get("skipped", 0):
+                # Feed written but >=1 eligible product excluded: completed
+                # with skips, not an unqualified full success (same PARTIAL
+                # convention as app.channels.export_run.final_run_status).
+                status = "PARTIAL"
+                error = None
             else:
                 status = "SUCCEEDED"
                 error = None
@@ -180,6 +186,15 @@ def _execute_feed_export(channel_code: str, run_id: int) -> dict:
                     run_id, "INFO",
                     f"{name} export completed (feed: {exported} products → "
                     f"{feed.get('path') or feed_url})",
+                )
+            elif status == "PARTIAL":
+                # Feed written and recorded PARTIAL: completed with skipped
+                # products — an operational warning, NOT a failed export.
+                skipped_n = stats.get("skipped", 0)
+                state.append_run_log(
+                    run_id, "INFO",
+                    f"{name} export completed with skips ({skipped_n} skipped, "
+                    f"feed: {exported} products → {feed.get('path') or feed_url})",
                 )
             else:
                 state.append_run_log(

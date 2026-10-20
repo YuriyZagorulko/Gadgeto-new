@@ -619,3 +619,73 @@ class TestCaseLProducerResolution:
         payload, _ = build_create_payload(transformed, {}, producer_id=0)
         assert payload["producer"]["id"] == 0
         assert payload["producer"]["title"] == "UnknownBrandXYZ"
+
+
+class TestCaseMSharedImageRule:
+    """Shared image-availability rule through the Rozetka ``_validate`` seam.
+
+    Local /media/... rows need their file on disk (tmp media root);
+    supplier http(s) rows qualify syntactically with no network.
+    """
+
+    def _run_with_images(self, monkeypatch, fake_resolver, tmp_path,
+                         image_rows):
+        import app.channels.image_eligibility as elig
+
+        root = tmp_path / "media"
+        (root / "ok").mkdir(parents=True)
+        (root / "ok" / "real.jpg").write_bytes(b"\xff\xd8\xff fake")
+        monkeypatch.setattr(elig, "_media_root", lambda *_a, **_k: str(root))
+
+        class _ImgCursor(FakeCursor):
+            def fetchall(self):
+                sql, _p = self.executed[-1]
+                if "FROM product_images" in sql:
+                    return [dict(r) for r in image_rows]
+                return super().fetchall()
+
+        _REQUIRED_HOLDER.clear()
+        cur = _ImgCursor([], [], [_ATTR_OPT])
+        return _validate(cur, 1, "rozetka")
+
+    def test_existing_local_file_is_ready(self, monkeypatch, fake_resolver,
+                                          tmp_path):
+        result = self._run_with_images(
+            monkeypatch, fake_resolver, tmp_path,
+            [{**_IMAGE_ROW, "url": "/media/ok/real.jpg"}])
+        assert "MISSING_IMAGE" not in _error_codes(result)
+
+    def test_missing_local_file_blocks(self, monkeypatch, fake_resolver,
+                                       tmp_path):
+        result = self._run_with_images(
+            monkeypatch, fake_resolver, tmp_path,
+            [{**_IMAGE_ROW, "url": "/media/ok/gone.jpg"}])
+        assert "MISSING_IMAGE" in _error_codes(result)
+        assert result["ready"] is False
+
+    def test_supplier_cdn_needs_no_file(self, monkeypatch, fake_resolver,
+                                        tmp_path):
+        result = self._run_with_images(
+            monkeypatch, fake_resolver, tmp_path,
+            [{**_IMAGE_ROW,
+              "url": "https://cdn.supplier.example/p/1.jpg"}])
+        assert "MISSING_IMAGE" not in _error_codes(result)
+
+    def test_suppressed_only_blocks(self, monkeypatch, fake_resolver,
+                                    tmp_path):
+        result = self._run_with_images(
+            monkeypatch, fake_resolver, tmp_path,
+            [{**_IMAGE_ROW, "url": "https://cdn.example.com/x.jpg",
+              "is_suppressed": True}])
+        assert "MISSING_IMAGE" in _error_codes(result)
+        assert result["ready"] is False
+
+    def test_stock_rules_unchanged(self, monkeypatch, fake_resolver,
+                                   tmp_path):
+        """in_stock + stock_qty=0 still validates (canonical DC-Link rule)."""
+        result = self._run_with_images(
+            monkeypatch, fake_resolver, tmp_path,
+            [{**_IMAGE_ROW,
+              "url": "https://cdn.supplier.example/p/1.jpg"}])
+        assert "MISSING_STOCK" not in _error_codes(result)
+        assert "EXCLUDED_BY_STOCK_RULE" not in _error_codes(result)

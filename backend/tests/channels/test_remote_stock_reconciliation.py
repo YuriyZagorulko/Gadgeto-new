@@ -445,7 +445,7 @@ def test_hidden_with_rz_content_blocked_still_reconciles():
     ctx = _build_ctx({"622651664": {"stock_quantity": 10, "price": 100}})
     listing = _listing()
     product = _product(status="HIDDEN", stock_status="out_of_stock")
-    assert _reconcile_stock_only(ctx, listing, product) is True
+    assert _reconcile_stock_only(ctx, listing, product, ready=False) is True
     assert len(ctx["_pending_commercial"]) == 1
     entry = ctx["_pending_commercial"][0]
     assert entry["rz_item_id"] == 622651664
@@ -504,20 +504,22 @@ def test_rz_backfill_not_found_no_fake():
     assert not any("SET rz_item_id" in (c[0] or "")
                    for c in ctx["cur"].calls)
     # no rz → stock reconciliation must be a no-op
-    assert _reconcile_stock_only(ctx, listing, _product()) is False
+    assert _reconcile_stock_only(ctx, listing, _product(), ready=False) is False
 def test_reconcile_no_request_when_remote_already_zero():
     """F) Already stock=0 → no unnecessary Rozetka request is enqueued."""
     from app.channels.export_run import _reconcile_stock_only
     ctx = _build_ctx({"622651664": {"stock_quantity": 0, "price": 100}})
     listing = _listing()
     assert _reconcile_stock_only(ctx, listing,
-                                 _product(stock_status="out_of_stock")) is False
+                                 _product(stock_status="out_of_stock"),
+                                 ready=False) is False
     assert len(ctx["_pending_commercial"]) == 0
     # also for an in-stock product whose remote already matches desired
     ctx2 = _build_ctx({"622651664": {"stock_quantity": 10, "price": 100}})
     assert _reconcile_stock_only(ctx2, listing,
                                  _product(stock_status="in_stock",
-                                          stock_qty=0)) is False
+                                          stock_qty=0),
+                                 ready=True) is False
     assert len(ctx2["_pending_commercial"]) == 0
 
 
@@ -681,7 +683,7 @@ def test_documented_case_rg_es207gs_hp():
         "rz_item_id must be resolved from bulk maps"
 
     # Step 2 — stock reconciliation uses the resolved rz
-    assert _reconcile_stock_only(ctx, listing, product) is True
+    assert _reconcile_stock_only(ctx, listing, product, ready=False) is True
     assert len(ctx["_pending_commercial"]) == 1
     entry = ctx["_pending_commercial"][0]
     assert entry["rz_item_id"] == 622611449
