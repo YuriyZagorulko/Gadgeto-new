@@ -36,13 +36,13 @@ type ImportProgress = {
   logs: ImportLog[];
 };
 
-const FIXED_SUPPLIERS = [
-  { code: 'itlink', name: 'IT-Link' },
-  { code: 'dclink', name: 'DC-Link' },
-  { code: 'brain', name: 'BRAIN' },
-  { code: 'erc', name: 'ERC' },
-  { code: 'yugcontract', name: 'YUGCONTRACT' },
-] as const;
+type SystemIntegration = {
+  code: string;
+  name: string;
+  id: number | null;
+  enabled: boolean;
+  present_in_db: boolean;
+};
 
 const TYPE_LABELS: Record<string, string> = { full: 'Повний', prices: 'Ціни', stock: 'Залишки' };
 const nf = new Intl.NumberFormat('uk-UA');
@@ -70,7 +70,9 @@ function formatTime(ts: string): string {
 
 export default function SuppliersPage() {
   const toast = useToast();
-  const [activeCode, setActiveCode] = useState<(typeof FIXED_SUPPLIERS)[number]['code']>('itlink');
+  const [integrations, setIntegrations] = useState<SystemIntegration[]>([]);
+  const [integrationsLoading, setIntegrationsLoading] = useState(true);
+  const [activeCode, setActiveCode] = useState('itlink');
   const [suppliers, setSuppliers] = useState<Record<string, Detail>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -91,6 +93,25 @@ export default function SuppliersPage() {
   const [autoScroll, setAutoScroll] = useState(true);
 
   const active = suppliers[activeCode];
+
+  // Load system integrations once on mount (stable dep array — do not add activeCode here).
+  useEffect(() => {
+    let cancelled = false;
+    setIntegrationsLoading(true);
+    api.get<{ items: SystemIntegration[] }>('/suppliers/system-integrations')
+      .then((d) => {
+        if (cancelled) return;
+        const items = d.items || [];
+        setIntegrations(items);
+        setActiveCode((cur) => {
+          if (items.length && !items.some((x) => x.code === cur)) return items[0].code;
+          return cur;
+        });
+      })
+      .catch(() => { if (!cancelled) setIntegrations([]); })
+      .finally(() => { if (!cancelled) setIntegrationsLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   const loadSupplier = useCallback(async (code: string) => {
     try {
@@ -230,15 +251,17 @@ export default function SuppliersPage() {
         Постачальники — фіксовані системні інтеграції, визначені в коді. Створення та видалення непередбачені.
       </p>
 
-      {/* Fixed supplier tabs */}
-      <div className="flex gap-1 mb-4 border-b border-gray-200">
-        {FIXED_SUPPLIERS.map((s) => (
+      <div className="flex gap-1 mb-4 border-b border-gray-200 flex-wrap">
+        {integrationsLoading && <span className="text-sm text-gray-400 px-2 py-2">Завантаження інтеграцій...</span>}
+        {!integrationsLoading && integrations.map((s) => (
           <button key={s.code} onClick={() => { setActiveCode(s.code); setActiveJobId(null); setImportProgress(null); setImportStarted(false); }}
             className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition ${
               activeCode === s.code ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-800'
             }`}
+            title={s.present_in_db ? undefined : 'Запис у БД відсутній — застосуйте міграції'}
           >
             {s.name}
+            {!s.present_in_db && <span className="ml-1 text-amber-600">*</span>}
           </button>
         ))}
       </div>

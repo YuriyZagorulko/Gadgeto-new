@@ -66,6 +66,7 @@ class NormalizedProduct:
     images: List[str] = field(default_factory=list)
     brand: str = ""
     in_stock: bool = True
+    stock_qty: int = 0
     attributes: List[Tuple[str, str]] = field(default_factory=list)
     raw_attributes: List[Tuple[str, str]] = field(default_factory=list)
     seo_title: str = ""
@@ -215,6 +216,14 @@ class ITLinkImporter:
             else:
                 old_price = None
 
+            stock_qty = 0
+            stock_raw = (offer.findtext("stock_quantity") or "").strip()
+            if stock_raw:
+                try:
+                    stock_qty = max(0, int(float(stock_raw.replace(",", "."))))
+                except (ValueError, TypeError):
+                    stock_qty = 0
+
             description = ""
             raw_attributes = []
             for param in offer.findall("param"):
@@ -224,6 +233,11 @@ class ITLinkImporter:
                     description = pvalue
                 elif pname and pvalue:
                     raw_attributes.append((pname, pvalue))
+            if not description:
+                description = (
+                    (offer.findtext("description") or "").strip()
+                    or (offer.findtext("description_ua") or "").strip()
+                )
 
             raw_attributes = _validate_attributes(raw_attributes, self.stats, sku, "IT-Link")
 
@@ -245,6 +259,10 @@ class ITLinkImporter:
 
             seo = generate_product_seo({"Name": name, "Regular price": price, "Brand": vendor})
 
+            in_stock = (available == "true")
+            if stock_raw:
+                in_stock = stock_qty > 0
+
             product = NormalizedProduct(
                 supplier_sku=vendor_code,
                 sku=sku,
@@ -255,7 +273,8 @@ class ITLinkImporter:
                 category_path=category_path,
                 images=[picture] if picture else [],
                 brand=vendor,
-                in_stock=(available == "true"),
+                in_stock=in_stock,
+                stock_qty=stock_qty,
                 attributes=merged_list,
                 raw_attributes=raw_attributes,
                 seo_title=seo.get("seo_title", ""),

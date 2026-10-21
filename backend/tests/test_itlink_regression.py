@@ -247,7 +247,7 @@ def test_packaging_quantity_params_do_not_become_stock(monkeypatch):
     assert len(products) == 1
     product = products[0]
     assert product.in_stock is True
-    assert "stock_qty" not in product.to_dict()
+    assert product.stock_qty == 0
     assert dict(product.attributes)["Кількість у ящику, шт"] == "0"
     assert dict(product.attributes)["Кількість у коробці, шт"] == "0"
 

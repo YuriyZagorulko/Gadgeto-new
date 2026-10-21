@@ -1,0 +1,132 @@
+[
+  {
+    "slug": "avtor",
+    "name": "Автор",
+    "type": "text"
+  },
+  {
+    "slug": "vid-tovaru",
+    "name": "Вид",
+    "type": "text"
+  },
+  {
+    "slug": "vydavnytstvo",
+    "name": "Видавництво",
+    "type": "select"
+  },
+  {
+    "slug": "vikova-grupa",
+    "name": "Вікова група",
+    "type": "select"
+  },
+  {
+    "slug": "zhivlennya-igrashok",
+    "name": "Живлення іграшки",
+    "type": "select"
+  },
+  {
+    "slug": "konstruktsiya-tovaru",
+    "name": "Конструкція товару",
+    "type": "select"
+  },
+  {
+    "slug": "kilkist-gravtsiv",
+    "name": "Кількість гравців",
+    "type": "select"
+  },
+  {
+    "slug": "kilkist-detaley",
+    "name": "Кількість деталей",
+    "type": "text"
+  },
+  {
+    "slug": "kilkist-storinok",
+    "name": "Кількість сторінок",
+    "type": "select"
+  },
+  {
+    "slug": "liniyuvannya",
+    "name": "Лініювання",
+    "type": "select"
+  },
+  {
+    "slug": "maksymalne-navantazhennya",
+    "name": "Максимальне навантаження",
+    "type": "select"
+  },
+  {
+    "slug": "mova-vydannya",
+    "name": "Мова видання",
+    "type": "select"
+  },
+  {
+    "slug": "movy",
+    "name": "Мови",
+    "type": "select"
+  },
+  {
+    "slug": "najmenuvannya-riznovydu",
+    "name": "Найменування різновиду",
+    "type": "text"
+  },
+  {
+    "slug": "obkladynka",
+    "name": "Обкладинка",
+    "type": "select"
+  },
+  {
+    "slug": "osoblyvosti",
+    "name": "Особливості",
+    "type": "select"
+  },
+  {
+    "slug": "papir",
+    "name": "Папір",
+    "type": "select"
+  },
+  {
+    "slug": "rozdil",
+    "name": "Розділ",
+    "type": "select"
+  },
+  {
+    "slug": "rozmir-sm",
+    "name": "Розмір, см",
+    "type": "text"
+  },
+  {
+    "slug": "riven-skladenosti",
+    "name": "Рівень складності",
+    "type": "select"
+  },
+  {
+    "slug": "rik-vydavnytstva",
+    "name": "Рік видавництва",
+    "type": "select"
+  },
+  {
+    "slug": "skladnist-kartyny",
+    "name": "Складність картини",
+    "type": "select"
+  },
+  {
+    "slug": "typ-knyhy",
+    "name": "Тип книги",
+    "type": "select"
+  },
+  {
+    "slug": "upakovka",
+    "name": "Упаковка",
+    "type": "select"
+  },
+  {
+    "slug": "format-vydannya",
+    "name": "Формат",
+    "type": "select"
+  },
+  {
+    "slug": "chas-hry",
+    "name": "Час гри",
+    "type": "select"
+  }
+]

@@ -1,0 +1,84 @@
+{
+  "supplier_code": "royaltoys",
+  "revision": "076_royaltoys_mapping_supplement",
+  "notes": {
+    "packaging_units": "Audit TSV values have no unit suffix; internal attrs are number type with names that do not assert cm/mm.",
+    "weight_normalization": "Mapping only; no new normalization rules (raw passthrough to text attr вага).",
+    "deferred_categories": "44, 74, 269, 298 — medium-confidence buckets, left unmapped pending review.",
+    "excluded_categories": "100 (РРЦ manifest excluded), 945 (orphan, no dict row)"
+  },
+  "new_attributes": [
+    {
+      "slug": "dovzhyna-habaryty-upakovky",
+      "name": "Габарити упаковки: довжина",
+      "type": "number"
+    },
+    {
+      "slug": "shyryna-habaryty-upakovky",
+      "name": "Габарити упаковки: ширина",
+      "type": "number"
+    },
+    {
+      "slug": "vysota-habaryty-upakovky",
+      "name": "Габарити упаковки: висота",
+      "type": "number"
+    }
+  ],
+  "attribute_mappings": [
+    {
+      "rt_param_name": "Габарити: довжина",
+      "internal_slug": "dovzhyna-habaryty-upakovky"
+    },
+    {
+      "rt_param_name": "Габарити: ширина",
+      "internal_slug": "shyryna-habaryty-upakovky"
+    },
+    {
+      "rt_param_name": "Габарити: висота",
+      "internal_slug": "vysota-habaryty-upakovky"
+    },
+    {
+      "rt_param_name": "Вага товару",
+      "internal_slug": "вага"
+    }
+  ],
+  "category_mappings": [
+    {"rt_external_id": "4", "target_slug": "rt-дитячі-дошки-для-малювання"},
+    {"rt_external_id": "11", "target_slug": "rt-іграшкова-дитяча-зброя"},
+    {"rt_external_id": "21", "target_slug": "rt-гойдалки-для-дітей"},
+    {"rt_external_id": "28", "target_slug": "rt-магнітна-риболовля-для-дітей"},
+    {"rt_external_id": "31", "target_slug": "rt-лялькові-будиночки"},
+    {"rt_external_id": "39", "target_slug": "rt-ліжечка-для-ляльок"},
+    {"rt_external_id": "76", "target_slug": "rt-інтерактивні-розмовляючі-плакати"},
+    {"rt_external_id": "98", "target_slug": "rt-дитячий-пластилін"},
+    {"rt_external_id": "114", "target_slug": "rt-повітряні-змії"},
+    {"rt_external_id": "116", "target_slug": "rt-килимки-для-йоги-та-фітнесу"},
+    {"rt_external_id": "118", "target_slug": "rt-дзиґи-infinity-nado-та-beyblade"},
+    {"rt_external_id": "146", "target_slug": "rt-іграшки-для-вулиці-та-дитячого-майданчика"},
+    {"rt_external_id": "219", "target_slug": "rt-набори-для-випалювання-по-дереву"},
+    {"rt_external_id": "268", "target_slug": "rt-туристичні-намети"},
+    {"rt_external_id": "286", "target_slug": "rt-альбоми-для-новонароджених"},
+    {"rt_external_id": "297", "target_slug": "rt-захисні-шоломи-налокітники-наколінники"},
+    {"rt_external_id": "337", "target_slug": "rt-дитячі-батути"},
+    {"rt_external_id": "351", "target_slug": "rt-трекінгові-палиці"},
+    {"rt_external_id": "357", "target_slug": "rt-дитячі-синтезатори-та-піаніно"},
+    {"rt_external_id": "363", "target_slug": "rt-аксесуари-для-пікніка"},
+    {"rt_external_id": "443", "target_slug": "rt-дитяча-зброя-на-пістонах"},
+    {"rt_external_id": "461", "target_slug": "rt-кубики-пірамідки"},
+    {"rt_external_id": "473", "target_slug": "rt-надувні-ігрові-центри"},
+    {"rt_external_id": "483", "target_slug": "rt-аквакилимки"},
+    {"rt_external_id": "484", "target_slug": "rt-дитячі-камери-фотоапарати"},
+    {"rt_external_id": "497", "target_slug": "rt-симпл-дімпл"},
+    {"rt_external_id": "504", "target_slug": "rt-дитяча-дерев-яна-рибалка-на-магнітах"},
+    {"rt_external_id": "536", "target_slug": "rt-шкільне-приладдя"},
+    {"rt_external_id": "567", "target_slug": "rt-мобілі-на-ліжечко"},
+    {"rt_external_id": "928", "target_slug": "rt-ліхтарі-та-акумулятори"},
+    {"rt_external_id": "1098", "target_slug": "rt-термоси"},
+    {"rt_external_id": "1103", "target_slug": "rt-обкладинки"},
+    {"rt_external_id": "1114", "target_slug": "rt-коректор"},
+    {"rt_external_id": "1126", "target_slug": "rt-резинки-для-грошей"},
+    {"rt_external_id": "1149", "target_slug": "rt-степлери"}
+  ],
+  "deferred_category_external_ids": ["44", "74", "269", "298"],
+  "excluded_category_external_ids": ["100", "945"]
+}

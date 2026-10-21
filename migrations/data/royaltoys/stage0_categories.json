@@ -1,0 +1,1932 @@
+[
+  {
+    "external_id": "1",
+    "name": "Дерев'яні іграшки",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "2",
+    "name": "Дитячі меблі",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "3",
+    "name": "Парти в дитячу кімнату",
+    "parent_external_id": "2"
+  },
+  {
+    "external_id": "4",
+    "name": "Дитячі дошки для малювання",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "5",
+    "name": "Дитячі столики та стільці",
+    "parent_external_id": "2"
+  },
+  {
+    "external_id": "6",
+    "name": "Дитячі ігрові намети, кошики для іграшок та кульки",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "7",
+    "name": "Біговели для дітей",
+    "parent_external_id": "79"
+  },
+  {
+    "external_id": "8",
+    "name": "Дитячі двоколісні велосипеди",
+    "parent_external_id": "295"
+  },
+  {
+    "external_id": "10",
+    "name": "Самокати дитячі",
+    "parent_external_id": "79"
+  },
+  {
+    "external_id": "11",
+    "name": "Іграшкова дитяча зброя",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "12",
+    "name": "Дитячі іграшкові автомати на пульках",
+    "parent_external_id": "11"
+  },
+  {
+    "external_id": "13",
+    "name": "Дитячі іграшкові луки, стріли, арбалети",
+    "parent_external_id": "11"
+  },
+  {
+    "external_id": "14",
+    "name": "Дитячі пістолети, гвинтівки з м'якими кулями",
+    "parent_external_id": "11"
+  },
+  {
+    "external_id": "15",
+    "name": "Іграшкові пістолети",
+    "parent_external_id": "11"
+  },
+  {
+    "external_id": "16",
+    "name": "Кульки для іграшкової зброї",
+    "parent_external_id": "11"
+  },
+  {
+    "external_id": "17",
+    "name": "Іграшки для малюків",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "18",
+    "name": "Іграшки для ванної та купання малюків",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "19",
+    "name": "Мильні бульбашки для дітей",
+    "parent_external_id": "146"
+  },
+  {
+    "external_id": "21",
+    "name": "Гойдалки для дітей",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "22",
+    "name": "Машинки іграшкові для дітей",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "23",
+    "name": "Іграшки з музичними ефектами",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "24",
+    "name": "Нічні світильники для немовлят",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "25",
+    "name": "Пісочні набори",
+    "parent_external_id": "146"
+  },
+  {
+    "external_id": "26",
+    "name": "Брязкальця, підвіски",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "27",
+    "name": "Розвиваючі килимки",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "28",
+    "name": "Магнітна риболовля для дітей",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "29",
+    "name": "Сортери, логіки для малюків",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "30",
+    "name": "Іграшки фігурки тварин",
+    "parent_external_id": "1864"
+  },
+  {
+    "external_id": "31",
+    "name": "Лялькові будиночки",
+    "parent_external_id": "102"
+  },
+  {
+    "external_id": "32",
+    "name": "Дитячі ігрови набори побутової техніки",
+    "parent_external_id": "81"
+  },
+  {
+    "external_id": "33",
+    "name": "Дитячі рольові набори лікаря",
+    "parent_external_id": "81"
+  },
+  {
+    "external_id": "34",
+    "name": "Дитячий ігровий набір кухня",
+    "parent_external_id": "81"
+  },
+  {
+    "external_id": "35",
+    "name": "Дитячий ігровий магазин, касса",
+    "parent_external_id": "81"
+  },
+  {
+    "external_id": "36",
+    "name": "Іграшковий салон краси, трюмо",
+    "parent_external_id": "81"
+  },
+  {
+    "external_id": "38",
+    "name": "Візочки для ляльок",
+    "parent_external_id": "102"
+  },
+  {
+    "external_id": "39",
+    "name": "Ліжечка для ляльок",
+    "parent_external_id": "102"
+  },
+  {
+    "external_id": "40",
+    "name": "Ляльки пупси, бебі борни",
+    "parent_external_id": "102"
+  },
+  {
+    "external_id": "41",
+    "name": "Барбі та схожі ляльки",
+    "parent_external_id": "102"
+  },
+  {
+    "external_id": "44",
+    "name": "Іграшки для хлопчиків",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "45",
+    "name": "Дитячі іграшкові автотреки",
+    "parent_external_id": "44"
+  },
+  {
+    "external_id": "46",
+    "name": "Дитячі набори для боксу та груші",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "47",
+    "name": "Ігрові рольові набори для хлопчиків",
+    "parent_external_id": "44"
+  },
+  {
+    "external_id": "48",
+    "name": "Іграшкова залізниця та потяги",
+    "parent_external_id": "44"
+  },
+  {
+    "external_id": "49",
+    "name": "Іграшкові машинки",
+    "parent_external_id": "44"
+  },
+  {
+    "external_id": "50",
+    "name": "Дитячий іграшковий інструмент",
+    "parent_external_id": "44"
+  },
+  {
+    "external_id": "52",
+    "name": "Іграшкові роботи-трансформери",
+    "parent_external_id": "44"
+  },
+  {
+    "external_id": "53",
+    "name": "Дитячі конструктори",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "54",
+    "name": "Металеві конструктори",
+    "parent_external_id": "53"
+  },
+  {
+    "external_id": "55",
+    "name": "Дитячі Музичні Інструменти",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "58",
+    "name": "Настільний  футбол",
+    "parent_external_id": "201"
+  },
+  {
+    "external_id": "59",
+    "name": "Настільний хокей",
+    "parent_external_id": "201"
+  },
+  {
+    "external_id": "60",
+    "name": "Іграшки на радіокеруванні",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "61",
+    "name": "Акумулятори та аксесуари до радіокерованих моделей",
+    "parent_external_id": "60"
+  },
+  {
+    "external_id": "66",
+    "name": "Машинки на радіокеруванні",
+    "parent_external_id": "60"
+  },
+  {
+    "external_id": "67",
+    "name": "Іграшкові роботи на радіокеруванні",
+    "parent_external_id": "60"
+  },
+  {
+    "external_id": "68",
+    "name": "Іграшкові танки на радіокеруванні",
+    "parent_external_id": "60"
+  },
+  {
+    "external_id": "69",
+    "name": "Радіокеровані іграшкові крани, екскаватори",
+    "parent_external_id": "60"
+  },
+  {
+    "external_id": "70",
+    "name": "Розвиваючі іграшки",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "73",
+    "name": "Дитячі ноутбуки, планшети",
+    "parent_external_id": "70"
+  },
+  {
+    "external_id": "74",
+    "name": "Набори для творчості",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "76",
+    "name": "Інтерактивні розмовляючі плакати",
+    "parent_external_id": "70"
+  },
+  {
+    "external_id": "78",
+    "name": "Спіннери",
+    "parent_external_id": "70"
+  },
+  {
+    "external_id": "79",
+    "name": "Дитячі транспортні засоби",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "80",
+    "name": "Кульки для сухого басейну",
+    "parent_external_id": "6"
+  },
+  {
+    "external_id": "81",
+    "name": "Іграшки для дівчаток",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "82",
+    "name": "Настільні ігри",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "83",
+    "name": "М'які іграшки",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "84",
+    "name": "Іграшкові фігурки героїв",
+    "parent_external_id": "1864"
+  },
+  {
+    "external_id": "86",
+    "name": "Набори для гри в дартс",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "87",
+    "name": "Кошик для іграшок",
+    "parent_external_id": "6"
+  },
+  {
+    "external_id": "88",
+    "name": "Дитячі ігрові намети",
+    "parent_external_id": "6"
+  },
+  {
+    "external_id": "90",
+    "name": "Каталки та толокари",
+    "parent_external_id": "79"
+  },
+  {
+    "external_id": "91",
+    "name": "Снежколеп",
+    "parent_external_id": "126"
+  },
+  {
+    "external_id": "92",
+    "name": "Конструктори магнітні",
+    "parent_external_id": "53"
+  },
+  {
+    "external_id": "93",
+    "name": "Конструктор ліпака",
+    "parent_external_id": "53"
+  },
+  {
+    "external_id": "95",
+    "name": "Конструктор для малюків з великими деталями",
+    "parent_external_id": "53"
+  },
+  {
+    "external_id": "96",
+    "name": "Рукоділля",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "97",
+    "name": "Художня творчість",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "98",
+    "name": "Дитячий Пластилін",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "99",
+    "name": "Кінетичний пісок",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "100",
+    "name": "(РРЦ) Рекомендована роздрібна ціна",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "101",
+    "name": "Пазли",
+    "parent_external_id": "70"
+  },
+  {
+    "external_id": "102",
+    "name": "Ляльки дитячі",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "104",
+    "name": "Головоломки для дітей та дорослих",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "105",
+    "name": "Кубик Рубіка",
+    "parent_external_id": "104"
+  },
+  {
+    "external_id": "106",
+    "name": "Дерев'яні головоломки",
+    "parent_external_id": "104"
+  },
+  {
+    "external_id": "107",
+    "name": "Набори металевих головоломок",
+    "parent_external_id": "104"
+  },
+  {
+    "external_id": "108",
+    "name": "Картини за номерами",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "109",
+    "name": "Конструктори з блоків типу Лего",
+    "parent_external_id": "53"
+  },
+  {
+    "external_id": "110",
+    "name": "Надувні гумові вироби",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "111",
+    "name": "Надувні Круги та Плотики для плавання",
+    "parent_external_id": "110"
+  },
+  {
+    "external_id": "112",
+    "name": "Дитячі надувні басейни",
+    "parent_external_id": "110"
+  },
+  {
+    "external_id": "113",
+    "name": "Надувні матраци",
+    "parent_external_id": "110"
+  },
+  {
+    "external_id": "114",
+    "name": "Повітряні змії",
+    "parent_external_id": "146"
+  },
+  {
+    "external_id": "115",
+    "name": "Товари для спорту",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "116",
+    "name": "Килимки для йоги та фітнесу",
+    "parent_external_id": "294"
+  },
+  {
+    "external_id": "117",
+    "name": "Букети з м'яких іграшок",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "118",
+    "name": "Дзиґи Infinity Nado та Beyblade",
+    "parent_external_id": "44"
+  },
+  {
+    "external_id": "119",
+    "name": "Мозаїка для дітей",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "125",
+    "name": "Дитячі водяні пістолети, автомати",
+    "parent_external_id": "11"
+  },
+  {
+    "external_id": "126",
+    "name": "Зимові іграшки для вулиці",
+    "parent_external_id": "146"
+  },
+  {
+    "external_id": "127",
+    "name": "Санки, Ледянка і тарілки",
+    "parent_external_id": "126"
+  },
+  {
+    "external_id": "130",
+    "name": "Все для свят, подарунки",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "146",
+    "name": "Іграшки для вулиці та дитячого майданчика",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "150",
+    "name": "Ігри-головоломки",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "151",
+    "name": "Пластикові ігри головоломки",
+    "parent_external_id": "104"
+  },
+  {
+    "external_id": "152",
+    "name": "Стрибуни для дітей",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "153",
+    "name": "Скейти, пеніборди, рипстіки",
+    "parent_external_id": "79"
+  },
+  {
+    "external_id": "156",
+    "name": "Маленькі дитячі ляльки",
+    "parent_external_id": "102"
+  },
+  {
+    "external_id": "176",
+    "name": "Дитячі мольберти і магнітні дошки",
+    "parent_external_id": "4"
+  },
+  {
+    "external_id": "177",
+    "name": "Дитячі дощечки для малювання",
+    "parent_external_id": "4"
+  },
+  {
+    "external_id": "179",
+    "name": "Іграшки для лялькового театру",
+    "parent_external_id": "83"
+  },
+  {
+    "external_id": "180",
+    "name": "Слайми та лизуни",
+    "parent_external_id": "488"
+  },
+  {
+    "external_id": "183",
+    "name": "Розвиваючі Магніти для дітей",
+    "parent_external_id": "70"
+  },
+  {
+    "external_id": "184",
+    "name": "Дитячі Двоколісні Самокати",
+    "parent_external_id": "10"
+  },
+  {
+    "external_id": "185",
+    "name": "Дитячі Триколісні Самокати",
+    "parent_external_id": "10"
+  },
+  {
+    "external_id": "186",
+    "name": "Товари для немовлят та новонароджених",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "187",
+    "name": "Розвиваючі килимки для немовлят",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "188",
+    "name": "Дерев'яні сортери і логіки",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "191",
+    "name": "Різні дерев'яні іграшки",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "198",
+    "name": "Монополія - настільна гра",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "199",
+    "name": "Ігри типу Дженга",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "200",
+    "name": "Шахи і Шашки",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "201",
+    "name": "Настільні спортивні ігри та столи",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "204",
+    "name": "Ляльки LOL (Лол), аксесуари",
+    "parent_external_id": "102"
+  },
+  {
+    "external_id": "205",
+    "name": "Дитячі мікроскопи і телескопи",
+    "parent_external_id": "70"
+  },
+  {
+    "external_id": "206",
+    "name": "Дитячі набори для дослідів",
+    "parent_external_id": "70"
+  },
+  {
+    "external_id": "207",
+    "name": "Набори для фокусів",
+    "parent_external_id": "70"
+  },
+  {
+    "external_id": "209",
+    "name": "М'ячі для фітнесу, фітболи",
+    "parent_external_id": "294"
+  },
+  {
+    "external_id": "211",
+    "name": "Крейда для Малювання",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "212",
+    "name": "Пальчикові фарби",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "215",
+    "name": "Одяг та аксесуари для Ляльок",
+    "parent_external_id": "102"
+  },
+  {
+    "external_id": "218",
+    "name": "Декупаж",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "219",
+    "name": "Набори для випалювання по дереву",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "220",
+    "name": "Іграшкові гаражі і паркінги",
+    "parent_external_id": "44"
+  },
+  {
+    "external_id": "221",
+    "name": "Розвиваючі ігри для малюків",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "222",
+    "name": "Набори для гри в покер",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "223",
+    "name": "Карткові ігри для дорослих 18+",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "224",
+    "name": "Гра Хто Я?",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "225",
+    "name": "Дитяче Лото і Доміно",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "226",
+    "name": "Ерудит (скрабл)",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "227",
+    "name": "Гра Морський Бій",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "229",
+    "name": "Різні Настільні ігри",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "231",
+    "name": "Карткові настільні ігри",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "242",
+    "name": "Гравюра для дітей",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "243",
+    "name": "Розпис по полотну",
+    "parent_external_id": "108"
+  },
+  {
+    "external_id": "260",
+    "name": "Електроніка",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "263",
+    "name": "Знижені в ціні товари",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "268",
+    "name": "Туристичні намети",
+    "parent_external_id": "269"
+  },
+  {
+    "external_id": "269",
+    "name": "Товари для туризму та відпочинку",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "271",
+    "name": "Надувні іграшки для басейну та купання",
+    "parent_external_id": "110"
+  },
+  {
+    "external_id": "274",
+    "name": "Стандартні картини за номерами",
+    "parent_external_id": "108"
+  },
+  {
+    "external_id": "275",
+    "name": "Картини по дереву",
+    "parent_external_id": "108"
+  },
+  {
+    "external_id": "276",
+    "name": "Алмазна Мозаїка за номерами",
+    "parent_external_id": "108"
+  },
+  {
+    "external_id": "278",
+    "name": "Картина за номерами стікерами",
+    "parent_external_id": "108"
+  },
+  {
+    "external_id": "279",
+    "name": "Дитячі книги",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "281",
+    "name": "Полиптих за номером",
+    "parent_external_id": "108"
+  },
+  {
+    "external_id": "282",
+    "name": "Вишивка хрестиком",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "283",
+    "name": "Акрилові фарби",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "284",
+    "name": "Полотна з Підрамником",
+    "parent_external_id": "108"
+  },
+  {
+    "external_id": "286",
+    "name": "Альбоми для новонароджених",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "287",
+    "name": "Розмальовки для дітей",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "289",
+    "name": "Гірки для дитячого майданчика",
+    "parent_external_id": "146"
+  },
+  {
+    "external_id": "290",
+    "name": "Автокрісла дитячі",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "292",
+    "name": "Крісла гойдалки для немовлят, шезлонги",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "294",
+    "name": "Товари для фітнесу та аеробіки",
+    "parent_external_id": "115"
+  },
+  {
+    "external_id": "295",
+    "name": "Велосипеди",
+    "parent_external_id": "79"
+  },
+  {
+    "external_id": "297",
+    "name": "Захисні шоломи, налокітники, наколінники",
+    "parent_external_id": "115"
+  },
+  {
+    "external_id": "298",
+    "name": "Товари для активного спорту",
+    "parent_external_id": "115"
+  },
+  {
+    "external_id": "299",
+    "name": "Силові тренажери",
+    "parent_external_id": "115"
+  },
+  {
+    "external_id": "301",
+    "name": "Бейсбольні набори",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "302",
+    "name": "Баскетбольні м'ячі та кошики",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "303",
+    "name": "Футбольні м'ячі та ворота",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "304",
+    "name": "Товари для плавання",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "305",
+    "name": "Тенісні ракетки, бадмінтон",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "306",
+    "name": "Аксесуари для фітнесу",
+    "parent_external_id": "294"
+  },
+  {
+    "external_id": "307",
+    "name": "Гантелі, штанги і гирі",
+    "parent_external_id": "299"
+  },
+  {
+    "external_id": "308",
+    "name": "Турніки для будинку",
+    "parent_external_id": "299"
+  },
+  {
+    "external_id": "309",
+    "name": "Тренажери для преса і спини",
+    "parent_external_id": "299"
+  },
+  {
+    "external_id": "310",
+    "name": "Тренажери для віджимання",
+    "parent_external_id": "299"
+  },
+  {
+    "external_id": "314",
+    "name": "Роликові ковзани дитячі",
+    "parent_external_id": "79"
+  },
+  {
+    "external_id": "315",
+    "name": "Дитячі триколісні велосипеди",
+    "parent_external_id": "295"
+  },
+  {
+    "external_id": "318",
+    "name": "Олівці",
+    "parent_external_id": "1091"
+  },
+  {
+    "external_id": "320",
+    "name": "Волейбольні м'ячі",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "321",
+    "name": "Стільчики для годування дітей",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "322",
+    "name": "Насоси для матрасів та гумових виробів",
+    "parent_external_id": "110"
+  },
+  {
+    "external_id": "323",
+    "name": "В'язання гачком",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "328",
+    "name": "Бізіборди",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "331",
+    "name": "Дерев'яні дитячі конструктори",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "332",
+    "name": "Дерев'яні іграшки-шнурівки",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "333",
+    "name": "Дерев'яні іграшкові кубики, пірамідки",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "334",
+    "name": "Дерев'яні іграшки-лабіринти",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "335",
+    "name": "Дерев'яні дитячі пазли",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "336",
+    "name": "Дитячі горщики",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "337",
+    "name": "Дитячі батути",
+    "parent_external_id": "146"
+  },
+  {
+    "external_id": "339",
+    "name": "Дитячі ігрові набори для прибирання",
+    "parent_external_id": "81"
+  },
+  {
+    "external_id": "340",
+    "name": "Колекційні іграшкові моделі",
+    "parent_external_id": "49"
+  },
+  {
+    "external_id": "341",
+    "name": "Міські служби іграшкові машинки",
+    "parent_external_id": "49"
+  },
+  {
+    "external_id": "342",
+    "name": "Сільськогосподарські  дитячі машинки",
+    "parent_external_id": "49"
+  },
+  {
+    "external_id": "343",
+    "name": "Будівельні дитячі машинки",
+    "parent_external_id": "49"
+  },
+  {
+    "external_id": "344",
+    "name": "Різний іграшковий транспорт",
+    "parent_external_id": "49"
+  },
+  {
+    "external_id": "347",
+    "name": "Навчальні настільні ігри",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "348",
+    "name": "Каталки з ручкою і на мотузочці",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "351",
+    "name": "Трекінгові палиці",
+    "parent_external_id": "269"
+  },
+  {
+    "external_id": "352",
+    "name": "Книжечки для найменших",
+    "parent_external_id": "279"
+  },
+  {
+    "external_id": "356",
+    "name": "Дитячі барабани",
+    "parent_external_id": "55"
+  },
+  {
+    "external_id": "357",
+    "name": "Дитячі Синтезатори та Піаніно",
+    "parent_external_id": "55"
+  },
+  {
+    "external_id": "358",
+    "name": "Дитячі гітари",
+    "parent_external_id": "55"
+  },
+  {
+    "external_id": "359",
+    "name": "Різні музичні інструменти",
+    "parent_external_id": "55"
+  },
+  {
+    "external_id": "361",
+    "name": "Гойдалки для дітей",
+    "parent_external_id": "146"
+  },
+  {
+    "external_id": "362",
+    "name": "Будиночки для дитячого майданчика",
+    "parent_external_id": "146"
+  },
+  {
+    "external_id": "363",
+    "name": "Аксесуари для пікніка",
+    "parent_external_id": "269"
+  },
+  {
+    "external_id": "364",
+    "name": "Різні Іграшки для вулиці",
+    "parent_external_id": "146"
+  },
+  {
+    "external_id": "367",
+    "name": "Фоторамки і фотоальбоми",
+    "parent_external_id": "130"
+  },
+  {
+    "external_id": "368",
+    "name": "Свічки своїми руками",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "370",
+    "name": "Прикраси Своїми Руками",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "371",
+    "name": "Скрапбукінг",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "372",
+    "name": "Дитячі відбитки",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "373",
+    "name": "М'які іграшки своїми руками",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "374",
+    "name": "Глина для ліплення",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "375",
+    "name": "Вишивка бісером",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "376",
+    "name": "Мило своїми руками",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "377",
+    "name": "Різні вироби своїми руками",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "383",
+    "name": "Енциклопедії для дітей",
+    "parent_external_id": "279"
+  },
+  {
+    "external_id": "384",
+    "name": "Книжки для дошкільнят",
+    "parent_external_id": "279"
+  },
+  {
+    "external_id": "407",
+    "name": "Новорічні іграшки та товари",
+    "parent_external_id": "130"
+  },
+  {
+    "external_id": "431",
+    "name": "Дитячі парасольки",
+    "parent_external_id": "620"
+  },
+  {
+    "external_id": "440",
+    "name": "Дитячі гумові м'ячі",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "443",
+    "name": "Дитяча зброя на пістонах",
+    "parent_external_id": "11"
+  },
+  {
+    "external_id": "452",
+    "name": "Подарункова упаковка",
+    "parent_external_id": "130"
+  },
+  {
+    "external_id": "453",
+    "name": "Повітряні кульки",
+    "parent_external_id": "130"
+  },
+  {
+    "external_id": "455",
+    "name": "Дерев'яні пазли для дорослих",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "456",
+    "name": "Дерев'яні балансири",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "457",
+    "name": "Дерев'яні розвиваючі іграшки",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "458",
+    "name": "Каталки ходунки",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "459",
+    "name": "Іграшка Неваляшка",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "460",
+    "name": "Дитяче кермо",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "461",
+    "name": "Кубики, пірамідки",
+    "parent_external_id": "17"
+  },
+  {
+    "external_id": "462",
+    "name": "Навчальні кубики",
+    "parent_external_id": "461"
+  },
+  {
+    "external_id": "463",
+    "name": "М'які кубики",
+    "parent_external_id": "461"
+  },
+  {
+    "external_id": "465",
+    "name": "Масажні ролики",
+    "parent_external_id": "294"
+  },
+  {
+    "external_id": "466",
+    "name": "Фітнес резинки",
+    "parent_external_id": "294"
+  },
+  {
+    "external_id": "467",
+    "name": "Скакалки",
+    "parent_external_id": "294"
+  },
+  {
+    "external_id": "469",
+    "name": "Хулахупи, фітнес обручі",
+    "parent_external_id": "294"
+  },
+  {
+    "external_id": "471",
+    "name": "Дитячі кеглі",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "472",
+    "name": "Кільцекиди",
+    "parent_external_id": "298"
+  },
+  {
+    "external_id": "473",
+    "name": "Надувні ігрові центри",
+    "parent_external_id": "110"
+  },
+  {
+    "external_id": "477",
+    "name": "Дитячі нарукавники і жилети",
+    "parent_external_id": "110"
+  },
+  {
+    "external_id": "478",
+    "name": "Дерев'яна зброя",
+    "parent_external_id": "11"
+  },
+  {
+    "external_id": "479",
+    "name": "Дитячі лопати",
+    "parent_external_id": "146"
+  },
+  {
+    "external_id": "481",
+    "name": "Дитячі розвиваючі картки",
+    "parent_external_id": "279"
+  },
+  {
+    "external_id": "483",
+    "name": "Аквакилимки",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "484",
+    "name": "Дитячі камери, фотоапарати",
+    "parent_external_id": "260"
+  },
+  {
+    "external_id": "485",
+    "name": "Портативні приставки",
+    "parent_external_id": "260"
+  },
+  {
+    "external_id": "487",
+    "name": "Дитячі Пірамідки",
+    "parent_external_id": "461"
+  },
+  {
+    "external_id": "488",
+    "name": "Іграшки антистрес",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "489",
+    "name": "Іграшки Pop it",
+    "parent_external_id": "488"
+  },
+  {
+    "external_id": "490",
+    "name": "Різні іграшки антистрес",
+    "parent_external_id": "488"
+  },
+  {
+    "external_id": "497",
+    "name": "Симпл Дімпл",
+    "parent_external_id": "488"
+  },
+  {
+    "external_id": "504",
+    "name": "Дитяча дерев'яна рибалка на магнітах",
+    "parent_external_id": "1"
+  },
+  {
+    "external_id": "508",
+    "name": "Іграшковий посуд",
+    "parent_external_id": "81"
+  },
+  {
+    "external_id": "509",
+    "name": "Іграшкові продукти та їжа",
+    "parent_external_id": "81"
+  },
+  {
+    "external_id": "510",
+    "name": "Дитяча косметика та прикраси",
+    "parent_external_id": "81"
+  },
+  {
+    "external_id": "514",
+    "name": "Лялька манекен",
+    "parent_external_id": "102"
+  },
+  {
+    "external_id": "518",
+    "name": "Мафія",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "520",
+    "name": "Твістер",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "521",
+    "name": "Вікторина",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "522",
+    "name": "Крокодил",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "523",
+    "name": "Дуплет і Мемо",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "524",
+    "name": "Ігри-бродилки",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "527",
+    "name": "Ігри на магнітах",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "528",
+    "name": "Водяні розмальовки",
+    "parent_external_id": "287"
+  },
+  {
+    "external_id": "529",
+    "name": "Розмальовки для малюків",
+    "parent_external_id": "287"
+  },
+  {
+    "external_id": "530",
+    "name": "Розмальовки з мультфільмів",
+    "parent_external_id": "287"
+  },
+  {
+    "external_id": "532",
+    "name": "Flynova Літаючі Кулі",
+    "parent_external_id": "60"
+  },
+  {
+    "external_id": "535",
+    "name": "Аліас Або Скажи Інакше",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "536",
+    "name": "Шкільне приладдя",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "537",
+    "name": "Фломастери, маркери",
+    "parent_external_id": "1091"
+  },
+  {
+    "external_id": "538",
+    "name": "Валіза для малювання",
+    "parent_external_id": "74"
+  },
+  {
+    "external_id": "541",
+    "name": "Блокноти",
+    "parent_external_id": "1090"
+  },
+  {
+    "external_id": "542",
+    "name": "Фарби",
+    "parent_external_id": "1092"
+  },
+  {
+    "external_id": "543",
+    "name": "Ручки",
+    "parent_external_id": "1091"
+  },
+  {
+    "external_id": "544",
+    "name": "Дитячі пазли",
+    "parent_external_id": "101"
+  },
+  {
+    "external_id": "545",
+    "name": "Класичні Пазли",
+    "parent_external_id": "101"
+  },
+  {
+    "external_id": "546",
+    "name": "Пазли для найменших",
+    "parent_external_id": "544"
+  },
+  {
+    "external_id": "547",
+    "name": "М'які пазли",
+    "parent_external_id": "544"
+  },
+  {
+    "external_id": "548",
+    "name": "Магнітні пазли",
+    "parent_external_id": "544"
+  },
+  {
+    "external_id": "549",
+    "name": "Пазли-вкладиші",
+    "parent_external_id": "544"
+  },
+  {
+    "external_id": "550",
+    "name": "Книги з наклейками",
+    "parent_external_id": "279"
+  },
+  {
+    "external_id": "555",
+    "name": "М'які книги для малюків",
+    "parent_external_id": "279"
+  },
+  {
+    "external_id": "558",
+    "name": "Зброя зі звуковими ефектами",
+    "parent_external_id": "11"
+  },
+  {
+    "external_id": "560",
+    "name": "Товари для сну малюків",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "562",
+    "name": "Плакат букваря",
+    "parent_external_id": "76"
+  },
+  {
+    "external_id": "563",
+    "name": "Інтерактивні килимки",
+    "parent_external_id": "76"
+  },
+  {
+    "external_id": "567",
+    "name": "Мобілі на ліжечко",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "570",
+    "name": "Книги для дітей початкових класів",
+    "parent_external_id": "279"
+  },
+  {
+    "external_id": "571",
+    "name": "Книги для підлітків",
+    "parent_external_id": "279"
+  },
+  {
+    "external_id": "573",
+    "name": "Електронні конструктори",
+    "parent_external_id": "53"
+  },
+  {
+    "external_id": "574",
+    "name": "Дитячі ксилофони",
+    "parent_external_id": "55"
+  },
+  {
+    "external_id": "585",
+    "name": "Пенали шкільні",
+    "parent_external_id": "1094"
+  },
+  {
+    "external_id": "620",
+    "name": "Одяг та аксесуари",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "621",
+    "name": "Дитячі аксесуари",
+    "parent_external_id": "620"
+  },
+  {
+    "external_id": "623",
+    "name": "Рюкзаки та сумки",
+    "parent_external_id": "620"
+  },
+  {
+    "external_id": "624",
+    "name": "Інтерактивні м'які іграшки",
+    "parent_external_id": "83"
+  },
+  {
+    "external_id": "625",
+    "name": "Плюшеві іграшки",
+    "parent_external_id": "83"
+  },
+  {
+    "external_id": "626",
+    "name": "М'які іграшки Антистрес",
+    "parent_external_id": "83"
+  },
+  {
+    "external_id": "686",
+    "name": "М'яконобивні ляльки",
+    "parent_external_id": "102"
+  },
+  {
+    "external_id": "695",
+    "name": "Скарбнички, сейфи",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "696",
+    "name": "Електронні скарбнички",
+    "parent_external_id": "695"
+  },
+  {
+    "external_id": "766",
+    "name": "Каркасні басейни",
+    "parent_external_id": "110"
+  },
+  {
+    "external_id": "782",
+    "name": "Маски, аксесуари",
+    "parent_external_id": "130"
+  },
+  {
+    "external_id": "783",
+    "name": "Іграшки-приколи",
+    "parent_external_id": "130"
+  },
+  {
+    "external_id": "903",
+    "name": "Товари під замовлення",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "928",
+    "name": "Ліхтарі та акумулятори",
+    "parent_external_id": "260"
+  },
+  {
+    "external_id": "956",
+    "name": "Електромобілі",
+    "parent_external_id": "79"
+  },
+  {
+    "external_id": "958",
+    "name": "Велокарти",
+    "parent_external_id": "79"
+  },
+  {
+    "external_id": "959",
+    "name": "Дитячі коляски",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "960",
+    "name": "Обладнання та аксесуари для басейнів",
+    "parent_external_id": "110"
+  },
+  {
+    "external_id": "975",
+    "name": "Піксельні конструктори",
+    "parent_external_id": "53"
+  },
+  {
+    "external_id": "1076",
+    "name": "Ліжечка, манежі для дітей",
+    "parent_external_id": "2"
+  },
+  {
+    "external_id": "1079",
+    "name": "Циркулі, лінійки, трафарети",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1080",
+    "name": "Ластик, точилки, ножиці, коректор, резинки  для грошей",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1081",
+    "name": "Кольоровий папір, картон, клей",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1082",
+    "name": "Наклейки, стікери, закладки",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1090",
+    "name": "Зошити, блокноти, щоденники, обкладинки",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1091",
+    "name": "Ручки, олівці, фломастери, маркери",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1092",
+    "name": "Фарби, пензлики, альбоми",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1094",
+    "name": "Пенали, папки, підставки для книг",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1095",
+    "name": "Плакати, розклад уроків",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1096",
+    "name": "Ланч бокси, термоси, пляшечки",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1097",
+    "name": "Ланч бокси",
+    "parent_external_id": "1096"
+  },
+  {
+    "external_id": "1098",
+    "name": "Термоси",
+    "parent_external_id": "1096"
+  },
+  {
+    "external_id": "1099",
+    "name": "Пляшечки",
+    "parent_external_id": "1096"
+  },
+  {
+    "external_id": "1100",
+    "name": "Альбоми",
+    "parent_external_id": "1092"
+  },
+  {
+    "external_id": "1101",
+    "name": "Зошити",
+    "parent_external_id": "1090"
+  },
+  {
+    "external_id": "1102",
+    "name": "Щоденники",
+    "parent_external_id": "1090"
+  },
+  {
+    "external_id": "1103",
+    "name": "Обкладинки",
+    "parent_external_id": "1090"
+  },
+  {
+    "external_id": "1105",
+    "name": "Наліпки",
+    "parent_external_id": "1082"
+  },
+  {
+    "external_id": "1106",
+    "name": "Стікери",
+    "parent_external_id": "1082"
+  },
+  {
+    "external_id": "1107",
+    "name": "Закладки",
+    "parent_external_id": "1082"
+  },
+  {
+    "external_id": "1108",
+    "name": "Кольоровий папір",
+    "parent_external_id": "1081"
+  },
+  {
+    "external_id": "1109",
+    "name": "Картон",
+    "parent_external_id": "1081"
+  },
+  {
+    "external_id": "1110",
+    "name": "Клей",
+    "parent_external_id": "1081"
+  },
+  {
+    "external_id": "1111",
+    "name": "Ластик",
+    "parent_external_id": "1080"
+  },
+  {
+    "external_id": "1112",
+    "name": "Стругачки",
+    "parent_external_id": "1080"
+  },
+  {
+    "external_id": "1113",
+    "name": "Ножиці",
+    "parent_external_id": "1080"
+  },
+  {
+    "external_id": "1114",
+    "name": "Коректор",
+    "parent_external_id": "1080"
+  },
+  {
+    "external_id": "1116",
+    "name": "Циркулі",
+    "parent_external_id": "1079"
+  },
+  {
+    "external_id": "1117",
+    "name": "Лінійки",
+    "parent_external_id": "1079"
+  },
+  {
+    "external_id": "1118",
+    "name": "Трафарети",
+    "parent_external_id": "1079"
+  },
+  {
+    "external_id": "1121",
+    "name": "Картини за номерами без підрамника",
+    "parent_external_id": "108"
+  },
+  {
+    "external_id": "1124",
+    "name": "Підставки для книг, органайзери",
+    "parent_external_id": "1094"
+  },
+  {
+    "external_id": "1126",
+    "name": "Резинки для грошей",
+    "parent_external_id": "1080"
+  },
+  {
+    "external_id": "1148",
+    "name": "Папки",
+    "parent_external_id": "1094"
+  },
+  {
+    "external_id": "1149",
+    "name": "Степлери",
+    "parent_external_id": "1080"
+  },
+  {
+    "external_id": "1185",
+    "name": "Брендові іграшки",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "1200",
+    "name": "Святковий посуд та декор",
+    "parent_external_id": "130"
+  },
+  {
+    "external_id": "1283",
+    "name": "Тривимірні пазли-конструктори",
+    "parent_external_id": "53"
+  },
+  {
+    "external_id": "1297",
+    "name": "Дитячий посуд",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "1299",
+    "name": "Соски, пустушки, прорізувачі",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "1301",
+    "name": "Дитяча гігієна та догляд",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "1302",
+    "name": "Дитяча безпека",
+    "parent_external_id": "186"
+  },
+  {
+    "external_id": "1323",
+    "name": "М'які іграшки персонажі Мультфільмів",
+    "parent_external_id": "83"
+  },
+  {
+    "external_id": "1331",
+    "name": "Аксесуари для волосся",
+    "parent_external_id": "81"
+  },
+  {
+    "external_id": "1668",
+    "name": "Значки і брелоки",
+    "parent_external_id": "620"
+  },
+  {
+    "external_id": "1680",
+    "name": "Тимчасові татуювання",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "1685",
+    "name": "Тісто для ліплення",
+    "parent_external_id": "98"
+  },
+  {
+    "external_id": "1686",
+    "name": "Повітряний пластилін",
+    "parent_external_id": "98"
+  },
+  {
+    "external_id": "1687",
+    "name": "Класичний пластилін",
+    "parent_external_id": "98"
+  },
+  {
+    "external_id": "1692",
+    "name": "Декоративные подушки",
+    "parent_external_id": "620"
+  },
+  {
+    "external_id": "1715",
+    "name": "Розмальовки антистрес",
+    "parent_external_id": "287"
+  },
+  {
+    "external_id": "1716",
+    "name": "Алмазна мозаїка для дітей",
+    "parent_external_id": "108"
+  },
+  {
+    "external_id": "1718",
+    "name": "Термомозаїка",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "1719",
+    "name": "Військовий транспорт",
+    "parent_external_id": "49"
+  },
+  {
+    "external_id": "1720",
+    "name": "Стретч-іграшки",
+    "parent_external_id": "488"
+  },
+  {
+    "external_id": "1856",
+    "name": "Фетр, фоаміран, гофропапір",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "1857",
+    "name": "Пензлі",
+    "parent_external_id": "1092"
+  },
+  {
+    "external_id": "1858",
+    "name": "Заготовки для декорування",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "1859",
+    "name": "Декоративні елементи",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "1860",
+    "name": "Стрічки для рукоділля",
+    "parent_external_id": "96"
+  },
+  {
+    "external_id": "1863",
+    "name": "Інтерактивні тварини",
+    "parent_external_id": "1864"
+  },
+  {
+    "external_id": "1864",
+    "name": "Фігурки героїв та тварин",
+    "parent_external_id": null
+  },
+  {
+    "external_id": "1929",
+    "name": "Художні аксесуари та інструменти",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "1992",
+    "name": "Метафоричні асоціативні картки (МАК)",
+    "parent_external_id": "82"
+  },
+  {
+    "external_id": "2006",
+    "name": "Офисные принадлежности",
+    "parent_external_id": "536"
+  },
+  {
+    "external_id": "2026",
+    "name": "Сквіши",
+    "parent_external_id": "488"
+  }
+]

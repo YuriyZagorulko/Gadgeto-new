@@ -59,8 +59,10 @@ Thumbs.db
 # IDE-specific
 .DS_Store
 
-# Persistent uploaded media
+# Persistent uploaded media (repo migration payloads live under migrations/data/)
 data/
+!migrations/data/
+!migrations/data/**
 .helper
 audit_reports/
 # Celery Beat scheduler state
@@ -68,3 +70,4 @@ backend/celerybeat-schedule.*
 backend/celerybeat-schedule
 frontend/.next-bak
 admin/.next-bak
+reports/

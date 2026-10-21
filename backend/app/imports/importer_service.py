@@ -265,11 +265,11 @@ def _make_progress(conn, job_id):
     return _progress
 
 
-def _cleanup_supplier_temp_files(supplier_code: str):
+def _cleanup_supplier_temp_files(supplier_code: str, job_id: int | None = None):
     """Remove temporary working files created during a supplier import."""
     from app.core.config import settings as app_settings
+    feeds_dir = app_settings.SUPPLIER_FEEDS_DIR or "/data/feeds"
     if supplier_code == "itlink":
-        feeds_dir = app_settings.SUPPLIER_FEEDS_DIR or "/data/feeds"
         itlink_dir = os.path.join(feeds_dir, "itlink")
         if os.path.isdir(itlink_dir):
             for fn in os.listdir(itlink_dir):
@@ -280,6 +280,23 @@ def _cleanup_supplier_temp_files(supplier_code: str):
                             os.remove(path)
                     except OSError:
                         pass
+    elif supplier_code == "royaltoys" and job_id is not None:
+        base = os.path.join(feeds_dir, "royaltoys", f"royaltoys_{job_id}.xml")
+        for path in (base, base + ".tmp"):
+            try:
+                if os.path.isfile(path):
+                    os.remove(path)
+            except OSError:
+                pass
+
+
+def _prepare_importer(importer, supplier_code: str, job_id: int):
+    """Supplier-specific setup before dictionary sync / run."""
+    if supplier_code == "royaltoys":
+        assign = getattr(importer, "assign_job_feed_path", None)
+        if assign is None:
+            raise RuntimeError("Royal Toys importer missing assign_job_feed_path")
+        assign(job_id)
 
 
 def _start_heartbeat(job_id: int, run_id=None):
@@ -384,6 +401,7 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         progress("authenticating", 0, 0, 0, 0, 0, 0, "Авторизація...")
         progress("downloading", 0, 0, 0, 0, 0, 0, "Завантаження каталогу...")
         importer = entry["importer"]()
+        _prepare_importer(importer, supplier_code, job_id)
 
         # ── Step 1: Synchronize supplier dictionaries ───────────────────────
         # Download/parse the feed and upsert supplier_categories /
@@ -415,7 +433,7 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         try:
             stats = importer.run(import_type)
         finally:
-            _cleanup_supplier_temp_files(supplier_code)
+            _cleanup_supplier_temp_files(supplier_code, job_id=job_id)
 
         if _cancelled(job_id):
             raise ImportCancelled()
@@ -742,7 +760,7 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         except Exception:
             pass
         try:
-            _cleanup_supplier_temp_files(supplier_code)
+            _cleanup_supplier_temp_files(supplier_code, job_id=job_id)
         except Exception:
             pass
         try:

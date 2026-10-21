@@ -1,0 +1,353 @@
+[
+  {
+    "attribute": "Вік",
+    "source_value": "Від 3-х років",
+    "target_value": "Від 3 років",
+    "offer_instances": "7145",
+    "approval_status": "approved",
+    "semantic_basis": "Від 3-х років -> Від 3 років",
+    "test_id": "vik_від 3-х років"
+  },
+  {
+    "attribute": "Стать",
+    "source_value": "Унісекс",
+    "target_value": "унісекс",
+    "offer_instances": "14657",
+    "approval_status": "approved",
+    "semantic_basis": "Унісекс -> унісекс",
+    "test_id": "stat_unisex_neutral"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 12 міс",
+    "target_value": "Від 12 місяців",
+    "offer_instances": "748",
+    "approval_status": "approved",
+    "semantic_basis": "Від 12 міс -> Від 12 місяців",
+    "test_id": "vik_від 12 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 7-ми років",
+    "target_value": "Від 7-ми років",
+    "offer_instances": "418",
+    "approval_status": "approved",
+    "semantic_basis": "Від 7-ми років -> Від 7-ми років",
+    "test_id": "vik_від 7-ми років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 6-ти років",
+    "target_value": "Від 6 років",
+    "offer_instances": "2643",
+    "approval_status": "approved",
+    "semantic_basis": "Від 6-ти років -> Від 6 років",
+    "test_id": "vik_від 6-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 5-ти років",
+    "target_value": "Від 5 років",
+    "offer_instances": "1440",
+    "approval_status": "approved",
+    "semantic_basis": "Від 5-ти років -> Від 5 років",
+    "test_id": "vik_від 5-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 8-ми років",
+    "target_value": "Від 8 років",
+    "offer_instances": "637",
+    "approval_status": "approved",
+    "semantic_basis": "Від 8-ми років -> Від 8 років",
+    "test_id": "vik_від 8-ми років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 2-х років",
+    "target_value": "Від 2 років",
+    "offer_instances": "616",
+    "approval_status": "approved",
+    "semantic_basis": "Від 2-х років -> Від 2 років",
+    "test_id": "vik_від 2-х років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 4-х років",
+    "target_value": "Від 4 років",
+    "offer_instances": "786",
+    "approval_status": "approved",
+    "semantic_basis": "Від 4-х років -> Від 4 років",
+    "test_id": "vik_від 4-х років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 10-ти років",
+    "target_value": "Від 10 років",
+    "offer_instances": "718",
+    "approval_status": "approved",
+    "semantic_basis": "Від 10-ти років -> Від 10 років",
+    "test_id": "vik_від 10-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 6 міс",
+    "target_value": "Від 6 місяців",
+    "offer_instances": "256",
+    "approval_status": "approved",
+    "semantic_basis": "Від 6 міс -> Від 6 місяців",
+    "test_id": "vik_від 6 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 9-ти років",
+    "target_value": "Від 9-ти років",
+    "offer_instances": "70",
+    "approval_status": "approved",
+    "semantic_basis": "Від 9-ти років -> Від 9-ти років",
+    "test_id": "vik_від 9-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "від 18-ти років",
+    "target_value": "від 18-ти років",
+    "offer_instances": "161",
+    "approval_status": "approved",
+    "semantic_basis": "від 18-ти років -> від 18-ти років",
+    "test_id": "vik_від 18-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 12-ти років",
+    "target_value": "Від 12-ти років",
+    "offer_instances": "994",
+    "approval_status": "approved",
+    "semantic_basis": "Від 12-ти років -> Від 12-ти років",
+    "test_id": "vik_від 12-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 11-ти років",
+    "target_value": "Від 11-ти років",
+    "offer_instances": "12",
+    "approval_status": "approved",
+    "semantic_basis": "Від 11-ти років -> Від 11-ти років",
+    "test_id": "vik_від 11-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 14-ти років",
+    "target_value": "Від 14 років",
+    "offer_instances": "203",
+    "approval_status": "approved",
+    "semantic_basis": "Від 14-ти років -> Від 14 років",
+    "test_id": "vik_від 14-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "З народження",
+    "target_value": "0 місяців (від народження)",
+    "offer_instances": "361",
+    "approval_status": "approved",
+    "semantic_basis": "З народження -> 0 місяців (від народження)",
+    "test_id": "vik_з народження"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 1 міс",
+    "target_value": "Від 1 міс",
+    "offer_instances": "4",
+    "approval_status": "approved",
+    "semantic_basis": "Від 1 міс -> Від 1 міс",
+    "test_id": "vik_від 1 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 18 міс",
+    "target_value": "Від 18 місяців",
+    "offer_instances": "65",
+    "approval_status": "approved",
+    "semantic_basis": "Від 18 міс -> Від 18 місяців",
+    "test_id": "vik_від 18 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "від 3 років",
+    "target_value": "Від 3 років",
+    "offer_instances": "10",
+    "approval_status": "approved",
+    "semantic_basis": "від 3 років -> Від 3 років",
+    "test_id": "vik_від 3 років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 1 року",
+    "target_value": "Від 1 року",
+    "offer_instances": "11",
+    "approval_status": "approved",
+    "semantic_basis": "Від 1 року -> Від 1 року",
+    "test_id": "vik_від 1 року"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 3 міс",
+    "target_value": "Від 3 місяців",
+    "offer_instances": "128",
+    "approval_status": "approved",
+    "semantic_basis": "Від 3 міс -> Від 3 місяців",
+    "test_id": "vik_від 3 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 4 міс",
+    "target_value": "Від 4 міс",
+    "offer_instances": "56",
+    "approval_status": "approved",
+    "semantic_basis": "Від 4 міс -> Від 4 міс",
+    "test_id": "vik_від 4 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 9 міс",
+    "target_value": "Від 9 міс",
+    "offer_instances": "27",
+    "approval_status": "approved",
+    "semantic_basis": "Від 9 міс -> Від 9 міс",
+    "test_id": "vik_від 9 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 15-ти років",
+    "target_value": "Від 15-ти років",
+    "offer_instances": "27",
+    "approval_status": "approved",
+    "semantic_basis": "Від 15-ти років -> Від 15-ти років",
+    "test_id": "vik_від 15-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 16-ти років",
+    "target_value": "Від 16-ти років",
+    "offer_instances": "70",
+    "approval_status": "approved",
+    "semantic_basis": "Від 16-ти років -> Від 16-ти років",
+    "test_id": "vik_від 16-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 10 міс",
+    "target_value": "Від 10 місяців",
+    "offer_instances": "14",
+    "approval_status": "approved",
+    "semantic_basis": "Від 10 міс -> Від 10 місяців",
+    "test_id": "vik_від 10 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 8 міс",
+    "target_value": "Від 8 міс",
+    "offer_instances": "2",
+    "approval_status": "approved",
+    "semantic_basis": "Від 8 міс -> Від 8 міс",
+    "test_id": "vik_від 8 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 2 міс",
+    "target_value": "Від 2 міс",
+    "offer_instances": "1",
+    "approval_status": "approved",
+    "semantic_basis": "Від 2 міс -> Від 2 міс",
+    "test_id": "vik_від 2 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 16 міс",
+    "target_value": "Від 16 міс",
+    "offer_instances": "17",
+    "approval_status": "approved",
+    "semantic_basis": "Від 16 міс -> Від 16 міс",
+    "test_id": "vik_від 16 міс"
+  },
+  {
+    "attribute": "Стать",
+    "source_value": "Унісекс",
+    "target_value": "унісекс",
+    "offer_instances": "14657",
+    "approval_status": "approved",
+    "semantic_basis": "User: neutral only",
+    "test_id": "stat_unisex_neutral"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 3-х років",
+    "target_value": "Від 3 років",
+    "offer_instances": "7145",
+    "approval_status": "approved",
+    "semantic_basis": "Orthographic alias of internal enum",
+    "test_id": "vik_від 3-х років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 4-х років",
+    "target_value": "Від 4 років",
+    "offer_instances": "786",
+    "approval_status": "approved",
+    "semantic_basis": "Orthographic alias of internal enum",
+    "test_id": "vik_від 4-х років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 5-ти років",
+    "target_value": "Від 5 років",
+    "offer_instances": "1440",
+    "approval_status": "approved",
+    "semantic_basis": "Orthographic alias of internal enum",
+    "test_id": "vik_від 5-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 6-ти років",
+    "target_value": "Від 6 років",
+    "offer_instances": "2643",
+    "approval_status": "approved",
+    "semantic_basis": "Orthographic alias of internal enum",
+    "test_id": "vik_від 6-ти років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 7-ми років",
+    "target_value": "Від 7 років",
+    "offer_instances": "418",
+    "approval_status": "approved",
+    "semantic_basis": "Orthographic alias of internal enum",
+    "test_id": "vik_від 7-ми років"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 12 міс",
+    "target_value": "Від 12 місяців",
+    "offer_instances": "748",
+    "approval_status": "approved",
+    "semantic_basis": "Orthographic alias of internal enum",
+    "test_id": "vik_від 12 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "Від 18 міс",
+    "target_value": "Від 18 місяців",
+    "offer_instances": "65",
+    "approval_status": "approved",
+    "semantic_basis": "Orthographic alias of internal enum",
+    "test_id": "vik_від 18 міс"
+  },
+  {
+    "attribute": "Вік",
+    "source_value": "З народження",
+    "target_value": "0 місяців (від народження)",
+    "offer_instances": "361",
+    "approval_status": "approved",
+    "semantic_basis": "Orthographic alias of internal enum",
+    "test_id": "vik_з народження"
+  }
+]

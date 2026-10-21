@@ -12,6 +12,11 @@ from app.imports.dclink import DCLinkImporter
 from app.imports.brain import BrainImporter
 from app.imports.erc import ERCImporter
 from app.imports.yugcontract import YUGContractImporter
+# Royal Toys (royaltoys.com.ua): browser-driven XML export, no API.
+# The importer is instantiated by the orchestrator with a caller-supplied
+# feed path; the browser flow uses env-provided credentials.
+from app.imports.royaltoys_importer import RoyalToysImporter
+
 
 SUPPLIERS: dict[str, dict] = {
     "itlink": {"name": "IT-Link", "importer": ITLinkImporter},
@@ -21,6 +26,8 @@ SUPPLIERS: dict[str, dict] = {
     "erc": {"name": "ERC", "importer": ERCImporter},
     # YUGCONTRACT (supplier_id=5): Юг-Контракт supply integration
     "yugcontract": {"name": "YUGCONTRACT", "importer": YUGContractImporter},
+    # Royal Toys: browser-driven XML export, uses the IT-Link YML parser.
+    "royaltoys": {"name": "Royal Toys", "importer": RoyalToysImporter},
 }
 
 

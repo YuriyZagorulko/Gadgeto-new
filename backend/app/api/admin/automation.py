@@ -281,7 +281,8 @@ def automation_set_suppliers(
     """Persist which suppliers participate in the automated import phase.
 
     Writes the `suppliers.enabled` column directly (one source of truth).
-    Only predefined system suppliers (IT-Link, DC-Link) can be toggled.
+    Only predefined system suppliers (rows in `suppliers`, seeded by migrations)
+    can be toggled.
     """
     available = {s["code"] for s in state.list_suppliers()}
     unknown = [c for c in payload.supplier_codes if c not in available]

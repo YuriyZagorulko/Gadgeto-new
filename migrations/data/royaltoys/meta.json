@@ -1,0 +1,24 @@
+{
+  "supplier_code": "royaltoys",
+  "stage0_categories": 386,
+  "stage0_attributes": 175,
+  "new_categories": 287,
+  "category_mappings": 346,
+  "new_attributes": 26,
+  "attribute_mappings": 47,
+  "value_mappings_total": 2066,
+  "value_enum_definitions": 411,
+  "normalization_rules": 39,
+  "category_offers_mapped": 17881,
+  "checksum_offers": 17985,
+  "excluded_from_074": {
+    "cross_attribute_routes": [
+      {
+        "rt_param_name": "Конструкція",
+        "rt_source_value": "кругла",
+        "reason": "Tier-1 resolver: one supplier-wide attribute mapping per param; no safe cross-target value route"
+      }
+    ],
+    "leave_unmapped_params": 8
+  }
+}

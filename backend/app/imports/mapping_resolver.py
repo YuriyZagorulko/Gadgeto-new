@@ -80,7 +80,7 @@ class MappingResolver:
     # replaced by a fresh dict in _load(), never mutated in place.
     _values_by_sa_text: dict = {}
 
-    def __init__(self, supplier_code: str):
+    def __init__(self, supplier_code: str, dbapi_conn=None):
         self.supplier_code = supplier_code
         # Name-based maps (backward compat, used by IT-Link attr/value)
         self.attrs: dict = {}          # raw_name or (name, category_id) -> entry
@@ -97,142 +97,176 @@ class MappingResolver:
         # (Category resolution never uses names — see resolve_category.)
         self._ambiguous_attrs: set = set()
         self._ambiguous_values: set = set()
-        self._load()
+        if dbapi_conn is not None:
+            cur = dbapi_conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+            try:
+                self._load_from_cursor(cur)
+            finally:
+                cur.close()
+        else:
+            self._load()
 
     # ------------------------------------------------------------------ load
     def _load(self) -> None:
         conn = psycopg2.connect(DB)
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         try:
-            # -- attributes -------------------------------------------------
-            cur.execute(
-                """SELECT sa.id AS sa_id, sa.supplier_name AS raw,
-                          sa.external_id,
-                          m.is_active, m.attribute_id,
-                          a.name AS internal_name, m.category_id
-                   FROM attribute_mappings m
-                   JOIN supplier_attributes sa ON sa.id = m.supplier_attribute_id
-                   JOIN suppliers s ON s.id = sa.supplier_id
-                   LEFT JOIN attributes a ON a.id = m.attribute_id
-                   WHERE s.code = %s""",
-                (self.supplier_code,),
-            )
-            for r in cur.fetchall():
-                raw_name = r["raw"].strip()
-                cat_id = r["category_id"]
-                if cat_id is not None:
-                    key = (raw_name, cat_id)
-                else:
-                    key = raw_name
-                entry = {
-                    "sa_id": r["sa_id"],
-                    "internal_name": r["internal_name"],
-                    "active": r["is_active"],
-                    "category_id": cat_id,
-                }
-                # Identity rule: a name shared by two different supplier
-                # entities is ambiguous — remember it instead of letting the
-                # last row silently win.
-                if key in self.attrs and self.attrs[key]["sa_id"] != r["sa_id"]:
-                    self._ambiguous_attrs.add(key)
-                self.attrs[key] = entry
-                if cat_id is None and raw_name not in self.attrs:
-                    self.attrs[raw_name] = entry
-                elif cat_id is None and self.attrs[raw_name]["sa_id"] != r["sa_id"]:
-                    self._ambiguous_attrs.add(raw_name)
-
-                # External-ID map
-                ext_id = r["external_id"]
-                if ext_id is not None:
-                    ext_id = ext_id.strip()
-                    if ext_id and ext_id not in self.attrs_by_ext:
-                        self.attrs_by_ext[ext_id] = entry
-
-            # -- values -----------------------------------------------------
-            self._values_by_sa_text = {}
-            cur.execute(
-                """SELECT ha.id AS sa_id, ha.supplier_name AS holder,
-                          ha.external_id AS holder_external_id,
-                          sav.id AS sav_id, sav.supplier_value AS raw_value,
-                          sav.external_id,
-                          m.is_active, m.attribute_value_id,
-                          av.value AS value_name
-                   FROM attribute_value_mappings m
-                   JOIN supplier_attribute_values sav ON sav.id = m.supplier_attribute_value_id
-                   JOIN supplier_attributes ha ON ha.id = sav.supplier_attribute_id
-                   JOIN suppliers s ON s.id = ha.supplier_id
-                   LEFT JOIN attribute_values av ON av.id = m.attribute_value_id
-                   WHERE s.code = %s""",
-                (self.supplier_code,),
-            )
-            for r in cur.fetchall():
-                holder = r["holder"].strip()
-                raw_val = r["raw_value"].strip()
-                key = (holder, raw_val)
-                ventry = {
-                    "sav_id": r["sav_id"],
-                    "value_name": r["value_name"],
-                    "active": r["is_active"],
-                    "sa_id": r["sa_id"],
-                }
-                # Same identity rule as attributes: a value name shared by two
-                # different source values is ambiguous, never a silent guess.
-                if key in self.values and self.values[key]["sav_id"] != r["sav_id"]:
-                    self._ambiguous_values.add(key)
-                self.values[key] = ventry
-
-                # External-ID map for value: (sa_id, external_id) -> entry
-                val_ext = r["external_id"]
-                if val_ext is not None:
-                    val_ext = val_ext.strip()
-                    if val_ext:
-                        vk = (r["sa_id"], val_ext)
-                        if vk not in self.values_by_ext:
-                            self.values_by_ext[vk] = ventry
-
-                # Scoped text map: (sa_id, raw_value) -> entries of THIS
-                # supplier attribute only.  It is deliberately NOT keyed by
-                # supplier name, so a value can never borrow a mapping that
-                # belongs to a different supplier attribute (this is what keeps
-                # overloaded names such as ERC "Тип" safe).
-                self._values_by_sa_text.setdefault(
-                    (r["sa_id"], raw_val), []
-                ).append(ventry)
-
-            # -- categories ------------------------------------------------
-            # Strictly supplier-scoped: only mappings that belong to this
-            # supplier.  No global (supplier_id IS NULL) category rows exist.
-            cur.execute(
-                """SELECT sc.id AS sc_id, sc.supplier_name AS raw,
-                          sc.external_id,
-                          m.is_active, m.category_id,
-                          c.name AS internal_name
-                    FROM category_mappings m
-                    JOIN supplier_categories sc ON sc.id = m.supplier_category_id
-                    JOIN suppliers s ON s.id = sc.supplier_id
-                    LEFT JOIN categories c ON c.id = m.category_id
-                    WHERE s.code = %s""",
-                (self.supplier_code,),
-            )
-            for r in cur.fetchall():
-                raw_name = r["raw"].strip()
-                centry = {
-                    "sc_id": r["sc_id"],
-                    "category_id": r["category_id"],
-                    "internal_name": r["internal_name"],
-                    "active": r["is_active"],
-                    "specific": True,
-                }
-                self.cats[raw_name] = centry
-
-                # External-ID map for category (ID-only resolution)
-                ext_id = r["external_id"]
-                if ext_id is not None:
-                    ext_id = ext_id.strip()
-                    if ext_id:
-                        self.cats_by_ext[ext_id] = centry
+            self._load_from_cursor(cur)
         finally:
+            cur.close()
             conn.close()
+
+    def _load_from_cursor(self, cur) -> None:
+        # -- attributes -------------------------------------------------
+        cur.execute(
+            """SELECT sa.id AS sa_id, sa.supplier_name AS raw,
+                      sa.external_id,
+                      m.is_active, m.attribute_id,
+                      a.name AS internal_name, a.slug AS internal_slug,
+                      a.type AS internal_type, m.category_id
+               FROM attribute_mappings m
+               JOIN supplier_attributes sa ON sa.id = m.supplier_attribute_id
+               JOIN suppliers s ON s.id = sa.supplier_id
+               LEFT JOIN attributes a ON a.id = m.attribute_id
+               WHERE s.code = %s""",
+            (self.supplier_code,),
+        )
+        for r in cur.fetchall():
+            raw_name = r["raw"].strip()
+            cat_id = r["category_id"]
+            if cat_id is not None:
+                key = (raw_name, cat_id)
+            else:
+                key = raw_name
+            entry = {
+                "sa_id": r["sa_id"],
+                "internal_name": r["internal_name"],
+                "attribute_id": r["attribute_id"],
+                "internal_slug": r.get("internal_slug"),
+                "internal_type": r.get("internal_type"),
+                "active": r["is_active"],
+                "category_id": cat_id,
+            }
+            # Identity rule: a name shared by two different supplier
+            # entities is ambiguous — remember it instead of letting the
+            # last row silently win.
+            if key in self.attrs and self.attrs[key]["sa_id"] != r["sa_id"]:
+                self._ambiguous_attrs.add(key)
+            self.attrs[key] = entry
+            if cat_id is None and raw_name not in self.attrs:
+                self.attrs[raw_name] = entry
+            elif cat_id is None and self.attrs[raw_name]["sa_id"] != r["sa_id"]:
+                self._ambiguous_attrs.add(raw_name)
+
+            # External-ID map
+            ext_id = r["external_id"]
+            if ext_id is not None:
+                ext_id = ext_id.strip()
+                if ext_id and ext_id not in self.attrs_by_ext:
+                    self.attrs_by_ext[ext_id] = entry
+
+        # -- values -----------------------------------------------------
+        self._values_by_sa_text = {}
+        cur.execute(
+            """SELECT ha.id AS sa_id, ha.supplier_name AS holder,
+                      ha.external_id AS holder_external_id,
+                      sav.id AS sav_id, sav.supplier_value AS raw_value,
+                      sav.external_id,
+                      m.is_active, m.attribute_value_id,
+                      av.value AS value_name
+               FROM attribute_value_mappings m
+               JOIN supplier_attribute_values sav ON sav.id = m.supplier_attribute_value_id
+               JOIN supplier_attributes ha ON ha.id = sav.supplier_attribute_id
+               JOIN suppliers s ON s.id = ha.supplier_id
+               LEFT JOIN attribute_values av ON av.id = m.attribute_value_id
+               WHERE s.code = %s""",
+            (self.supplier_code,),
+        )
+        for r in cur.fetchall():
+            holder = r["holder"].strip()
+            raw_val = r["raw_value"].strip()
+            key = (holder, raw_val)
+            ventry = {
+                "sav_id": r["sav_id"],
+                "value_name": r["value_name"],
+                "active": r["is_active"],
+                "sa_id": r["sa_id"],
+            }
+            # Same identity rule as attributes: a value name shared by two
+            # different source values is ambiguous, never a silent guess.
+            if key in self.values and self.values[key]["sav_id"] != r["sav_id"]:
+                self._ambiguous_values.add(key)
+            self.values[key] = ventry
+
+            # External-ID map for value: (sa_id, external_id) -> entry
+            val_ext = r["external_id"]
+            if val_ext is not None:
+                val_ext = val_ext.strip()
+                if val_ext:
+                    vk = (r["sa_id"], val_ext)
+                    if vk not in self.values_by_ext:
+                        self.values_by_ext[vk] = ventry
+
+            # Scoped text map: (sa_id, raw_value) -> entries of THIS
+            # supplier attribute only.  It is deliberately NOT keyed by
+            # supplier name, so a value can never borrow a mapping that
+            # belongs to a different supplier attribute (this is what keeps
+            # overloaded names such as ERC "Тип" safe).
+            self._values_by_sa_text.setdefault(
+                (r["sa_id"], raw_val), []
+            ).append(ventry)
+
+        # -- categories ------------------------------------------------
+        # Strictly supplier-scoped: only mappings that belong to this
+        # supplier.  No global (supplier_id IS NULL) category rows exist.
+        cur.execute(
+            """SELECT sc.id AS sc_id, sc.supplier_name AS raw,
+                      sc.external_id,
+                      m.is_active, m.category_id,
+                      c.name AS internal_name
+                FROM category_mappings m
+                JOIN supplier_categories sc ON sc.id = m.supplier_category_id
+                JOIN suppliers s ON s.id = sc.supplier_id
+                LEFT JOIN categories c ON c.id = m.category_id
+                WHERE s.code = %s""",
+            (self.supplier_code,),
+        )
+        for r in cur.fetchall():
+            raw_name = r["raw"].strip()
+            centry = {
+                "sc_id": r["sc_id"],
+                "category_id": r["category_id"],
+                "internal_name": r["internal_name"],
+                "active": r["is_active"],
+                "specific": True,
+            }
+            self.cats[raw_name] = centry
+
+            # External-ID map for category (ID-only resolution)
+            ext_id = r["external_id"]
+            if ext_id is not None:
+                ext_id = ext_id.strip()
+                if ext_id:
+                    self.cats_by_ext[ext_id] = centry
+
+        self._enum_by_attr: dict[int, dict[str, str]] = {}
+        if self.supplier_code == "royaltoys":
+            attr_ids = {
+                int(e["attribute_id"])
+                for e in self.attrs.values()
+                if e.get("attribute_id") is not None
+            }
+            if attr_ids:
+                cur.execute(
+                    """SELECT attribute_id, value FROM attribute_values
+                       WHERE attribute_id = ANY(%s) AND is_active IS NOT FALSE""",
+                    (list(attr_ids),),
+                )
+                for r in cur.fetchall():
+                    aid = int(r["attribute_id"])
+                    val = (r["value"] or "").strip()
+                    if val:
+                        self._enum_by_attr.setdefault(aid, {})[val.lower()] = val
 
     # ------------------------------------------------------------- public API
     def has_rules(self) -> bool:
@@ -403,6 +437,21 @@ class MappingResolver:
             if not ventry["active"]:
                 return ATTR_SKIP
             return (internal, ventry["value_name"] or value)
+
+        if self.supplier_code == "royaltoys":
+            from app.imports.royaltoys_value_passthrough import try_value_passthrough
+
+            pt = try_value_passthrough(
+                internal_name=internal,
+                attribute_id=entry.get("attribute_id"),
+                internal_type=entry.get("internal_type"),
+                param_name=name,
+                supplier_value=value,
+                enum_by_attr=getattr(self, "_enum_by_attr", {}),
+            )
+            if pt is not None:
+                return pt
+
         return ATTR_UNKNOWN_VALUE
 
 

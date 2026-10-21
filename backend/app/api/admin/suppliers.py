@@ -9,12 +9,36 @@ from app.imports.registry import SUPPLIERS as SYSTEM_SUPPLIERS
 
 router = APIRouter()
 
+SYSTEM_SUPPLIER_CODES: tuple[str, ...] = tuple(SYSTEM_SUPPLIERS.keys())
 
-def db():
-    conn = psycopg2.connect(DB)
-    conn.autocommit = True
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-    return conn, cur
+
+@router.get("/suppliers/system-integrations")
+def list_system_integrations(user: dict = Depends(require_admin)):
+    """Fixed integrations from ``app.imports.registry`` merged with DB rows."""
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id, code, name, enabled FROM suppliers WHERE code = ANY(%s)",
+            (list(SYSTEM_SUPPLIER_CODES),),
+        )
+        by_code = {r["code"]: r for r in cur.fetchall()}
+        items = []
+        for code in SYSTEM_SUPPLIER_CODES:
+            meta = SYSTEM_SUPPLIERS[code]
+            row = by_code.get(code)
+            items.append(
+                {
+                    "code": code,
+                    "name": meta["name"],
+                    "id": row["id"] if row else None,
+                    "enabled": bool(row["enabled"]) if row else False,
+                    "present_in_db": row is not None,
+                    "is_system": True,
+                }
+            )
+        return {"items": items}
+    finally:
+        conn.close()
 
 
 @router.get("/suppliers")
@@ -56,6 +80,7 @@ def list_suppliers(
                 item["config"] = json.loads(item.pop("config_json")) if item.get("config_json") else {}
             except (ValueError, TypeError):
                 item["config"] = {}
+            item["is_system"] = item.get("code") in SYSTEM_SUPPLIERS
         return {"items": items, "total": total, "page": page, "per_page": per_page}
     finally:
         conn.close()

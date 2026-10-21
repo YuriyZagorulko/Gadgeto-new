@@ -137,6 +137,15 @@ class Settings(BaseSettings):
             return os.path.abspath(raw)
         return os.path.abspath(self.MEDIA_DIR)
 
+    # Royal Toys (royaltoys.com.ua) price-list export — no API, pure browser-driven
+    # XML export flow.  Credentials are the email/password used to sign in to
+    # the supplier's account (not a separate app password).
+    # Naming follows the task spec: ROYALTOYS_LOGIN / ROYALTOYS_PASSWORD.
+    ROYALTOYS_LOGIN: str = Field(default="")
+    ROYALTOYS_PASSWORD: str = Field(default="")
+    # Headless mode for the Royal Toys Playwright browser (default True).
+    ROYALTOYS_HEADLESS: bool = Field(default=True)
+
     # Supplier credentials (never commit real values)
     SUPPLIER_ITLINK_USERNAME: str = Field(default="")
     SUPPLIER_ITLINK_PASSWORD: str = Field(default="")

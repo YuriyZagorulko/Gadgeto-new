@@ -13,8 +13,11 @@ from pathlib import Path
 # Resolve backend/ on sys.path so ``import app.*`` works regardless of
 # where pytest was invoked from. Must happen BEFORE any ``app.*`` import.
 _BACKEND = Path(__file__).resolve().parents[1]
+_TESTS = Path(__file__).resolve().parent
 if str(_BACKEND) not in sys.path:
     sys.path.insert(0, str(_BACKEND))
+if str(_TESTS) not in sys.path:
+    sys.path.insert(0, str(_TESTS))
 
 import psycopg2  # noqa: E402
 import psycopg2.extras  # noqa: E402

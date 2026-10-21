@@ -1,0 +1,1437 @@
+[
+  {
+    "slug": "utsinka",
+    "display_name": "Уцінка",
+    "parent_slug": null
+  },
+  {
+    "slug": "rt-тимчасові-татуювання",
+    "display_name": "Тимчасові татуювання",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-пісочні-набори",
+    "display_name": "Пісочні набори",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дерев-яна-зброя",
+    "display_name": "Дерев'яна зброя",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-різні-вироби-своїми-руками",
+    "display_name": "Різні вироби своїми руками",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-аксесуари-для-фітнесу",
+    "display_name": "Аксесуари для фітнесу",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-дитячий-посуд",
+    "display_name": "Дитячий посуд",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-аксесуари-для-волосся",
+    "display_name": "Аксесуари для волосся",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-колекційні-іграшкові-моделі",
+    "display_name": "Колекційні іграшкові моделі",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-заготовки-для-декорування",
+    "display_name": "Заготовки для декорування",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-художня-творчість",
+    "display_name": "Художня творчість",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-дитячі-розвиваючі-картки",
+    "display_name": "Дитячі розвиваючі картки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-фетр-фоаміран-гофропапір",
+    "display_name": "Фетр, фоаміран, гофропапір",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-скрапбукінг",
+    "display_name": "Скрапбукінг",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-акрилові-фарби",
+    "display_name": "Акрилові фарби",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-різні-іграшки-для-вулиці",
+    "display_name": "Різні Іграшки для вулиці",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-плакати-розклад-уроків",
+    "display_name": "Плакати, розклад уроків",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшки-для-ванної-та-купання-малюків",
+    "display_name": "Іграшки для ванної та купання малюків",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-соски-пустушки-прорізувачі",
+    "display_name": "Соски, пустушки, прорізувачі",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-альбоми",
+    "display_name": "Альбоми",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-гантелі-штанги-і-гирі",
+    "display_name": "Гантелі, штанги і гирі",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-декоративні-елементи",
+    "display_name": "Декоративні елементи",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-різні-іграшки-антистрес",
+    "display_name": "Різні іграшки антистрес",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-прикраси-своїми-руками",
+    "display_name": "Прикраси Своїми Руками",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-фломастери-маркери",
+    "display_name": "Фломастери, маркери",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитяча-гігієна-та-догляд",
+    "display_name": "Дитяча гігієна та догляд",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-різний-іграшковий-транспорт",
+    "display_name": "Різний іграшковий транспорт",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-столики-та-стільці",
+    "display_name": "Дитячі столики та стільці",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-сквіши",
+    "display_name": "Сквіши",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дерев-яні-сортери-і-логіки",
+    "display_name": "Дерев'яні сортери і логіки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-гумові-м-ячі",
+    "display_name": "Дитячі гумові м'ячі",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-розвиваючі-магніти-для-дітей",
+    "display_name": "Розвиваючі Магніти для дітей",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-брязкальця-підвіски",
+    "display_name": "Брязкальця, підвіски",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-набори-для-дослідів",
+    "display_name": "Дитячі набори для дослідів",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-ляльки-lol-лол-аксесуари",
+    "display_name": "Ляльки LOL (Лол), аксесуари",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-наліпки",
+    "display_name": "Наліпки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-машинки-іграшкові-для-дітей",
+    "display_name": "Машинки іграшкові для дітей",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-кінетичний-пісок",
+    "display_name": "Кінетичний пісок",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-міські-служби-іграшкові-машинки",
+    "display_name": "Міські служби іграшкові машинки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-мильні-бульбашки-для-дітей",
+    "display_name": "Мильні бульбашки для дітей",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-ручки",
+    "display_name": "Ручки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-рюкзаки-та-сумки",
+    "display_name": "Рюкзаки та сумки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-стрічки-для-рукоділля",
+    "display_name": "Стрічки для рукоділля",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-дитячі-аксесуари",
+    "display_name": "Дитячі аксесуари",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-повітряний-пластилін",
+    "display_name": "Повітряний пластилін",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-картон",
+    "display_name": "Картон",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-водяні-пістолети-автомати",
+    "display_name": "Дитячі водяні пістолети, автомати",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-масажні-ролики",
+    "display_name": "Масажні ролики",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-футбольні-м-ячі-та-ворота",
+    "display_name": "Футбольні м'ячі та ворота",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-каталки-та-толокари",
+    "display_name": "Каталки та толокари",
+    "parent_slug": "dytyachyy-transport"
+  },
+  {
+    "slug": "rt-надувні-круги-та-плотики-для-плавання",
+    "display_name": "Надувні Круги та Плотики для плавання",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-стретч-іграшки",
+    "display_name": "Стретч-іграшки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитяча-косметика-та-прикраси",
+    "display_name": "Дитяча косметика та прикраси",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-товари-для-плавання",
+    "display_name": "Товари для плавання",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-слайми-та-лизуни",
+    "display_name": "Слайми та лизуни",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-фарби",
+    "display_name": "Фарби",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшкові-роботи-трансформери",
+    "display_name": "Іграшкові роботи-трансформери",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-тісто-для-ліплення",
+    "display_name": "Тісто для ліплення",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-термомозаїка",
+    "display_name": "Термомозаїка",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-іграшковий-посуд",
+    "display_name": "Іграшковий посуд",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-стікери",
+    "display_name": "Стікери",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-барбі-та-схожі-ляльки",
+    "display_name": "Барбі та схожі ляльки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-тенісні-ракетки-бадмінтон",
+    "display_name": "Тенісні ракетки, бадмінтон",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-кольоровий-папір",
+    "display_name": "Кольоровий папір",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-волейбольні-м-ячі",
+    "display_name": "Волейбольні м'ячі",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-повітряні-кульки",
+    "display_name": "Повітряні кульки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-святковий-посуд-та-декор",
+    "display_name": "Святковий посуд та декор",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-сортери-логіки-для-малюків",
+    "display_name": "Сортери, логіки для малюків",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-олівці",
+    "display_name": "Олівці",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-скакалки",
+    "display_name": "Скакалки",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-гравюра-для-дітей",
+    "display_name": "Гравюра для дітей",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-класичний-пластилін",
+    "display_name": "Класичний пластилін",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-крейда-для-малювання",
+    "display_name": "Крейда для Малювання",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-вишивка-бісером",
+    "display_name": "Вишивка бісером",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-дитячі-горщики",
+    "display_name": "Дитячі горщики",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-пензлі",
+    "display_name": "Пензлі",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-мозаїка-для-дітей",
+    "display_name": "Мозаїка для дітей",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-новорічні-іграшки-та-товари",
+    "display_name": "Новорічні іграшки та товари",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дерев-яні-розвиваючі-іграшки",
+    "display_name": "Дерев'яні розвиваючі іграшки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшки-з-музичними-ефектами",
+    "display_name": "Іграшки з музичними ефектами",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-дитячі-ноутбуки-планшети",
+    "display_name": "Дитячі ноутбуки, планшети",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-м-ячі-для-фітнесу-фітболи",
+    "display_name": "М'ячі для фітнесу, фітболи",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-стільчики-для-годування-дітей",
+    "display_name": "Стільчики для годування дітей",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-свічки-своїми-руками",
+    "display_name": "Свічки своїми руками",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-дитячі-парасольки",
+    "display_name": "Дитячі парасольки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-фітнес-резинки",
+    "display_name": "Фітнес резинки",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-ігрові-рольові-набори-для-хлопчиків",
+    "display_name": "Ігрові рольові набори для хлопчиків",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дерев-яні-головоломки",
+    "display_name": "Дерев'яні головоломки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-пластикові-ігри-головоломки",
+    "display_name": "Пластикові ігри головоломки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-вишивка-хрестиком",
+    "display_name": "Вишивка хрестиком",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-баскетбольні-м-ячі-та-кошики",
+    "display_name": "Баскетбольні м'ячі та кошики",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-енциклопедії-для-дітей",
+    "display_name": "Енциклопедії для дітей",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшкові-продукти-та-їжа",
+    "display_name": "Іграшкові продукти та їжа",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-маленькі-дитячі-ляльки",
+    "display_name": "Маленькі дитячі ляльки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-набори-для-боксу-та-груші",
+    "display_name": "Дитячі набори для боксу та груші",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-скейти-пеніборди-рипстіки",
+    "display_name": "Скейти, пеніборди, рипстіки",
+    "parent_slug": "dytyachyy-transport"
+  },
+  {
+    "slug": "rt-різні-музичні-інструменти",
+    "display_name": "Різні музичні інструменти",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-трафарети",
+    "display_name": "Трафарети",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-військовий-транспорт",
+    "display_name": "Військовий транспорт",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-будівельні-дитячі-машинки",
+    "display_name": "Будівельні дитячі машинки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-хулахупи-фітнес-обручі",
+    "display_name": "Хулахупи, фітнес обручі",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-ножиці",
+    "display_name": "Ножиці",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-мило-своїми-руками",
+    "display_name": "Мило своїми руками",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-художні-аксесуари-та-інструменти",
+    "display_name": "Художні аксесуари та інструменти",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-маски-аксесуари",
+    "display_name": "Маски, аксесуари",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-клей",
+    "display_name": "Клей",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-кошик-для-іграшок",
+    "display_name": "Кошик для іграшок",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-закладки",
+    "display_name": "Закладки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-товари-під-замовлення",
+    "display_name": "Товари під замовлення",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-навчальні-кубики",
+    "display_name": "Навчальні кубики",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-кубик-рубіка",
+    "display_name": "Кубик Рубіка",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-подарункова-упаковка",
+    "display_name": "Подарункова упаковка",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-значки-і-брелоки",
+    "display_name": "Значки і брелоки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-надувні-басейни",
+    "display_name": "Дитячі надувні басейни",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-бізіборди",
+    "display_name": "Бізіборди",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-каталки-ходунки",
+    "display_name": "Каталки ходунки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-офисные-принадлежности",
+    "display_name": "Офисные принадлежности",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-ластик",
+    "display_name": "Ластик",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячий-іграшковий-інструмент",
+    "display_name": "Дитячий іграшковий інструмент",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-лопати",
+    "display_name": "Дитячі лопати",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-санки-ледянка-і-тарілки",
+    "display_name": "Санки, Ледянка і тарілки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-мольберти-і-магнітні-дошки",
+    "display_name": "Дитячі мольберти і магнітні дошки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-крісла-гойдалки-для-немовлят-шезлонги",
+    "display_name": "Крісла гойдалки для немовлят, шезлонги",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-коляски",
+    "display_name": "Дитячі коляски",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-ліжечка-манежі-для-дітей",
+    "display_name": "Ліжечка, манежі для дітей",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-папки",
+    "display_name": "Папки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-набори-для-фокусів",
+    "display_name": "Набори для фокусів",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-глина-для-ліплення",
+    "display_name": "Глина для ліплення",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-дитячі-пірамідки",
+    "display_name": "Дитячі Пірамідки",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-каркасні-басейни",
+    "display_name": "Каркасні басейни",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-обладнання-та-аксесуари-для-басейнів",
+    "display_name": "Обладнання та аксесуари для басейнів",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-набори-для-гри-в-дартс",
+    "display_name": "Набори для гри в дартс",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-дитячі-дощечки-для-малювання",
+    "display_name": "Дитячі дощечки для малювання",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-гірки-для-дитячого-майданчика",
+    "display_name": "Гірки для дитячого майданчика",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-насоси-для-матрасів-та-гумових-виробів",
+    "display_name": "Насоси для матрасів та гумових виробів",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-сільськогосподарські-дитячі-машинки",
+    "display_name": "Сільськогосподарські  дитячі машинки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-лінійки",
+    "display_name": "Лінійки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-ігрови-набори-побутової-техніки",
+    "display_name": "Дитячі ігрови набори побутової техніки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-турніки-для-будинку",
+    "display_name": "Турніки для будинку",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-каталки-з-ручкою-і-на-мотузочці",
+    "display_name": "Каталки з ручкою і на мотузочці",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-гойдалки-для-дітей",
+    "display_name": "Гойдалки для дітей",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-рольові-набори-лікаря",
+    "display_name": "Дитячі рольові набори лікаря",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячий-ігровий-магазин-касса",
+    "display_name": "Дитячий ігровий магазин, касса",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-тренажери-для-преса-і-спини",
+    "display_name": "Тренажери для преса і спини",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-наклейки-стікери-закладки",
+    "display_name": "Наклейки, стікери, закладки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячий-ігровий-набір-кухня",
+    "display_name": "Дитячий ігровий набір кухня",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-декупаж",
+    "display_name": "Декупаж",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-автокрісла-дитячі",
+    "display_name": "Автокрісла дитячі",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-в-язання-гачком",
+    "display_name": "В'язання гачком",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-товари-для-сну-малюків",
+    "display_name": "Товари для сну малюків",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-стругачки",
+    "display_name": "Стругачки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшки-приколи",
+    "display_name": "Іграшки-приколи",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшкові-пістолети",
+    "display_name": "Іграшкові пістолети",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-нічні-світильники-для-немовлят",
+    "display_name": "Нічні світильники для немовлят",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-роликові-ковзани-дитячі",
+    "display_name": "Роликові ковзани дитячі",
+    "parent_slug": "dytyachyy-transport"
+  },
+  {
+    "slug": "rt-валіза-для-малювання",
+    "display_name": "Валіза для малювання",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-дитячі-ксилофони",
+    "display_name": "Дитячі ксилофони",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-декоративные-подушки",
+    "display_name": "Декоративные подушки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-іграшкові-луки-стріли-арбалети",
+    "display_name": "Дитячі іграшкові луки, стріли, арбалети",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-іграшкові-автотреки",
+    "display_name": "Дитячі іграшкові автотреки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-товари-для-спорту",
+    "display_name": "Товари для спорту",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-дитячі-мікроскопи-і-телескопи",
+    "display_name": "Дитячі мікроскопи і телескопи",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-фоторамки-і-фотоальбоми",
+    "display_name": "Фоторамки і фотоальбоми",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-кульки-для-сухого-басейну",
+    "display_name": "Кульки для сухого басейну",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-тренажери-для-віджимання",
+    "display_name": "Тренажери для віджимання",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-дерев-яні-іграшки-лабіринти",
+    "display_name": "Дерев'яні іграшки-лабіринти",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-кеглі",
+    "display_name": "Дитячі кеглі",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-ланч-бокси",
+    "display_name": "Ланч бокси",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-циркулі",
+    "display_name": "Циркулі",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-кульки-для-іграшкової-зброї",
+    "display_name": "Кульки для іграшкової зброї",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшковий-салон-краси-трюмо",
+    "display_name": "Іграшковий салон краси, трюмо",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-пальчикові-фарби",
+    "display_name": "Пальчикові фарби",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-дитяче-кермо",
+    "display_name": "Дитяче кермо",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-скарбнички-сейфи",
+    "display_name": "Скарбнички, сейфи",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-ляльки-пупси-бебі-борни",
+    "display_name": "Ляльки пупси, бебі борни",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-ігрові-намети",
+    "display_name": "Дитячі ігрові намети",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-снежколеп",
+    "display_name": "Снежколеп",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-набори-металевих-головоломок",
+    "display_name": "Набори металевих головоломок",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-різні-дерев-яні-іграшки",
+    "display_name": "Різні дерев'яні іграшки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-бейсбольні-набори",
+    "display_name": "Бейсбольні набори",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-дерев-яні-іграшки-шнурівки",
+    "display_name": "Дерев'яні іграшки-шнурівки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшка-неваляшка",
+    "display_name": "Іграшка Неваляшка",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-зброя-зі-звуковими-ефектами",
+    "display_name": "Зброя зі звуковими ефектами",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-пляшечки",
+    "display_name": "Пляшечки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитяча-безпека",
+    "display_name": "Дитяча безпека",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-парти-в-дитячу-кімнату",
+    "display_name": "Парти в дитячу кімнату",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-візочки-для-ляльок",
+    "display_name": "Візочки для ляльок",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшкова-залізниця-та-потяги",
+    "display_name": "Іграшкова залізниця та потяги",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-стрибуни-для-дітей",
+    "display_name": "Стрибуни для дітей",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-розвиваючі-килимки-для-немовлят",
+    "display_name": "Розвиваючі килимки для немовлят",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-спіннери",
+    "display_name": "Спіннери",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-одяг-та-аксесуари-для-ляльок",
+    "display_name": "Одяг та аксесуари для Ляльок",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дерев-яні-балансири",
+    "display_name": "Дерев'яні балансири",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-нарукавники-і-жилети",
+    "display_name": "Дитячі нарукавники і жилети",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшки-pop-it",
+    "display_name": "Іграшки Pop it",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-лялька-манекен",
+    "display_name": "Лялька манекен",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-м-яконобивні-ляльки",
+    "display_name": "М'яконобивні ляльки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-брендові-іграшки",
+    "display_name": "Брендові іграшки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшкові-гаражі-і-паркінги",
+    "display_name": "Іграшкові гаражі і паркінги",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-надувні-іграшки-для-басейну-та-купання",
+    "display_name": "Надувні іграшки для басейну та купання",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-ігрові-набори-для-прибирання",
+    "display_name": "Дитячі ігрові набори для прибирання",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-барабани",
+    "display_name": "Дитячі барабани",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-відбитки",
+    "display_name": "Дитячі відбитки",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-кільцекиди",
+    "display_name": "Кільцекиди",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-портативні-приставки",
+    "display_name": "Портативні приставки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-електронні-скарбнички",
+    "display_name": "Електронні скарбнички",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-велокарти",
+    "display_name": "Велокарти",
+    "parent_slug": "dytyachyy-transport"
+  },
+  {
+    "slug": "rt-дитячі-іграшкові-автомати-на-пульках",
+    "display_name": "Дитячі іграшкові автомати на пульках",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-розвиваючі-килимки",
+    "display_name": "Розвиваючі килимки",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-надувні-матраци",
+    "display_name": "Надувні матраци",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дерев-яні-іграшкові-кубики-пірамідки",
+    "display_name": "Дерев'яні іграшкові кубики, пірамідки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-гітари",
+    "display_name": "Дитячі гітари",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-будиночки-для-дитячого-майданчика",
+    "display_name": "Будиночки для дитячого майданчика",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-інтерактивні-килимки",
+    "display_name": "Інтерактивні килимки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-пенали-шкільні",
+    "display_name": "Пенали шкільні",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-лялькові-будиночки",
+    "display_name": "Лялькові будиночки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-ліжечка-для-ляльок",
+    "display_name": "Ліжечка для ляльок",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-повітряні-змії",
+    "display_name": "Повітряні змії",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-килимки-для-йоги-та-фітнесу",
+    "display_name": "Килимки для йоги та фітнесу",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-дитячі-батути",
+    "display_name": "Дитячі батути",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-кубики-пірамідки",
+    "display_name": "Кубики, пірамідки",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-надувні-ігрові-центри",
+    "display_name": "Надувні ігрові центри",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-мобілі-на-ліжечко",
+    "display_name": "Мобілі на ліжечко",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-обкладинки",
+    "display_name": "Обкладинки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-коректор",
+    "display_name": "Коректор",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-степлери",
+    "display_name": "Степлери",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-набори-для-випалювання-по-дереву",
+    "display_name": "Набори для випалювання по дереву",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-захисні-шоломи-налокітники-наколінники",
+    "display_name": "Захисні шоломи, налокітники, наколінники",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-аксесуари-для-пікніка",
+    "display_name": "Аксесуари для пікніка",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-термоси",
+    "display_name": "Термоси",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-резинки-для-грошей",
+    "display_name": "Резинки для грошей",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячий-пластилін",
+    "display_name": "Дитячий Пластилін",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-дзиґи-infinity-nado-та-beyblade",
+    "display_name": "Дзиґи Infinity Nado та Beyblade",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-товари-для-туризму-та-відпочинку",
+    "display_name": "Товари для туризму та відпочинку",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-альбоми-для-новонароджених",
+    "display_name": "Альбоми для новонароджених",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-товари-для-активного-спорту",
+    "display_name": "Товари для активного спорту",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-дитячі-синтезатори-та-піаніно",
+    "display_name": "Дитячі Синтезатори та Піаніно",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитяча-зброя-на-пістонах",
+    "display_name": "Дитяча зброя на пістонах",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-аквакилимки",
+    "display_name": "Аквакилимки",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-симпл-дімпл",
+    "display_name": "Симпл Дімпл",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитяча-дерев-яна-рибалка-на-магнітах",
+    "display_name": "Дитяча дерев'яна рибалка на магнітах",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-ліхтарі-та-акумулятори",
+    "display_name": "Ліхтарі та акумулятори",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-дошки-для-малювання",
+    "display_name": "Дитячі дошки для малювання",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшкова-дитяча-зброя",
+    "display_name": "Іграшкова дитяча зброя",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-магнітна-риболовля-для-дітей",
+    "display_name": "Магнітна риболовля для дітей",
+    "parent_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "slug": "rt-іграшки-для-хлопчиків",
+    "display_name": "Іграшки для хлопчиків",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-набори-для-творчості",
+    "display_name": "Набори для творчості",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-інтерактивні-розмовляючі-плакати",
+    "display_name": "Інтерактивні розмовляючі плакати",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшки-для-вулиці-та-дитячого-майданчика",
+    "display_name": "Іграшки для вулиці та дитячого майданчика",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-туристичні-намети",
+    "display_name": "Туристичні намети",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-трекінгові-палиці",
+    "display_name": "Трекінгові палиці",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-камери-фотоапарати",
+    "display_name": "Дитячі камери, фотоапарати",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-шкільне-приладдя",
+    "display_name": "Шкільне приладдя",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дерев-яні-іграшки",
+    "display_name": "Дерев'яні іграшки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-меблі",
+    "display_name": "Дитячі меблі",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-ігрові-намети-кошики-для-іграшок-та-кульки",
+    "display_name": "Дитячі ігрові намети, кошики для іграшок та кульки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-іграшкові-машинки",
+    "display_name": "Іграшкові машинки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-музичні-інструменти",
+    "display_name": "Дитячі Музичні Інструменти",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-розвиваючі-іграшки",
+    "display_name": "Розвиваючі іграшки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-дитячі-транспортні-засоби",
+    "display_name": "Дитячі транспортні засоби",
+    "parent_slug": "dytyachyy-transport"
+  },
+  {
+    "slug": "rt-іграшки-для-дівчаток",
+    "display_name": "Іграшки для дівчаток",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-рукоділля",
+    "display_name": "Рукоділля",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "rt-ляльки-дитячі",
+    "display_name": "Ляльки дитячі",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-головоломки-для-дітей-та-дорослих",
+    "display_name": "Головоломки для дітей та дорослих",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-надувні-гумові-вироби",
+    "display_name": "Надувні гумові вироби",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-зимові-іграшки-для-вулиці",
+    "display_name": "Зимові іграшки для вулиці",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-все-для-свят-подарунки",
+    "display_name": "Все для свят, подарунки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-товари-для-немовлят-та-новонароджених",
+    "display_name": "Товари для немовлят та новонароджених",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-електроніка",
+    "display_name": "Електроніка",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-товари-для-фітнесу-та-аеробіки",
+    "display_name": "Товари для фітнесу та аеробіки",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-силові-тренажери",
+    "display_name": "Силові тренажери",
+    "parent_slug": "sport-turizm-aktivniy-vidpochinok"
+  },
+  {
+    "slug": "rt-іграшки-антистрес",
+    "display_name": "Іграшки антистрес",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-одяг-та-аксесуари",
+    "display_name": "Одяг та аксесуари",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-циркулі-лінійки-трафарети",
+    "display_name": "Циркулі, лінійки, трафарети",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-ластик-точилки-ножиці-коректор-резинки-для-грошей",
+    "display_name": "Ластик, точилки, ножиці, коректор, резинки  для грошей",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-кольоровий-папір-картон-клей",
+    "display_name": "Кольоровий папір, картон, клей",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-ручки-олівці-фломастери-маркери",
+    "display_name": "Ручки, олівці, фломастери, маркери",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-фарби-пензлики-альбоми",
+    "display_name": "Фарби, пензлики, альбоми",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-пенали-папки-підставки-для-книг",
+    "display_name": "Пенали, папки, підставки для книг",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "rt-ланч-бокси-термоси-пляшечки",
+    "display_name": "Ланч бокси, термоси, пляшечки",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "3d-pazly-rt",
+    "display_name": "3D-пазли",
+    "parent_slug": "pazly"
+  },
+  {
+    "slug": "almazna-mozaika-rt",
+    "display_name": "Алмазна мозаїка",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "kartyny-za-nomeramy",
+    "display_name": "Картини за номерами",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "kartyny-stikery-rt",
+    "display_name": "Картини (стікери)",
+    "parent_slug": "nabory-dlya-tvorchosti-rukodillya"
+  },
+  {
+    "slug": "dytiachi-knyhy",
+    "display_name": "Дитячі книги",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "zoshyty",
+    "display_name": "Зошити",
+    "parent_slug": "tovari-dlya-ditey"
+  },
+  {
+    "slug": "aksesuary-dlya-knyh",
+    "display_name": "Аксесуари для книг",
+    "parent_slug": "tovari-dlya-ditey"
+  }
+]

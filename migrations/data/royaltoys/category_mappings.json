@@ -1,0 +1,2078 @@
+[
+  {
+    "rt_external_id": "1",
+    "rt_name": "Дерев'яні іграшки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дерев-яні-іграшки"
+  },
+  {
+    "rt_external_id": "2",
+    "rt_name": "Дитячі меблі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-меблі"
+  },
+  {
+    "rt_external_id": "3",
+    "rt_name": "Парти в дитячу кімнату",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-парти-в-дитячу-кімнату"
+  },
+  {
+    "rt_external_id": "5",
+    "rt_name": "Дитячі столики та стільці",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-столики-та-стільці"
+  },
+  {
+    "rt_external_id": "6",
+    "rt_name": "Дитячі ігрові намети, кошики для іграшок та кульки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-ігрові-намети-кошики-для-іграшок-та-кульки"
+  },
+  {
+    "rt_external_id": "7",
+    "rt_name": "Біговели для дітей",
+    "target_kind": "existing_internal",
+    "target_slug": "dytyachyy-transport"
+  },
+  {
+    "rt_external_id": "8",
+    "rt_name": "Дитячі двоколісні велосипеди",
+    "target_kind": "existing_internal",
+    "target_slug": "dytyachyy-transport"
+  },
+  {
+    "rt_external_id": "10",
+    "rt_name": "Самокати дитячі",
+    "target_kind": "existing_internal",
+    "target_slug": "dytyachyy-transport"
+  },
+  {
+    "rt_external_id": "12",
+    "rt_name": "Дитячі іграшкові автомати на пульках",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-іграшкові-автомати-на-пульках"
+  },
+  {
+    "rt_external_id": "13",
+    "rt_name": "Дитячі іграшкові луки, стріли, арбалети",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-іграшкові-луки-стріли-арбалети"
+  },
+  {
+    "rt_external_id": "14",
+    "rt_name": "Дитячі пістолети, гвинтівки з м'якими кулями",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "15",
+    "rt_name": "Іграшкові пістолети",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшкові-пістолети"
+  },
+  {
+    "rt_external_id": "16",
+    "rt_name": "Кульки для іграшкової зброї",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-кульки-для-іграшкової-зброї"
+  },
+  {
+    "rt_external_id": "17",
+    "rt_name": "Іграшки для малюків",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "18",
+    "rt_name": "Іграшки для ванної та купання малюків",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшки-для-ванної-та-купання-малюків"
+  },
+  {
+    "rt_external_id": "19",
+    "rt_name": "Мильні бульбашки для дітей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-мильні-бульбашки-для-дітей"
+  },
+  {
+    "rt_external_id": "22",
+    "rt_name": "Машинки іграшкові для дітей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-машинки-іграшкові-для-дітей"
+  },
+  {
+    "rt_external_id": "23",
+    "rt_name": "Іграшки з музичними ефектами",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшки-з-музичними-ефектами"
+  },
+  {
+    "rt_external_id": "24",
+    "rt_name": "Нічні світильники для немовлят",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-нічні-світильники-для-немовлят"
+  },
+  {
+    "rt_external_id": "25",
+    "rt_name": "Пісочні набори",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-пісочні-набори"
+  },
+  {
+    "rt_external_id": "26",
+    "rt_name": "Брязкальця, підвіски",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-брязкальця-підвіски"
+  },
+  {
+    "rt_external_id": "27",
+    "rt_name": "Розвиваючі килимки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-розвиваючі-килимки"
+  },
+  {
+    "rt_external_id": "29",
+    "rt_name": "Сортери, логіки для малюків",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-сортери-логіки-для-малюків"
+  },
+  {
+    "rt_external_id": "30",
+    "rt_name": "Іграшки фігурки тварин",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashkovi-fihurky-ta-kolektsiyni-ihrashky"
+  },
+  {
+    "rt_external_id": "32",
+    "rt_name": "Дитячі ігрови набори побутової техніки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-ігрови-набори-побутової-техніки"
+  },
+  {
+    "rt_external_id": "33",
+    "rt_name": "Дитячі рольові набори лікаря",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-рольові-набори-лікаря"
+  },
+  {
+    "rt_external_id": "34",
+    "rt_name": "Дитячий ігровий набір кухня",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячий-ігровий-набір-кухня"
+  },
+  {
+    "rt_external_id": "35",
+    "rt_name": "Дитячий ігровий магазин, касса",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячий-ігровий-магазин-касса"
+  },
+  {
+    "rt_external_id": "36",
+    "rt_name": "Іграшковий салон краси, трюмо",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшковий-салон-краси-трюмо"
+  },
+  {
+    "rt_external_id": "38",
+    "rt_name": "Візочки для ляльок",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-візочки-для-ляльок"
+  },
+  {
+    "rt_external_id": "40",
+    "rt_name": "Ляльки пупси, бебі борни",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ляльки-пупси-бебі-борни"
+  },
+  {
+    "rt_external_id": "41",
+    "rt_name": "Барбі та схожі ляльки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-барбі-та-схожі-ляльки"
+  },
+  {
+    "rt_external_id": "45",
+    "rt_name": "Дитячі іграшкові автотреки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-іграшкові-автотреки"
+  },
+  {
+    "rt_external_id": "46",
+    "rt_name": "Дитячі набори для боксу та груші",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-набори-для-боксу-та-груші"
+  },
+  {
+    "rt_external_id": "47",
+    "rt_name": "Ігрові рольові набори для хлопчиків",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ігрові-рольові-набори-для-хлопчиків"
+  },
+  {
+    "rt_external_id": "48",
+    "rt_name": "Іграшкова залізниця та потяги",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшкова-залізниця-та-потяги"
+  },
+  {
+    "rt_external_id": "49",
+    "rt_name": "Іграшкові машинки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшкові-машинки"
+  },
+  {
+    "rt_external_id": "50",
+    "rt_name": "Дитячий іграшковий інструмент",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячий-іграшковий-інструмент"
+  },
+  {
+    "rt_external_id": "52",
+    "rt_name": "Іграшкові роботи-трансформери",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшкові-роботи-трансформери"
+  },
+  {
+    "rt_external_id": "53",
+    "rt_name": "Дитячі конструктори",
+    "target_kind": "existing_internal",
+    "target_slug": "конструктори"
+  },
+  {
+    "rt_external_id": "54",
+    "rt_name": "Металеві конструктори",
+    "target_kind": "existing_internal",
+    "target_slug": "конструктори"
+  },
+  {
+    "rt_external_id": "55",
+    "rt_name": "Дитячі Музичні Інструменти",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-музичні-інструменти"
+  },
+  {
+    "rt_external_id": "58",
+    "rt_name": "Настільний  футбол",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "59",
+    "rt_name": "Настільний хокей",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "60",
+    "rt_name": "Іграшки на радіокеруванні",
+    "target_kind": "existing_internal",
+    "target_slug": "radiokerovani-modeli"
+  },
+  {
+    "rt_external_id": "61",
+    "rt_name": "Акумулятори та аксесуари до радіокерованих моделей",
+    "target_kind": "existing_internal",
+    "target_slug": "radiokerovani-modeli"
+  },
+  {
+    "rt_external_id": "66",
+    "rt_name": "Машинки на радіокеруванні",
+    "target_kind": "existing_internal",
+    "target_slug": "radiokerovani-modeli"
+  },
+  {
+    "rt_external_id": "67",
+    "rt_name": "Іграшкові роботи на радіокеруванні",
+    "target_kind": "existing_internal",
+    "target_slug": "radiokerovani-modeli"
+  },
+  {
+    "rt_external_id": "68",
+    "rt_name": "Іграшкові танки на радіокеруванні",
+    "target_kind": "existing_internal",
+    "target_slug": "radiokerovani-modeli"
+  },
+  {
+    "rt_external_id": "69",
+    "rt_name": "Радіокеровані іграшкові крани, екскаватори",
+    "target_kind": "existing_internal",
+    "target_slug": "radiokerovani-modeli"
+  },
+  {
+    "rt_external_id": "70",
+    "rt_name": "Розвиваючі іграшки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-розвиваючі-іграшки"
+  },
+  {
+    "rt_external_id": "73",
+    "rt_name": "Дитячі ноутбуки, планшети",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-ноутбуки-планшети"
+  },
+  {
+    "rt_external_id": "78",
+    "rt_name": "Спіннери",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-спіннери"
+  },
+  {
+    "rt_external_id": "79",
+    "rt_name": "Дитячі транспортні засоби",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-транспортні-засоби"
+  },
+  {
+    "rt_external_id": "80",
+    "rt_name": "Кульки для сухого басейну",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-кульки-для-сухого-басейну"
+  },
+  {
+    "rt_external_id": "81",
+    "rt_name": "Іграшки для дівчаток",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшки-для-дівчаток"
+  },
+  {
+    "rt_external_id": "82",
+    "rt_name": "Настільні ігри",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "83",
+    "rt_name": "М'які іграшки",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "84",
+    "rt_name": "Іграшкові фігурки героїв",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashkovi-fihurky-ta-kolektsiyni-ihrashky"
+  },
+  {
+    "rt_external_id": "86",
+    "rt_name": "Набори для гри в дартс",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-набори-для-гри-в-дартс"
+  },
+  {
+    "rt_external_id": "87",
+    "rt_name": "Кошик для іграшок",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-кошик-для-іграшок"
+  },
+  {
+    "rt_external_id": "88",
+    "rt_name": "Дитячі ігрові намети",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-ігрові-намети"
+  },
+  {
+    "rt_external_id": "90",
+    "rt_name": "Каталки та толокари",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-каталки-та-толокари"
+  },
+  {
+    "rt_external_id": "91",
+    "rt_name": "Снежколеп",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-снежколеп"
+  },
+  {
+    "rt_external_id": "92",
+    "rt_name": "Конструктори магнітні",
+    "target_kind": "existing_internal",
+    "target_slug": "конструктори"
+  },
+  {
+    "rt_external_id": "93",
+    "rt_name": "Конструктор ліпака",
+    "target_kind": "existing_internal",
+    "target_slug": "конструктори"
+  },
+  {
+    "rt_external_id": "95",
+    "rt_name": "Конструктор для малюків з великими деталями",
+    "target_kind": "existing_internal",
+    "target_slug": "конструктори"
+  },
+  {
+    "rt_external_id": "96",
+    "rt_name": "Рукоділля",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-рукоділля"
+  },
+  {
+    "rt_external_id": "97",
+    "rt_name": "Художня творчість",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-художня-творчість"
+  },
+  {
+    "rt_external_id": "99",
+    "rt_name": "Кінетичний пісок",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-кінетичний-пісок"
+  },
+  {
+    "rt_external_id": "101",
+    "rt_name": "Пазли",
+    "target_kind": "existing_internal",
+    "target_slug": "pazly"
+  },
+  {
+    "rt_external_id": "102",
+    "rt_name": "Ляльки дитячі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ляльки-дитячі"
+  },
+  {
+    "rt_external_id": "104",
+    "rt_name": "Головоломки для дітей та дорослих",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-головоломки-для-дітей-та-дорослих"
+  },
+  {
+    "rt_external_id": "105",
+    "rt_name": "Кубик Рубіка",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-кубик-рубіка"
+  },
+  {
+    "rt_external_id": "106",
+    "rt_name": "Дерев'яні головоломки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дерев-яні-головоломки"
+  },
+  {
+    "rt_external_id": "107",
+    "rt_name": "Набори металевих головоломок",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-набори-металевих-головоломок"
+  },
+  {
+    "rt_external_id": "108",
+    "rt_name": "Картини за номерами",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "kartyny-za-nomeramy"
+  },
+  {
+    "rt_external_id": "109",
+    "rt_name": "Конструктори з блоків типу Лего",
+    "target_kind": "existing_internal",
+    "target_slug": "конструктори"
+  },
+  {
+    "rt_external_id": "110",
+    "rt_name": "Надувні гумові вироби",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-надувні-гумові-вироби"
+  },
+  {
+    "rt_external_id": "111",
+    "rt_name": "Надувні Круги та Плотики для плавання",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-надувні-круги-та-плотики-для-плавання"
+  },
+  {
+    "rt_external_id": "112",
+    "rt_name": "Дитячі надувні басейни",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-надувні-басейни"
+  },
+  {
+    "rt_external_id": "113",
+    "rt_name": "Надувні матраци",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-надувні-матраци"
+  },
+  {
+    "rt_external_id": "115",
+    "rt_name": "Товари для спорту",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-товари-для-спорту"
+  },
+  {
+    "rt_external_id": "117",
+    "rt_name": "Букети з м'яких іграшок",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "119",
+    "rt_name": "Мозаїка для дітей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-мозаїка-для-дітей"
+  },
+  {
+    "rt_external_id": "125",
+    "rt_name": "Дитячі водяні пістолети, автомати",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-водяні-пістолети-автомати"
+  },
+  {
+    "rt_external_id": "126",
+    "rt_name": "Зимові іграшки для вулиці",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-зимові-іграшки-для-вулиці"
+  },
+  {
+    "rt_external_id": "127",
+    "rt_name": "Санки, Ледянка і тарілки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-санки-ледянка-і-тарілки"
+  },
+  {
+    "rt_external_id": "130",
+    "rt_name": "Все для свят, подарунки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-все-для-свят-подарунки"
+  },
+  {
+    "rt_external_id": "150",
+    "rt_name": "Ігри-головоломки",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "151",
+    "rt_name": "Пластикові ігри головоломки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-пластикові-ігри-головоломки"
+  },
+  {
+    "rt_external_id": "152",
+    "rt_name": "Стрибуни для дітей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-стрибуни-для-дітей"
+  },
+  {
+    "rt_external_id": "153",
+    "rt_name": "Скейти, пеніборди, рипстіки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-скейти-пеніборди-рипстіки"
+  },
+  {
+    "rt_external_id": "156",
+    "rt_name": "Маленькі дитячі ляльки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-маленькі-дитячі-ляльки"
+  },
+  {
+    "rt_external_id": "176",
+    "rt_name": "Дитячі мольберти і магнітні дошки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-мольберти-і-магнітні-дошки"
+  },
+  {
+    "rt_external_id": "177",
+    "rt_name": "Дитячі дощечки для малювання",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-дощечки-для-малювання"
+  },
+  {
+    "rt_external_id": "179",
+    "rt_name": "Іграшки для лялькового театру",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "180",
+    "rt_name": "Слайми та лизуни",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-слайми-та-лизуни"
+  },
+  {
+    "rt_external_id": "183",
+    "rt_name": "Розвиваючі Магніти для дітей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-розвиваючі-магніти-для-дітей"
+  },
+  {
+    "rt_external_id": "184",
+    "rt_name": "Дитячі Двоколісні Самокати",
+    "target_kind": "existing_internal",
+    "target_slug": "dytyachyy-transport"
+  },
+  {
+    "rt_external_id": "185",
+    "rt_name": "Дитячі Триколісні Самокати",
+    "target_kind": "existing_internal",
+    "target_slug": "dytyachyy-transport"
+  },
+  {
+    "rt_external_id": "186",
+    "rt_name": "Товари для немовлят та новонароджених",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-товари-для-немовлят-та-новонароджених"
+  },
+  {
+    "rt_external_id": "187",
+    "rt_name": "Розвиваючі килимки для немовлят",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-розвиваючі-килимки-для-немовлят"
+  },
+  {
+    "rt_external_id": "188",
+    "rt_name": "Дерев'яні сортери і логіки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дерев-яні-сортери-і-логіки"
+  },
+  {
+    "rt_external_id": "191",
+    "rt_name": "Різні дерев'яні іграшки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-різні-дерев-яні-іграшки"
+  },
+  {
+    "rt_external_id": "198",
+    "rt_name": "Монополія - настільна гра",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "199",
+    "rt_name": "Ігри типу Дженга",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "200",
+    "rt_name": "Шахи і Шашки",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "201",
+    "rt_name": "Настільні спортивні ігри та столи",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "204",
+    "rt_name": "Ляльки LOL (Лол), аксесуари",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ляльки-lol-лол-аксесуари"
+  },
+  {
+    "rt_external_id": "205",
+    "rt_name": "Дитячі мікроскопи і телескопи",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-мікроскопи-і-телескопи"
+  },
+  {
+    "rt_external_id": "206",
+    "rt_name": "Дитячі набори для дослідів",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-набори-для-дослідів"
+  },
+  {
+    "rt_external_id": "207",
+    "rt_name": "Набори для фокусів",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-набори-для-фокусів"
+  },
+  {
+    "rt_external_id": "209",
+    "rt_name": "М'ячі для фітнесу, фітболи",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-м-ячі-для-фітнесу-фітболи"
+  },
+  {
+    "rt_external_id": "211",
+    "rt_name": "Крейда для Малювання",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-крейда-для-малювання"
+  },
+  {
+    "rt_external_id": "212",
+    "rt_name": "Пальчикові фарби",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-пальчикові-фарби"
+  },
+  {
+    "rt_external_id": "215",
+    "rt_name": "Одяг та аксесуари для Ляльок",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-одяг-та-аксесуари-для-ляльок"
+  },
+  {
+    "rt_external_id": "218",
+    "rt_name": "Декупаж",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-декупаж"
+  },
+  {
+    "rt_external_id": "220",
+    "rt_name": "Іграшкові гаражі і паркінги",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшкові-гаражі-і-паркінги"
+  },
+  {
+    "rt_external_id": "221",
+    "rt_name": "Розвиваючі ігри для малюків",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "222",
+    "rt_name": "Набори для гри в покер",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "223",
+    "rt_name": "Карткові ігри для дорослих 18+",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "224",
+    "rt_name": "Гра Хто Я?",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "225",
+    "rt_name": "Дитяче Лото і Доміно",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "226",
+    "rt_name": "Ерудит (скрабл)",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "227",
+    "rt_name": "Гра Морський Бій",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "229",
+    "rt_name": "Різні Настільні ігри",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "231",
+    "rt_name": "Карткові настільні ігри",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "242",
+    "rt_name": "Гравюра для дітей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-гравюра-для-дітей"
+  },
+  {
+    "rt_external_id": "243",
+    "rt_name": "Розпис по полотну",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "kartyny-za-nomeramy"
+  },
+  {
+    "rt_external_id": "260",
+    "rt_name": "Електроніка",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-електроніка"
+  },
+  {
+    "rt_external_id": "263",
+    "rt_name": "Знижені в ціні товари",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "utsinka"
+  },
+  {
+    "rt_external_id": "271",
+    "rt_name": "Надувні іграшки для басейну та купання",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-надувні-іграшки-для-басейну-та-купання"
+  },
+  {
+    "rt_external_id": "274",
+    "rt_name": "Стандартні картини за номерами",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "kartyny-za-nomeramy"
+  },
+  {
+    "rt_external_id": "275",
+    "rt_name": "Картини по дереву",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "kartyny-za-nomeramy"
+  },
+  {
+    "rt_external_id": "276",
+    "rt_name": "Алмазна Мозаїка за номерами",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "almazna-mozaika-rt"
+  },
+  {
+    "rt_external_id": "278",
+    "rt_name": "Картина за номерами стікерами",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "kartyny-stikery-rt"
+  },
+  {
+    "rt_external_id": "279",
+    "rt_name": "Дитячі книги",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "dytiachi-knyhy"
+  },
+  {
+    "rt_external_id": "281",
+    "rt_name": "Полиптих за номером",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "kartyny-za-nomeramy"
+  },
+  {
+    "rt_external_id": "282",
+    "rt_name": "Вишивка хрестиком",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-вишивка-хрестиком"
+  },
+  {
+    "rt_external_id": "283",
+    "rt_name": "Акрилові фарби",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-акрилові-фарби"
+  },
+  {
+    "rt_external_id": "284",
+    "rt_name": "Полотна з Підрамником",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "kartyny-za-nomeramy"
+  },
+  {
+    "rt_external_id": "287",
+    "rt_name": "Розмальовки для дітей",
+    "target_kind": "existing_internal",
+    "target_slug": "rozmalovky"
+  },
+  {
+    "rt_external_id": "289",
+    "rt_name": "Гірки для дитячого майданчика",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-гірки-для-дитячого-майданчика"
+  },
+  {
+    "rt_external_id": "290",
+    "rt_name": "Автокрісла дитячі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-автокрісла-дитячі"
+  },
+  {
+    "rt_external_id": "292",
+    "rt_name": "Крісла гойдалки для немовлят, шезлонги",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-крісла-гойдалки-для-немовлят-шезлонги"
+  },
+  {
+    "rt_external_id": "294",
+    "rt_name": "Товари для фітнесу та аеробіки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-товари-для-фітнесу-та-аеробіки"
+  },
+  {
+    "rt_external_id": "295",
+    "rt_name": "Велосипеди",
+    "target_kind": "existing_internal",
+    "target_slug": "dytyachyy-transport"
+  },
+  {
+    "rt_external_id": "299",
+    "rt_name": "Силові тренажери",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-силові-тренажери"
+  },
+  {
+    "rt_external_id": "301",
+    "rt_name": "Бейсбольні набори",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-бейсбольні-набори"
+  },
+  {
+    "rt_external_id": "302",
+    "rt_name": "Баскетбольні м'ячі та кошики",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-баскетбольні-м-ячі-та-кошики"
+  },
+  {
+    "rt_external_id": "303",
+    "rt_name": "Футбольні м'ячі та ворота",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-футбольні-м-ячі-та-ворота"
+  },
+  {
+    "rt_external_id": "304",
+    "rt_name": "Товари для плавання",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-товари-для-плавання"
+  },
+  {
+    "rt_external_id": "305",
+    "rt_name": "Тенісні ракетки, бадмінтон",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-тенісні-ракетки-бадмінтон"
+  },
+  {
+    "rt_external_id": "306",
+    "rt_name": "Аксесуари для фітнесу",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-аксесуари-для-фітнесу"
+  },
+  {
+    "rt_external_id": "307",
+    "rt_name": "Гантелі, штанги і гирі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-гантелі-штанги-і-гирі"
+  },
+  {
+    "rt_external_id": "308",
+    "rt_name": "Турніки для будинку",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-турніки-для-будинку"
+  },
+  {
+    "rt_external_id": "309",
+    "rt_name": "Тренажери для преса і спини",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-тренажери-для-преса-і-спини"
+  },
+  {
+    "rt_external_id": "310",
+    "rt_name": "Тренажери для віджимання",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-тренажери-для-віджимання"
+  },
+  {
+    "rt_external_id": "314",
+    "rt_name": "Роликові ковзани дитячі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-роликові-ковзани-дитячі"
+  },
+  {
+    "rt_external_id": "315",
+    "rt_name": "Дитячі триколісні велосипеди",
+    "target_kind": "existing_internal",
+    "target_slug": "dytyachyy-transport"
+  },
+  {
+    "rt_external_id": "318",
+    "rt_name": "Олівці",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-олівці"
+  },
+  {
+    "rt_external_id": "320",
+    "rt_name": "Волейбольні м'ячі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-волейбольні-м-ячі"
+  },
+  {
+    "rt_external_id": "321",
+    "rt_name": "Стільчики для годування дітей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-стільчики-для-годування-дітей"
+  },
+  {
+    "rt_external_id": "322",
+    "rt_name": "Насоси для матрасів та гумових виробів",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-насоси-для-матрасів-та-гумових-виробів"
+  },
+  {
+    "rt_external_id": "323",
+    "rt_name": "В'язання гачком",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-в-язання-гачком"
+  },
+  {
+    "rt_external_id": "328",
+    "rt_name": "Бізіборди",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-бізіборди"
+  },
+  {
+    "rt_external_id": "331",
+    "rt_name": "Дерев'яні дитячі конструктори",
+    "target_kind": "existing_internal",
+    "target_slug": "конструктори"
+  },
+  {
+    "rt_external_id": "332",
+    "rt_name": "Дерев'яні іграшки-шнурівки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дерев-яні-іграшки-шнурівки"
+  },
+  {
+    "rt_external_id": "333",
+    "rt_name": "Дерев'яні іграшкові кубики, пірамідки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дерев-яні-іграшкові-кубики-пірамідки"
+  },
+  {
+    "rt_external_id": "334",
+    "rt_name": "Дерев'яні іграшки-лабіринти",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дерев-яні-іграшки-лабіринти"
+  },
+  {
+    "rt_external_id": "335",
+    "rt_name": "Дерев'яні дитячі пазли",
+    "target_kind": "existing_internal",
+    "target_slug": "pazly"
+  },
+  {
+    "rt_external_id": "336",
+    "rt_name": "Дитячі горщики",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-горщики"
+  },
+  {
+    "rt_external_id": "339",
+    "rt_name": "Дитячі ігрові набори для прибирання",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-ігрові-набори-для-прибирання"
+  },
+  {
+    "rt_external_id": "340",
+    "rt_name": "Колекційні іграшкові моделі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-колекційні-іграшкові-моделі"
+  },
+  {
+    "rt_external_id": "341",
+    "rt_name": "Міські служби іграшкові машинки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-міські-служби-іграшкові-машинки"
+  },
+  {
+    "rt_external_id": "342",
+    "rt_name": "Сільськогосподарські  дитячі машинки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-сільськогосподарські-дитячі-машинки"
+  },
+  {
+    "rt_external_id": "343",
+    "rt_name": "Будівельні дитячі машинки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-будівельні-дитячі-машинки"
+  },
+  {
+    "rt_external_id": "344",
+    "rt_name": "Різний іграшковий транспорт",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-різний-іграшковий-транспорт"
+  },
+  {
+    "rt_external_id": "347",
+    "rt_name": "Навчальні настільні ігри",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "348",
+    "rt_name": "Каталки з ручкою і на мотузочці",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-каталки-з-ручкою-і-на-мотузочці"
+  },
+  {
+    "rt_external_id": "352",
+    "rt_name": "Книжечки для найменших",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "dytiachi-knyhy"
+  },
+  {
+    "rt_external_id": "356",
+    "rt_name": "Дитячі барабани",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-барабани"
+  },
+  {
+    "rt_external_id": "358",
+    "rt_name": "Дитячі гітари",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-гітари"
+  },
+  {
+    "rt_external_id": "359",
+    "rt_name": "Різні музичні інструменти",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-різні-музичні-інструменти"
+  },
+  {
+    "rt_external_id": "361",
+    "rt_name": "Гойдалки для дітей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-гойдалки-для-дітей"
+  },
+  {
+    "rt_external_id": "362",
+    "rt_name": "Будиночки для дитячого майданчика",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-будиночки-для-дитячого-майданчика"
+  },
+  {
+    "rt_external_id": "364",
+    "rt_name": "Різні Іграшки для вулиці",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-різні-іграшки-для-вулиці"
+  },
+  {
+    "rt_external_id": "367",
+    "rt_name": "Фоторамки і фотоальбоми",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-фоторамки-і-фотоальбоми"
+  },
+  {
+    "rt_external_id": "368",
+    "rt_name": "Свічки своїми руками",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-свічки-своїми-руками"
+  },
+  {
+    "rt_external_id": "370",
+    "rt_name": "Прикраси Своїми Руками",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-прикраси-своїми-руками"
+  },
+  {
+    "rt_external_id": "371",
+    "rt_name": "Скрапбукінг",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-скрапбукінг"
+  },
+  {
+    "rt_external_id": "372",
+    "rt_name": "Дитячі відбитки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-відбитки"
+  },
+  {
+    "rt_external_id": "373",
+    "rt_name": "М'які іграшки своїми руками",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "374",
+    "rt_name": "Глина для ліплення",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-глина-для-ліплення"
+  },
+  {
+    "rt_external_id": "375",
+    "rt_name": "Вишивка бісером",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-вишивка-бісером"
+  },
+  {
+    "rt_external_id": "376",
+    "rt_name": "Мило своїми руками",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-мило-своїми-руками"
+  },
+  {
+    "rt_external_id": "377",
+    "rt_name": "Різні вироби своїми руками",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-різні-вироби-своїми-руками"
+  },
+  {
+    "rt_external_id": "383",
+    "rt_name": "Енциклопедії для дітей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-енциклопедії-для-дітей"
+  },
+  {
+    "rt_external_id": "384",
+    "rt_name": "Книжки для дошкільнят",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "dytiachi-knyhy"
+  },
+  {
+    "rt_external_id": "407",
+    "rt_name": "Новорічні іграшки та товари",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-новорічні-іграшки-та-товари"
+  },
+  {
+    "rt_external_id": "431",
+    "rt_name": "Дитячі парасольки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-парасольки"
+  },
+  {
+    "rt_external_id": "440",
+    "rt_name": "Дитячі гумові м'ячі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-гумові-м-ячі"
+  },
+  {
+    "rt_external_id": "452",
+    "rt_name": "Подарункова упаковка",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-подарункова-упаковка"
+  },
+  {
+    "rt_external_id": "453",
+    "rt_name": "Повітряні кульки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-повітряні-кульки"
+  },
+  {
+    "rt_external_id": "455",
+    "rt_name": "Дерев'яні пазли для дорослих",
+    "target_kind": "existing_internal",
+    "target_slug": "pazly"
+  },
+  {
+    "rt_external_id": "456",
+    "rt_name": "Дерев'яні балансири",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дерев-яні-балансири"
+  },
+  {
+    "rt_external_id": "457",
+    "rt_name": "Дерев'яні розвиваючі іграшки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дерев-яні-розвиваючі-іграшки"
+  },
+  {
+    "rt_external_id": "458",
+    "rt_name": "Каталки ходунки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-каталки-ходунки"
+  },
+  {
+    "rt_external_id": "459",
+    "rt_name": "Іграшка Неваляшка",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшка-неваляшка"
+  },
+  {
+    "rt_external_id": "460",
+    "rt_name": "Дитяче кермо",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитяче-кермо"
+  },
+  {
+    "rt_external_id": "462",
+    "rt_name": "Навчальні кубики",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-навчальні-кубики"
+  },
+  {
+    "rt_external_id": "463",
+    "rt_name": "М'які кубики",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "465",
+    "rt_name": "Масажні ролики",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-масажні-ролики"
+  },
+  {
+    "rt_external_id": "466",
+    "rt_name": "Фітнес резинки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-фітнес-резинки"
+  },
+  {
+    "rt_external_id": "467",
+    "rt_name": "Скакалки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-скакалки"
+  },
+  {
+    "rt_external_id": "469",
+    "rt_name": "Хулахупи, фітнес обручі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-хулахупи-фітнес-обручі"
+  },
+  {
+    "rt_external_id": "471",
+    "rt_name": "Дитячі кеглі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-кеглі"
+  },
+  {
+    "rt_external_id": "472",
+    "rt_name": "Кільцекиди",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-кільцекиди"
+  },
+  {
+    "rt_external_id": "477",
+    "rt_name": "Дитячі нарукавники і жилети",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-нарукавники-і-жилети"
+  },
+  {
+    "rt_external_id": "478",
+    "rt_name": "Дерев'яна зброя",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дерев-яна-зброя"
+  },
+  {
+    "rt_external_id": "479",
+    "rt_name": "Дитячі лопати",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-лопати"
+  },
+  {
+    "rt_external_id": "481",
+    "rt_name": "Дитячі розвиваючі картки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-розвиваючі-картки"
+  },
+  {
+    "rt_external_id": "485",
+    "rt_name": "Портативні приставки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-портативні-приставки"
+  },
+  {
+    "rt_external_id": "487",
+    "rt_name": "Дитячі Пірамідки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-пірамідки"
+  },
+  {
+    "rt_external_id": "488",
+    "rt_name": "Іграшки антистрес",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшки-антистрес"
+  },
+  {
+    "rt_external_id": "489",
+    "rt_name": "Іграшки Pop it",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшки-pop-it"
+  },
+  {
+    "rt_external_id": "490",
+    "rt_name": "Різні іграшки антистрес",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-різні-іграшки-антистрес"
+  },
+  {
+    "rt_external_id": "508",
+    "rt_name": "Іграшковий посуд",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшковий-посуд"
+  },
+  {
+    "rt_external_id": "509",
+    "rt_name": "Іграшкові продукти та їжа",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшкові-продукти-та-їжа"
+  },
+  {
+    "rt_external_id": "510",
+    "rt_name": "Дитяча косметика та прикраси",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитяча-косметика-та-прикраси"
+  },
+  {
+    "rt_external_id": "514",
+    "rt_name": "Лялька манекен",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-лялька-манекен"
+  },
+  {
+    "rt_external_id": "518",
+    "rt_name": "Мафія",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "520",
+    "rt_name": "Твістер",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "521",
+    "rt_name": "Вікторина",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "522",
+    "rt_name": "Крокодил",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "523",
+    "rt_name": "Дуплет і Мемо",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "524",
+    "rt_name": "Ігри-бродилки",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "527",
+    "rt_name": "Ігри на магнітах",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "528",
+    "rt_name": "Водяні розмальовки",
+    "target_kind": "existing_internal",
+    "target_slug": "rozmalovky"
+  },
+  {
+    "rt_external_id": "529",
+    "rt_name": "Розмальовки для малюків",
+    "target_kind": "existing_internal",
+    "target_slug": "rozmalovky"
+  },
+  {
+    "rt_external_id": "530",
+    "rt_name": "Розмальовки з мультфільмів",
+    "target_kind": "existing_internal",
+    "target_slug": "rozmalovky"
+  },
+  {
+    "rt_external_id": "532",
+    "rt_name": "Flynova Літаючі Кулі",
+    "target_kind": "existing_internal",
+    "target_slug": "radiokerovani-modeli"
+  },
+  {
+    "rt_external_id": "535",
+    "rt_name": "Аліас Або Скажи Інакше",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "537",
+    "rt_name": "Фломастери, маркери",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-фломастери-маркери"
+  },
+  {
+    "rt_external_id": "538",
+    "rt_name": "Валіза для малювання",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-валіза-для-малювання"
+  },
+  {
+    "rt_external_id": "541",
+    "rt_name": "Блокноти",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "zoshyty"
+  },
+  {
+    "rt_external_id": "542",
+    "rt_name": "Фарби",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-фарби"
+  },
+  {
+    "rt_external_id": "543",
+    "rt_name": "Ручки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ручки"
+  },
+  {
+    "rt_external_id": "544",
+    "rt_name": "Дитячі пазли",
+    "target_kind": "existing_internal",
+    "target_slug": "pazly"
+  },
+  {
+    "rt_external_id": "545",
+    "rt_name": "Класичні Пазли",
+    "target_kind": "existing_internal",
+    "target_slug": "pazly"
+  },
+  {
+    "rt_external_id": "546",
+    "rt_name": "Пазли для найменших",
+    "target_kind": "existing_internal",
+    "target_slug": "pazly"
+  },
+  {
+    "rt_external_id": "547",
+    "rt_name": "М'які пазли",
+    "target_kind": "existing_internal",
+    "target_slug": "pazly"
+  },
+  {
+    "rt_external_id": "548",
+    "rt_name": "Магнітні пазли",
+    "target_kind": "existing_internal",
+    "target_slug": "pazly"
+  },
+  {
+    "rt_external_id": "549",
+    "rt_name": "Пазли-вкладиші",
+    "target_kind": "existing_internal",
+    "target_slug": "pazly"
+  },
+  {
+    "rt_external_id": "550",
+    "rt_name": "Книги з наклейками",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "dytiachi-knyhy"
+  },
+  {
+    "rt_external_id": "555",
+    "rt_name": "М'які книги для малюків",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "dytiachi-knyhy"
+  },
+  {
+    "rt_external_id": "558",
+    "rt_name": "Зброя зі звуковими ефектами",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-зброя-зі-звуковими-ефектами"
+  },
+  {
+    "rt_external_id": "560",
+    "rt_name": "Товари для сну малюків",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-товари-для-сну-малюків"
+  },
+  {
+    "rt_external_id": "562",
+    "rt_name": "Плакат букваря",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "dytiachi-knyhy"
+  },
+  {
+    "rt_external_id": "563",
+    "rt_name": "Інтерактивні килимки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-інтерактивні-килимки"
+  },
+  {
+    "rt_external_id": "570",
+    "rt_name": "Книги для дітей початкових класів",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "dytiachi-knyhy"
+  },
+  {
+    "rt_external_id": "571",
+    "rt_name": "Книги для підлітків",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "dytiachi-knyhy"
+  },
+  {
+    "rt_external_id": "573",
+    "rt_name": "Електронні конструктори",
+    "target_kind": "existing_internal",
+    "target_slug": "конструктори"
+  },
+  {
+    "rt_external_id": "574",
+    "rt_name": "Дитячі ксилофони",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-ксилофони"
+  },
+  {
+    "rt_external_id": "585",
+    "rt_name": "Пенали шкільні",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-пенали-шкільні"
+  },
+  {
+    "rt_external_id": "620",
+    "rt_name": "Одяг та аксесуари",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-одяг-та-аксесуари"
+  },
+  {
+    "rt_external_id": "621",
+    "rt_name": "Дитячі аксесуари",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-аксесуари"
+  },
+  {
+    "rt_external_id": "623",
+    "rt_name": "Рюкзаки та сумки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-рюкзаки-та-сумки"
+  },
+  {
+    "rt_external_id": "624",
+    "rt_name": "Інтерактивні м'які іграшки",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "625",
+    "rt_name": "Плюшеві іграшки",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "626",
+    "rt_name": "М'які іграшки Антистрес",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "686",
+    "rt_name": "М'яконобивні ляльки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-м-яконобивні-ляльки"
+  },
+  {
+    "rt_external_id": "695",
+    "rt_name": "Скарбнички, сейфи",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-скарбнички-сейфи"
+  },
+  {
+    "rt_external_id": "696",
+    "rt_name": "Електронні скарбнички",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-електронні-скарбнички"
+  },
+  {
+    "rt_external_id": "766",
+    "rt_name": "Каркасні басейни",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-каркасні-басейни"
+  },
+  {
+    "rt_external_id": "782",
+    "rt_name": "Маски, аксесуари",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-маски-аксесуари"
+  },
+  {
+    "rt_external_id": "783",
+    "rt_name": "Іграшки-приколи",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-іграшки-приколи"
+  },
+  {
+    "rt_external_id": "903",
+    "rt_name": "Товари під замовлення",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-товари-під-замовлення"
+  },
+  {
+    "rt_external_id": "956",
+    "rt_name": "Електромобілі",
+    "target_kind": "existing_internal",
+    "target_slug": "dytyachyy-transport"
+  },
+  {
+    "rt_external_id": "958",
+    "rt_name": "Велокарти",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-велокарти"
+  },
+  {
+    "rt_external_id": "959",
+    "rt_name": "Дитячі коляски",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячі-коляски"
+  },
+  {
+    "rt_external_id": "960",
+    "rt_name": "Обладнання та аксесуари для басейнів",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-обладнання-та-аксесуари-для-басейнів"
+  },
+  {
+    "rt_external_id": "975",
+    "rt_name": "Піксельні конструктори",
+    "target_kind": "existing_internal",
+    "target_slug": "конструктори"
+  },
+  {
+    "rt_external_id": "1076",
+    "rt_name": "Ліжечка, манежі для дітей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ліжечка-манежі-для-дітей"
+  },
+  {
+    "rt_external_id": "1079",
+    "rt_name": "Циркулі, лінійки, трафарети",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-циркулі-лінійки-трафарети"
+  },
+  {
+    "rt_external_id": "1080",
+    "rt_name": "Ластик, точилки, ножиці, коректор, резинки  для грошей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ластик-точилки-ножиці-коректор-резинки-для-грошей"
+  },
+  {
+    "rt_external_id": "1081",
+    "rt_name": "Кольоровий папір, картон, клей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-кольоровий-папір-картон-клей"
+  },
+  {
+    "rt_external_id": "1082",
+    "rt_name": "Наклейки, стікери, закладки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-наклейки-стікери-закладки"
+  },
+  {
+    "rt_external_id": "1090",
+    "rt_name": "Зошити, блокноти, щоденники, обкладинки",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "zoshyty"
+  },
+  {
+    "rt_external_id": "1091",
+    "rt_name": "Ручки, олівці, фломастери, маркери",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ручки-олівці-фломастери-маркери"
+  },
+  {
+    "rt_external_id": "1092",
+    "rt_name": "Фарби, пензлики, альбоми",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-фарби-пензлики-альбоми"
+  },
+  {
+    "rt_external_id": "1094",
+    "rt_name": "Пенали, папки, підставки для книг",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-пенали-папки-підставки-для-книг"
+  },
+  {
+    "rt_external_id": "1095",
+    "rt_name": "Плакати, розклад уроків",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-плакати-розклад-уроків"
+  },
+  {
+    "rt_external_id": "1096",
+    "rt_name": "Ланч бокси, термоси, пляшечки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ланч-бокси-термоси-пляшечки"
+  },
+  {
+    "rt_external_id": "1097",
+    "rt_name": "Ланч бокси",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ланч-бокси"
+  },
+  {
+    "rt_external_id": "1099",
+    "rt_name": "Пляшечки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-пляшечки"
+  },
+  {
+    "rt_external_id": "1100",
+    "rt_name": "Альбоми",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-альбоми"
+  },
+  {
+    "rt_external_id": "1101",
+    "rt_name": "Зошити",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "zoshyty"
+  },
+  {
+    "rt_external_id": "1102",
+    "rt_name": "Щоденники",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "zoshyty"
+  },
+  {
+    "rt_external_id": "1105",
+    "rt_name": "Наліпки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-наліпки"
+  },
+  {
+    "rt_external_id": "1106",
+    "rt_name": "Стікери",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-стікери"
+  },
+  {
+    "rt_external_id": "1107",
+    "rt_name": "Закладки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-закладки"
+  },
+  {
+    "rt_external_id": "1108",
+    "rt_name": "Кольоровий папір",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-кольоровий-папір"
+  },
+  {
+    "rt_external_id": "1109",
+    "rt_name": "Картон",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-картон"
+  },
+  {
+    "rt_external_id": "1110",
+    "rt_name": "Клей",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-клей"
+  },
+  {
+    "rt_external_id": "1111",
+    "rt_name": "Ластик",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ластик"
+  },
+  {
+    "rt_external_id": "1112",
+    "rt_name": "Стругачки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-стругачки"
+  },
+  {
+    "rt_external_id": "1113",
+    "rt_name": "Ножиці",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-ножиці"
+  },
+  {
+    "rt_external_id": "1116",
+    "rt_name": "Циркулі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-циркулі"
+  },
+  {
+    "rt_external_id": "1117",
+    "rt_name": "Лінійки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-лінійки"
+  },
+  {
+    "rt_external_id": "1118",
+    "rt_name": "Трафарети",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-трафарети"
+  },
+  {
+    "rt_external_id": "1121",
+    "rt_name": "Картини за номерами без підрамника",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "kartyny-za-nomeramy"
+  },
+  {
+    "rt_external_id": "1124",
+    "rt_name": "Підставки для книг, органайзери",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "aksesuary-dlya-knyh"
+  },
+  {
+    "rt_external_id": "1148",
+    "rt_name": "Папки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-папки"
+  },
+  {
+    "rt_external_id": "1185",
+    "rt_name": "Брендові іграшки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-брендові-іграшки"
+  },
+  {
+    "rt_external_id": "1200",
+    "rt_name": "Святковий посуд та декор",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-святковий-посуд-та-декор"
+  },
+  {
+    "rt_external_id": "1283",
+    "rt_name": "Тривимірні пазли-конструктори",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "3d-pazly-rt"
+  },
+  {
+    "rt_external_id": "1297",
+    "rt_name": "Дитячий посуд",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитячий-посуд"
+  },
+  {
+    "rt_external_id": "1299",
+    "rt_name": "Соски, пустушки, прорізувачі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-соски-пустушки-прорізувачі"
+  },
+  {
+    "rt_external_id": "1301",
+    "rt_name": "Дитяча гігієна та догляд",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитяча-гігієна-та-догляд"
+  },
+  {
+    "rt_external_id": "1302",
+    "rt_name": "Дитяча безпека",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-дитяча-безпека"
+  },
+  {
+    "rt_external_id": "1323",
+    "rt_name": "М'які іграшки персонажі Мультфільмів",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashky-dlya-malyukiv"
+  },
+  {
+    "rt_external_id": "1331",
+    "rt_name": "Аксесуари для волосся",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-аксесуари-для-волосся"
+  },
+  {
+    "rt_external_id": "1668",
+    "rt_name": "Значки і брелоки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-значки-і-брелоки"
+  },
+  {
+    "rt_external_id": "1680",
+    "rt_name": "Тимчасові татуювання",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-тимчасові-татуювання"
+  },
+  {
+    "rt_external_id": "1685",
+    "rt_name": "Тісто для ліплення",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-тісто-для-ліплення"
+  },
+  {
+    "rt_external_id": "1686",
+    "rt_name": "Повітряний пластилін",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-повітряний-пластилін"
+  },
+  {
+    "rt_external_id": "1687",
+    "rt_name": "Класичний пластилін",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-класичний-пластилін"
+  },
+  {
+    "rt_external_id": "1692",
+    "rt_name": "Декоративные подушки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-декоративные-подушки"
+  },
+  {
+    "rt_external_id": "1715",
+    "rt_name": "Розмальовки антистрес",
+    "target_kind": "existing_internal",
+    "target_slug": "rozmalovky"
+  },
+  {
+    "rt_external_id": "1716",
+    "rt_name": "Алмазна мозаїка для дітей",
+    "target_kind": "approved_new_leaf",
+    "target_slug": "kartyny-za-nomeramy"
+  },
+  {
+    "rt_external_id": "1718",
+    "rt_name": "Термомозаїка",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-термомозаїка"
+  },
+  {
+    "rt_external_id": "1719",
+    "rt_name": "Військовий транспорт",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-військовий-транспорт"
+  },
+  {
+    "rt_external_id": "1720",
+    "rt_name": "Стретч-іграшки",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-стретч-іграшки"
+  },
+  {
+    "rt_external_id": "1856",
+    "rt_name": "Фетр, фоаміран, гофропапір",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-фетр-фоаміран-гофропапір"
+  },
+  {
+    "rt_external_id": "1857",
+    "rt_name": "Пензлі",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-пензлі"
+  },
+  {
+    "rt_external_id": "1858",
+    "rt_name": "Заготовки для декорування",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-заготовки-для-декорування"
+  },
+  {
+    "rt_external_id": "1859",
+    "rt_name": "Декоративні елементи",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-декоративні-елементи"
+  },
+  {
+    "rt_external_id": "1860",
+    "rt_name": "Стрічки для рукоділля",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-стрічки-для-рукоділля"
+  },
+  {
+    "rt_external_id": "1863",
+    "rt_name": "Інтерактивні тварини",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashkovi-fihurky-ta-kolektsiyni-ihrashky"
+  },
+  {
+    "rt_external_id": "1864",
+    "rt_name": "Фігурки героїв та тварин",
+    "target_kind": "existing_internal",
+    "target_slug": "ihrashkovi-fihurky-ta-kolektsiyni-ihrashky"
+  },
+  {
+    "rt_external_id": "1929",
+    "rt_name": "Художні аксесуари та інструменти",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-художні-аксесуари-та-інструменти"
+  },
+  {
+    "rt_external_id": "1992",
+    "rt_name": "Метафоричні асоціативні картки (МАК)",
+    "target_kind": "existing_internal",
+    "target_slug": "настільні-ігри"
+  },
+  {
+    "rt_external_id": "2006",
+    "rt_name": "Офисные принадлежности",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-офисные-принадлежности"
+  },
+  {
+    "rt_external_id": "2026",
+    "rt_name": "Сквіши",
+    "target_kind": "proposed_new_leaf",
+    "target_slug": "rt-сквіши"
+  }
+]

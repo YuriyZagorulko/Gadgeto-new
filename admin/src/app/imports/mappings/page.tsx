@@ -63,7 +63,7 @@ type Row = {
 type ListResp = { items: Row[]; total: number; page: number; per_page: number };
 type Opt = { id: number; name: string };
 type ValOpt = { id: number; value: string };
-type SupOpt = { id: number; code: string; name: string };
+type SupOpt = { id: number; code: string; name: string; is_system?: boolean };
 
 type SortKey = 'id' | 'supplier' | 'attribute' | 'supplier_item' | 'catalog' | 'status' | 'updated_at' | 'category';
 type SortDir = 'asc' | 'desc';
@@ -156,7 +156,7 @@ export default function MappingsPage() {
 
   useEffect(() => {
     api.get<{ items: SupOpt[] }>('/suppliers' + qs({ per_page: 100 }))
-      .then((d) => setSuppliers((d.items || []).filter((s) => ['itlink', 'dclink', 'erc'].includes(s.code))))
+      .then((d) => setSuppliers((d.items || []).filter((s) => s.is_system !== false)))
       .catch(() => {});
     api.get<{ items: Opt[] }>('/categories')
       .then((d) => setCats(d.items || [])).catch(() => {});

@@ -1,0 +1,2057 @@
+[
+  {
+    "attribute_slug": "стан",
+    "value": "Новий",
+    "value_slug": "новий"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 3 років",
+    "value_slug": "enum-від-3-років"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "Звукові ефекти",
+    "value_slug": "enum-звукові-ефекти"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "Картонна коробка",
+    "value_slug": "enum-картонна-коробка"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 3 років",
+    "value_slug": "vid-3-rokiv"
+  },
+  {
+    "attribute_slug": "стать",
+    "value": "унісекс",
+    "value_slug": "av-9521"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "З кришкою",
+    "value_slug": "enum-з-кришкою"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 12 місяців",
+    "value_slug": "vid-12-misyatsiv"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 2 років",
+    "value_slug": "enum-від-2-років"
+  },
+  {
+    "attribute_slug": "стать",
+    "value": "Хлопчик",
+    "value_slug": "khlopchyk"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 4 років",
+    "value_slug": "enum-від-4-років"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "Коробка",
+    "value_slug": "enum-коробка"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 6 років",
+    "value_slug": "enum-від-6-років"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 7 років",
+    "value_slug": "enum-від-7-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 7-ми років",
+    "value_slug": "enum-від-7-ми-років"
+  },
+  {
+    "attribute_slug": "гарантія",
+    "value": "14 днів",
+    "value_slug": "14-днів"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "тубус",
+    "value_slug": "enum-тубус"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Мовонезалежна",
+    "value_slug": "enum-мовонезалежна"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 6 років",
+    "value_slug": "vid-6-rokiv"
+  },
+  {
+    "attribute_slug": "chas-hry",
+    "value": "від 15 хв.",
+    "value_slug": "enum-від-15-хв"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "2-8",
+    "value_slug": "enum-2-8"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 5 років",
+    "value_slug": "enum-від-5-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 5 років",
+    "value_slug": "vid-5-rokiv"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "від 2",
+    "value_slug": "enum-від-2"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Українська",
+    "value_slug": "enum-українська"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 8 років",
+    "value_slug": "enum-від-8-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 8 років",
+    "value_slug": "vid-8-rokiv"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "2-4",
+    "value_slug": "enum-2-4"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 2 років",
+    "value_slug": "vid-2-rokiv"
+  },
+  {
+    "attribute_slug": "стать",
+    "value": "Дівчинка",
+    "value_slug": "divchynka"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "Поліетиленовий пакет",
+    "value_slug": "enum-поліетиленовий-пакет"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "поліпропіленовий пакет",
+    "value_slug": "enum-поліпропіленовий-пакет"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "Для 2-х",
+    "value_slug": "enum-для-2-х"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "Інерційна",
+    "value_slug": "enum-інерційна"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "Демонстраційно-відкрита",
+    "value_slug": "enum-демонстраційно-відкрита"
+  },
+  {
+    "attribute_slug": "країна-виробник",
+    "value": "Китай",
+    "value_slug": "kytay"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "Сітка",
+    "value_slug": "enum-сітка"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 4 років",
+    "value_slug": "vid-4-rokiv"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 1 року",
+    "value_slug": "enum-від-1-року"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "кінетичний пісок",
+    "value_slug": "enum-кінетичний-пісок"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "відро",
+    "value_slug": "enum-відро"
+  },
+  {
+    "attribute_slug": "chas-hry",
+    "value": "5-15 хвилин",
+    "value_slug": "enum-5-15-хвилин"
+  },
+  {
+    "attribute_slug": "гарантія",
+    "value": "Обміну та поверненню не підлягає",
+    "value_slug": "enum-обміну-та-поверненню-не-підлягає"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "23",
+    "value_slug": "enum-23"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "Без упаковки",
+    "value_slug": "enum-без-упаковки"
+  },
+  {
+    "attribute_slug": "konstruktsiya-tovaru",
+    "value": "надувний",
+    "value_slug": "enum-надувний"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 10 років",
+    "value_slug": "enum-від-10-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 10 років",
+    "value_slug": "vid-10-rokiv"
+  },
+  {
+    "attribute_slug": "chas-hry",
+    "value": "від 30 хв.",
+    "value_slug": "enum-від-30-хв"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "Світлові ефекти",
+    "value_slug": "enum-світлові-ефекти"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "від 0,5 років",
+    "value_slug": "enum-від-0-5-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 6 місяців",
+    "value_slug": "vid-6-misyatsiv"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "від 4",
+    "value_slug": "enum-від-4"
+  },
+  {
+    "attribute_slug": "chas-hry",
+    "value": "від 45 хв.",
+    "value_slug": "enum-від-45-хв"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "2-6",
+    "value_slug": "enum-2-6"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "для 1",
+    "value_slug": "enum-для-1"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "2-10",
+    "value_slug": "enum-2-10"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "3 батарейки типу АА (у комплект не входять)",
+    "value_slug": "enum-3-батарейки-типу-аа-у-комплект-не-входять"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "від 9 років",
+    "value_slug": "enum-від-9-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 9-ти років",
+    "value_slug": "enum-від-9-ти-років"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 18 років",
+    "value_slug": "enum-від-18-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "від 18-ти років",
+    "value_slug": "enum-від-18-ти-років"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "3-9",
+    "value_slug": "enum-3-9"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "1-4",
+    "value_slug": "enum-1-4"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "від 1",
+    "value_slug": "enum-від-1"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 12 років",
+    "value_slug": "enum-від-12-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 12-ти років",
+    "value_slug": "enum-від-12-ти-років"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Русский",
+    "value_slug": "enum-русский"
+  },
+  {
+    "attribute_slug": "chas-hry",
+    "value": "10 -30 хв.",
+    "value_slug": "enum-10-30-хв"
+  },
+  {
+    "attribute_slug": "chas-hry",
+    "value": "від 40 хв.",
+    "value_slug": "enum-від-40-хв"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "3-5",
+    "value_slug": "enum-3-5"
+  },
+  {
+    "attribute_slug": "chas-hry",
+    "value": "до 30 хв.",
+    "value_slug": "enum-до-30-хв"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "4-16",
+    "value_slug": "enum-4-16"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 11 років",
+    "value_slug": "enum-від-11-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 11-ти років",
+    "value_slug": "enum-від-11-ти-років"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "від 3",
+    "value_slug": "enum-від-3"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 14 років",
+    "value_slug": "enum-від-14-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 14 років",
+    "value_slug": "vid-14-rokiv"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Укр /рос/англ",
+    "value_slug": "enum-укр-рос-англ"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "2-5",
+    "value_slug": "enum-2-5"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "3-10",
+    "value_slug": "enum-3-10"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "3-6",
+    "value_slug": "enum-3-6"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "4-10",
+    "value_slug": "enum-4-10"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 0 років",
+    "value_slug": "enum-від-0-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "0 місяців (від народження)",
+    "value_slug": "0-misyatsiv-vid-narodzhennya"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "4-8",
+    "value_slug": "enum-4-8"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Англійська",
+    "value_slug": "enum-англійська"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "15",
+    "value_slug": "enum-15"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "90",
+    "value_slug": "enum-90"
+  },
+  {
+    "attribute_slug": "chas-hry",
+    "value": "на рахунок",
+    "value_slug": "enum-на-рахунок"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 1,5 років",
+    "value_slug": "enum-від-1-5-років"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "30",
+    "value_slug": "enum-30"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "Звукові ефекти | Світлові ефекти",
+    "value_slug": "enum-звукові-ефекти-світлові-ефекти"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 1 місяця",
+    "value_slug": "enum-від-1-місяця"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 1 міс",
+    "value_slug": "enum-від-1-міс"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Укр /англ",
+    "value_slug": "enum-укр-англ"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "3 батарейки типу ААА (у комплект не входять)",
+    "value_slug": "enum-3-батарейки-типу-ааа-у-комплект-не-входять"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 18 місяців",
+    "value_slug": "vid-18-misyatsiv"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "Світлові ефекти | Звукові ефекти",
+    "value_slug": "enum-світлові-ефекти-звукові-ефекти"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "блістер",
+    "value_slug": "enum-блістер"
+  },
+  {
+    "attribute_slug": "riven-skladenosti",
+    "value": "3",
+    "value_slug": "enum-3"
+  },
+  {
+    "attribute_slug": "skladnist-kartyny",
+    "value": "3 Зірки (Середній)",
+    "value_slug": "enum-3-зірки-середній"
+  },
+  {
+    "attribute_slug": "riven-skladenosti",
+    "value": "2",
+    "value_slug": "enum-2"
+  },
+  {
+    "attribute_slug": "skladnist-kartyny",
+    "value": "2 Зірки (Нижче Середнього)",
+    "value_slug": "enum-2-зірки-нижче-середнього"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "В валізі",
+    "value_slug": "enum-в-валізі"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "кейс",
+    "value_slug": "enum-кейс"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "З аксесуарами",
+    "value_slug": "enum-з-аксесуарами"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Українська| Англійська| Польська| Нім| Франц",
+    "value_slug": "enum-українська-англійська-польська-нім-франц"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "4 батарейки типу АА (у комплект не входять)",
+    "value_slug": "enum-4-батарейки-типу-аа-у-комплект-не-входять"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "банку",
+    "value_slug": "enum-банку"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "2-12",
+    "value_slug": "enum-2-12"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 10-ти років",
+    "value_slug": "enum-від-10-ти-років"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "пакет",
+    "value_slug": "enum-пакет"
+  },
+  {
+    "attribute_slug": "vydavnytstvo",
+    "value": "Ранок",
+    "value_slug": "enum-ранок"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Дитячі розваги та дозвілля",
+    "value_slug": "enum-дитячі-розваги-та-дозвілля"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Російська/ українська",
+    "value_slug": "enum-російська-українська"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "1-6",
+    "value_slug": "enum-1-6"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "мішечок",
+    "value_slug": "enum-мішечок"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Іспанська",
+    "value_slug": "enum-іспанська"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Альбоми",
+    "value_slug": "enum-альбоми"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Художні книги",
+    "value_slug": "enum-художні-книги"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Енциклопедія",
+    "value_slug": "enum-енциклопедія"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Картонні книжки для малюків",
+    "value_slug": "enum-картонні-книжки-для-малюків"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Російська| Англійська | Українська",
+    "value_slug": "enum-російська-англійська-українська"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 1 року",
+    "value_slug": "vid-1-roku"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "2-3",
+    "value_slug": "enum-2-3"
+  },
+  {
+    "attribute_slug": "riven-skladenosti",
+    "value": "4",
+    "value_slug": "enum-4"
+  },
+  {
+    "attribute_slug": "skladnist-kartyny",
+    "value": "4 Зірки (Вище за Середній)",
+    "value_slug": "enum-4-зірки-вище-за-середній"
+  },
+  {
+    "attribute_slug": "riven-skladenosti",
+    "value": "5",
+    "value_slug": "enum-5"
+  },
+  {
+    "attribute_slug": "skladnist-kartyny",
+    "value": "5 Зірок (Складний)",
+    "value_slug": "enum-5-зірок-складний"
+  },
+  {
+    "attribute_slug": "vydavnytstvo",
+    "value": "Книжковий хмарочос",
+    "value_slug": "enum-книжковий-хмарочос"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Пізнавальні та розвиваючі книги",
+    "value_slug": "enum-пізнавальні-та-розвиваючі-книги"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Книжки з наклейками",
+    "value_slug": "enum-книжки-з-наклейками"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "колба",
+    "value_slug": "enum-колба"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "2 батарейки типу АА (у комплект входять)",
+    "value_slug": "enum-2-батарейки-типу-аа-у-комплект-входять"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "24",
+    "value_slug": "enum-24"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "10",
+    "value_slug": "enum-10"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "3-12",
+    "value_slug": "enum-3-12"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "80",
+    "value_slug": "enum-80"
+  },
+  {
+    "attribute_slug": "obkladynka",
+    "value": "м'який",
+    "value_slug": "enum-м-який"
+  },
+  {
+    "attribute_slug": "papir",
+    "value": "Мелована",
+    "value_slug": "enum-мелована"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "240х340",
+    "value_slug": "enum-240х340"
+  },
+  {
+    "attribute_slug": "mova-vydannya",
+    "value": "Українська",
+    "value_slug": "enum-українська"
+  },
+  {
+    "attribute_slug": "typ-knyhy",
+    "value": "паперова",
+    "value_slug": "enum-паперова"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "8",
+    "value_slug": "enum-8"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "48",
+    "value_slug": "enum-48"
+  },
+  {
+    "attribute_slug": "obkladynka",
+    "value": "твердий",
+    "value_slug": "enum-твердий"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "165х210",
+    "value_slug": "enum-165х210"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2025",
+    "value_slug": "enum-2025"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 3-х місяців",
+    "value_slug": "enum-від-3-х-місяців"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 3 місяців",
+    "value_slug": "vid-3-misyatsiv"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "54",
+    "value_slug": "enum-54"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 4 міс",
+    "value_slug": "enum-від-4-міс"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "3 батарейки типу ААА (у комплект входять)",
+    "value_slug": "enum-3-батарейки-типу-ааа-у-комплект-входять"
+  },
+  {
+    "attribute_slug": "країна-виробник",
+    "value": "Poland",
+    "value_slug": "poland"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 9-ти місяців",
+    "value_slug": "enum-від-9-ти-місяців"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 9 міс",
+    "value_slug": "enum-від-9-міс"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "26",
+    "value_slug": "enum-26"
+  },
+  {
+    "attribute_slug": "papir",
+    "value": "картон",
+    "value_slug": "enum-картон"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "210х135",
+    "value_slug": "enum-210х135"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2021",
+    "value_slug": "enum-2021"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "2 батарейки типу ААА (у комплект не входять)",
+    "value_slug": "enum-2-батарейки-типу-ааа-у-комплект-не-входять"
+  },
+  {
+    "attribute_slug": "papir",
+    "value": "Офсетна",
+    "value_slug": "enum-офсетна"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "чохол",
+    "value_slug": "enum-чохол"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "3-4",
+    "value_slug": "enum-3-4"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "Планшет",
+    "value_slug": "enum-планшет"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "3 батарейки типу LR44 (в комплект входять)",
+    "value_slug": "enum-3-батарейки-типу-lr44-в-комплект-входять"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "2 батарейки типу АА (у комплект не входять)",
+    "value_slug": "enum-2-батарейки-типу-аа-у-комплект-не-входять"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "сумка",
+    "value_slug": "enum-сумка"
+  },
+  {
+    "attribute_slug": "vydavnytstvo",
+    "value": "ZIRKA",
+    "value_slug": "enum-zirka"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "80",
+    "value_slug": "enum-80"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "100х170",
+    "value_slug": "enum-100х170"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2020",
+    "value_slug": "enum-2020"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "95х160",
+    "value_slug": "enum-95х160"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "76",
+    "value_slug": "enum-76"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2018",
+    "value_slug": "enum-2018"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "32",
+    "value_slug": "enum-32"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "150х210",
+    "value_slug": "enum-150х210"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "200х280",
+    "value_slug": "enum-200х280"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2019",
+    "value_slug": "enum-2019"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "128",
+    "value_slug": "enum-128"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "138x200",
+    "value_slug": "enum-138x200"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Книги-тренажери",
+    "value_slug": "enum-книги-тренажери"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "16",
+    "value_slug": "enum-16"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "145×210",
+    "value_slug": "enum-145-210"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "105х205",
+    "value_slug": "enum-105х205"
+  },
+  {
+    "attribute_slug": "vydavnytstvo",
+    "value": "Час майстрів",
+    "value_slug": "enum-час-майстрів"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "200х142",
+    "value_slug": "enum-200х142"
+  },
+  {
+    "attribute_slug": "mova-vydannya",
+    "value": "Українсько-англійська",
+    "value_slug": "enum-українсько-англійська"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2017",
+    "value_slug": "enum-2017"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "64",
+    "value_slug": "enum-64"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "215х168",
+    "value_slug": "enum-215х168"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "224",
+    "value_slug": "enum-224"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "205х240",
+    "value_slug": "enum-205х240"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "84",
+    "value_slug": "enum-84"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "280х220",
+    "value_slug": "enum-280х220"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Міфи та легенди",
+    "value_slug": "enum-міфи-та-легенди"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "88",
+    "value_slug": "enum-88"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "220х205",
+    "value_slug": "enum-220х205"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Сучасна проза",
+    "value_slug": "enum-сучасна-проза"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "250х210",
+    "value_slug": "enum-250х210"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Книги для дошкільнят",
+    "value_slug": "enum-книги-для-дошкільнят"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "108",
+    "value_slug": "enum-108"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "218х180",
+    "value_slug": "enum-218х180"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "40",
+    "value_slug": "enum-40"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "282х222",
+    "value_slug": "enum-282х222"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Поезія. Драматургія",
+    "value_slug": "enum-поезія-драматургія"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "36",
+    "value_slug": "enum-36"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "232",
+    "value_slug": "enum-232"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "200",
+    "value_slug": "enum-200"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "168х215",
+    "value_slug": "enum-168х215"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "104",
+    "value_slug": "enum-104"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "248х212",
+    "value_slug": "enum-248х212"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "176",
+    "value_slug": "enum-176"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Мемуари. Біографії",
+    "value_slug": "enum-мемуари-біографії"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "248",
+    "value_slug": "enum-248"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "222х174",
+    "value_slug": "enum-222х174"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "304",
+    "value_slug": "enum-304"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Математика. Статистика. Аналіз",
+    "value_slug": "enum-математика-статистика-аналіз"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "38",
+    "value_slug": "enum-38"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "240х205",
+    "value_slug": "enum-240х205"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Ранній розвиток",
+    "value_slug": "enum-ранній-розвиток"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "44",
+    "value_slug": "enum-44"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "280х210",
+    "value_slug": "enum-280х210"
+  },
+  {
+    "attribute_slug": "vydavnytstvo",
+    "value": "Ludum",
+    "value_slug": "enum-ludum"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "28",
+    "value_slug": "enum-28"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "210х295",
+    "value_slug": "enum-210х295"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "56",
+    "value_slug": "enum-56"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "290х290",
+    "value_slug": "enum-290х290"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "105х204",
+    "value_slug": "enum-105х204"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "3-8",
+    "value_slug": "enum-3-8"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 15 років",
+    "value_slug": "enum-від-15-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 15-ти років",
+    "value_slug": "enum-від-15-ти-років"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "7-16",
+    "value_slug": "enum-7-16"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "25",
+    "value_slug": "enum-25"
+  },
+  {
+    "attribute_slug": "vydavnytstvo",
+    "value": "АРТ",
+    "value_slug": "enum-арт"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "200x260",
+    "value_slug": "enum-200x260"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "200х260",
+    "value_slug": "enum-200х260"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "145х200",
+    "value_slug": "enum-145х200"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "150х200",
+    "value_slug": "enum-150х200"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "4",
+    "value_slug": "enum-4"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "160х240",
+    "value_slug": "enum-160х240"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "пластикова коробка",
+    "value_slug": "enum-пластикова-коробка"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 16 років",
+    "value_slug": "enum-від-16-років"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 16-ти років",
+    "value_slug": "enum-від-16-ти-років"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "4-6",
+    "value_slug": "enum-4-6"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "Слюда",
+    "value_slug": "enum-слюда"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "1 батарейка типу АА (в комплект не входить)",
+    "value_slug": "enum-1-батарейка-типу-аа-в-комплект-не-входить"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "70",
+    "value_slug": "enum-70"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "металева коробка",
+    "value_slug": "enum-металева-коробка"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "18",
+    "value_slug": "enum-18"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "36",
+    "value_slug": "enum-36"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "27",
+    "value_slug": "enum-27"
+  },
+  {
+    "attribute_slug": "країна-виробник",
+    "value": "Росія",
+    "value_slug": "rosiya"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "2-7",
+    "value_slug": "enum-2-7"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "136",
+    "value_slug": "enum-136"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "Кошик",
+    "value_slug": "enum-кошик"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "60",
+    "value_slug": "enum-60"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "чемодан",
+    "value_slug": "enum-чемодан"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "253",
+    "value_slug": "enum-253"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "220х167",
+    "value_slug": "enum-220х167"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "2-15",
+    "value_slug": "enum-2-15"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "рюкзак",
+    "value_slug": "enum-рюкзак"
+  },
+  {
+    "attribute_slug": "riven-skladenosti",
+    "value": "8",
+    "value_slug": "enum-8"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "Акумулятор",
+    "value_slug": "enum-акумулятор"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "180",
+    "value_slug": "enum-180"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "50",
+    "value_slug": "enum-50"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "100",
+    "value_slug": "enum-100"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "20",
+    "value_slug": "enum-20"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "40",
+    "value_slug": "enum-40"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2022",
+    "value_slug": "enum-2022"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2023",
+    "value_slug": "enum-2023"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "12",
+    "value_slug": "enum-12"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Книги для молодших школярів",
+    "value_slug": "enum-книги-для-молодших-школярів"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "1-5",
+    "value_slug": "enum-1-5"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "4-7",
+    "value_slug": "enum-4-7"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "1-8",
+    "value_slug": "enum-1-8"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "Одностороння",
+    "value_slug": "enum-одностороння"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "A4",
+    "value_slug": "enum-a4"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "A3",
+    "value_slug": "enum-a3"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "A5",
+    "value_slug": "enum-a5"
+  },
+  {
+    "attribute_slug": "liniyuvannya",
+    "value": "Клітинка",
+    "value_slug": "enum-клітинка"
+  },
+  {
+    "attribute_slug": "liniyuvannya",
+    "value": "Лінія",
+    "value_slug": "enum-лінія"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "6",
+    "value_slug": "enum-6"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 10 місяців",
+    "value_slug": "enum-від-10-місяців"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 10 місяців",
+    "value_slug": "vid-10-misyatsiv"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "96",
+    "value_slug": "enum-96"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "3 батарейки типу LR41 (в комплект входять)",
+    "value_slug": "enum-3-батарейки-типу-lr41-в-комплект-входять"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "1 батарейка типу ААА (у комплект не входить)",
+    "value_slug": "enum-1-батарейка-типу-ааа-у-комплект-не-входить"
+  },
+  {
+    "attribute_slug": "typorozmir",
+    "value": "AAA",
+    "value_slug": "aaa"
+  },
+  {
+    "attribute_slug": "typorozmir",
+    "value": "AA",
+    "value_slug": "aa"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "6-24",
+    "value_slug": "enum-6-24"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "2 батарейки типу LR44 (в комплект входять)",
+    "value_slug": "enum-2-батарейки-типу-lr44-в-комплект-входять"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "2",
+    "value_slug": "enum-2"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "А3",
+    "value_slug": "enum-а3"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "А6",
+    "value_slug": "enum-а6"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "14",
+    "value_slug": "enum-14"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "USB",
+    "value_slug": "enum-usb"
+  },
+  {
+    "attribute_slug": "riven-skladenosti",
+    "value": "1",
+    "value_slug": "enum-1"
+  },
+  {
+    "attribute_slug": "skladnist-kartyny",
+    "value": "1 Зірка (Легкий)",
+    "value_slug": "enum-1-зірка-легкий"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "500",
+    "value_slug": "enum-500"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "150",
+    "value_slug": "enum-150"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2024",
+    "value_slug": "enum-2024"
+  },
+  {
+    "attribute_slug": "mova-vydannya",
+    "value": "Англійська",
+    "value_slug": "enum-англійська"
+  },
+  {
+    "attribute_slug": "movy",
+    "value": "Польська",
+    "value_slug": "enum-польська"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 4-х місяців",
+    "value_slug": "enum-від-4-х-місяців"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 8 місяців",
+    "value_slug": "enum-від-8-місяців"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 8 міс",
+    "value_slug": "enum-від-8-міс"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 2-х місяців",
+    "value_slug": "enum-від-2-х-місяців"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 2 міс",
+    "value_slug": "enum-від-2-міс"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "184",
+    "value_slug": "enum-184"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "130х210",
+    "value_slug": "enum-130х210"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "4 батарейки типа C LС14( в комплект не входит)",
+    "value_slug": "enum-4-батарейки-типа-c-lс14-в-комплект-не-входит"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2016",
+    "value_slug": "enum-2016"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "216",
+    "value_slug": "enum-216"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "210х210",
+    "value_slug": "enum-210х210"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "328",
+    "value_slug": "enum-328"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "312",
+    "value_slug": "enum-312"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "152",
+    "value_slug": "enum-152"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "132",
+    "value_slug": "enum-132"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "280х230",
+    "value_slug": "enum-280х230"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "6-12",
+    "value_slug": "enum-6-12"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "75",
+    "value_slug": "enum-75"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "144",
+    "value_slug": "enum-144"
+  },
+  {
+    "attribute_slug": "liniyuvannya",
+    "value": "Крапка",
+    "value_slug": "enum-крапка"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "35",
+    "value_slug": "enum-35"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "115",
+    "value_slug": "enum-115"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "65",
+    "value_slug": "enum-65"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2015",
+    "value_slug": "enum-2015"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "1 батарейка типу АА (входить до комплекту)",
+    "value_slug": "enum-1-батарейка-типу-аа-входить-до-комплекту"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "60",
+    "value_slug": "enum-60"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "135х135",
+    "value_slug": "enum-135х135"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "210x245",
+    "value_slug": "enum-210x245"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "168",
+    "value_slug": "enum-168"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "175х220",
+    "value_slug": "enum-175х220"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "200х210",
+    "value_slug": "enum-200х210"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "366",
+    "value_slug": "enum-366"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "170x220",
+    "value_slug": "enum-170x220"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "250",
+    "value_slug": "enum-250"
+  },
+  {
+    "attribute_slug": "країна-виробник",
+    "value": "USA",
+    "value_slug": "usa"
+  },
+  {
+    "attribute_slug": "країна-виробник",
+    "value": "Vietnam",
+    "value_slug": "vietnam"
+  },
+  {
+    "attribute_slug": "країна-виробник",
+    "value": "Czech",
+    "value_slug": "czech"
+  },
+  {
+    "attribute_slug": "країна-виробник",
+    "value": "Pakistan",
+    "value_slug": "pakistan"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "300",
+    "value_slug": "enum-300"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "170",
+    "value_slug": "enum-170"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "32",
+    "value_slug": "enum-32"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "10",
+    "value_slug": "enum-10"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "45",
+    "value_slug": "enum-45"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "14",
+    "value_slug": "enum-14"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "28",
+    "value_slug": "enum-28"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "230",
+    "value_slug": "enum-230"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "125",
+    "value_slug": "enum-125"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "135",
+    "value_slug": "enum-135"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "3-7",
+    "value_slug": "enum-3-7"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "1-3",
+    "value_slug": "enum-1-3"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "2",
+    "value_slug": "enum-2"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "59",
+    "value_slug": "enum-59"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 16-ти місяців",
+    "value_slug": "enum-від-16-ти-місяців"
+  },
+  {
+    "attribute_slug": "vik",
+    "value": "Від 16 міс",
+    "value_slug": "enum-від-16-міс"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "9",
+    "value_slug": "enum-9"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "від мережі",
+    "value_slug": "enum-від-мережі"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "2 батарейки типу ААА (у комплект входять)",
+    "value_slug": "enum-2-батарейки-типу-ааа-у-комплект-входять"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "1 батарейка типа LR (в комплект входит)",
+    "value_slug": "enum-1-батарейка-типа-lr-в-комплект-входит"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "Двостороння",
+    "value_slug": "enum-двостороння"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "12",
+    "value_slug": "enum-12"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "110",
+    "value_slug": "enum-110"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "112",
+    "value_slug": "enum-112"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "240",
+    "value_slug": "enum-240"
+  },
+  {
+    "attribute_slug": "rozdil",
+    "value": "Логіка. Мислення",
+    "value_slug": "enum-логіка-мислення"
+  },
+  {
+    "attribute_slug": "upakovka",
+    "value": "відерце",
+    "value_slug": "enum-відерце"
+  },
+  {
+    "attribute_slug": "країна-виробник",
+    "value": "Italy",
+    "value_slug": "italy"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "20",
+    "value_slug": "enum-20"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "18",
+    "value_slug": "enum-18"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 2-х років",
+    "value_slug": "enum-від-2-х-років"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 6-ти років",
+    "value_slug": "enum-від-6-ти-років"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "7-22",
+    "value_slug": "enum-7-22"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "11",
+    "value_slug": "enum-11"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "160х234",
+    "value_slug": "enum-160х234"
+  },
+  {
+    "attribute_slug": "vikova-grupa",
+    "value": "Від 3-х років",
+    "value_slug": "enum-від-3-х-років"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "Антиковзне покриття",
+    "value_slug": "enum-антиковзне-покриття"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "120",
+    "value_slug": "enum-120"
+  },
+  {
+    "attribute_slug": "країна-виробник",
+    "value": "Turkey",
+    "value_slug": "turkey"
+  },
+  {
+    "attribute_slug": "typ-knyhy",
+    "value": "Книжка-іграшка",
+    "value_slug": "enum-книжка-іграшка"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "192",
+    "value_slug": "enum-192"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "210х280",
+    "value_slug": "enum-210х280"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "275х215",
+    "value_slug": "enum-275х215"
+  },
+  {
+    "attribute_slug": "rik-vydavnytstva",
+    "value": "2026",
+    "value_slug": "enum-2026"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "105х210",
+    "value_slug": "enum-105х210"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "120х160",
+    "value_slug": "enum-120х160"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "150х205",
+    "value_slug": "enum-150х205"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "155х165",
+    "value_slug": "enum-155х165"
+  },
+  {
+    "attribute_slug": "liniyuvannya",
+    "value": "Коса лінія",
+    "value_slug": "enum-коса-лінія"
+  },
+  {
+    "attribute_slug": "kilkist-gravtsiv",
+    "value": "6-10",
+    "value_slug": "enum-6-10"
+  },
+  {
+    "attribute_slug": "країна-виробник",
+    "value": "Germany",
+    "value_slug": "germany"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "100",
+    "value_slug": "enum-100"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "15",
+    "value_slug": "enum-15"
+  },
+  {
+    "attribute_slug": "vydavnytstvo",
+    "value": "4MAMAS",
+    "value_slug": "enum-4mamas"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "B5",
+    "value_slug": "enum-b5"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "Мелодії",
+    "value_slug": "enum-мелодії"
+  },
+  {
+    "attribute_slug": "riven-skladenosti",
+    "value": "6",
+    "value_slug": "enum-6"
+  },
+  {
+    "attribute_slug": "format-vydannya",
+    "value": "А7",
+    "value_slug": "enum-а7"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "4 батарейки типу АА (у комплект входять)",
+    "value_slug": "enum-4-батарейки-типу-аа-у-комплект-входять"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "22",
+    "value_slug": "enum-22"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "130",
+    "value_slug": "enum-130"
+  },
+  {
+    "attribute_slug": "osoblyvosti",
+    "value": "З лічильником",
+    "value_slug": "enum-з-лічильником"
+  },
+  {
+    "attribute_slug": "kilkist-storinok",
+    "value": "72",
+    "value_slug": "enum-72"
+  },
+  {
+    "attribute_slug": "vydavnytstvo",
+    "value": "Світогляд",
+    "value_slug": "enum-світогляд"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "6",
+    "value_slug": "enum-6"
+  },
+  {
+    "attribute_slug": "maksymalne-navantazhennya",
+    "value": "136",
+    "value_slug": "enum-136"
+  },
+  {
+    "attribute_slug": "vydavnytstvo",
+    "value": "Зірка",
+    "value_slug": "enum-зірка"
+  },
+  {
+    "attribute_slug": "zhivlennya-igrashok",
+    "value": "3 батарейки типа LR1130 (в комплект входят)",
+    "value_slug": "enum-3-батарейки-типа-lr1130-в-комплект-входят"
+  }
+]

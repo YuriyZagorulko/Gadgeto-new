@@ -12,12 +12,18 @@ never in HTTP requests.
 
 ## Supported Suppliers
 
-The project currently has only **two** suppliers:
+Fixed system suppliers are registered in `backend/app/imports/registry.py` and
+seeded via idempotent migrations (`suppliers` table). The admin UI lists rows
+from the database — not a user-created supplier list.
 
 | Supplier | Code | Feed Format | Download Method |
 |----------|------|-------------|-----------------|
 | IT-Link  | `itlink` | XML (YML) | OAuth2 via headless Playwright |
 | DC-Link  | `dclink` | JSON | REST API with MD5 auth |
+| BRAIN    | `brain` | JSON | REST API |
+| ERC      | `erc` | JSON | REST API |
+| YUGCONTRACT | `yugcontract` | JSON | REST API (+ content pass) |
+| Royal Toys | `royaltoys` | XML (YML) | Browser login + export (Playwright), HTTP download |
 
 Do not:
 
@@ -26,9 +32,17 @@ Do not:
 - add "Create supplier" / "Delete supplier";
 - create test suppliers.
 
-Supplier selection in mapping/import interfaces must use only these predefined
-system suppliers. Adding a new supplier is an explicit architecture/code/database
-change and must be intentionally implemented.
+Adding a new supplier is an explicit architecture/code/database change (registry
++ importer + seed migration).
+
+### Royal Toys (`royaltoys`, `supplier_id=6`)
+
+- **Credentials:** `ROYALTOYS_LOGIN`, `ROYALTOYS_PASSWORD`, optional `ROYALTOYS_HEADLESS`.
+- **Migration:** `073_royaltoys_supplier` — seeds disabled row; apply on staging before use.
+- **Pipeline:** `RoyalToysImporter` → `ITLinkImporter.parse_offers` with `SUPPLIER_CODE=royaltoys`; one download per job (`sync_dictionaries` cache + `run()`).
+- **Pricing:** uses `pricing_service.calculate_price(..., supplier_code='royaltoys')`. No `royaltoys` rows are seeded in `markup_rules` — global `*` tiered rules apply until Admin adds supplier-specific rules. **Verify markup before enabling on staging/production.**
+- **Remote export:** local temp XML is deleted after import; **remote delete on royaltoys.com.ua is not implemented** (no confirmed API).
+- **Lock:** `{SUPPLIER_FEEDS_DIR}/royaltoys/import.lock` (`fcntl`) — one browser export at a time.
 
 ## Import Pipeline
 
@@ -61,6 +75,8 @@ POST /admin/imports → ImportJob (PostgreSQL) → Celery task (Redis)
 | `backend/app/imports/import_runner.py` | Per-supplier import runner |
 | `backend/app/imports/import_stats.py` | Import statistics tracking |
 | `backend/app/imports/itlink.py` | IT-Link parser and normalization |
+| `backend/app/imports/royaltoys_importer.py` | Royal Toys (browser export + IT-Link YML parser) |
+| `backend/app/suppliers/royaltoys/` | Royal Toys Playwright export, download, lock |
 | `backend/app/imports/dclink.py` | DC-Link parser and normalization |
 | `backend/app/imports/supplier_dict_sync.py` | Supplier dictionary upsert (ID-first identity) |
 | `backend/app/imports/mapping_resolver.py` | Resolve supplier → internal mappings |

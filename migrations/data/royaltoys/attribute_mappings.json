@@ -1,0 +1,331 @@
+[
+  {
+    "rt_param_name": "Автор",
+    "proposed_action": "create_new",
+    "internal_slug": "avtor",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Вага",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "вага",
+    "internal_id_hint": "354",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Вид",
+    "proposed_action": "create_new",
+    "internal_slug": "vid-tovaru",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Видавництво",
+    "proposed_action": "create_new",
+    "internal_slug": "vydavnytstvo",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Вік",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "vik",
+    "internal_id_hint": "659",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Вікова група",
+    "proposed_action": "create_new",
+    "internal_slug": "vikova-grupa",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Гарантія",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "гарантія",
+    "internal_id_hint": "643",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Довжина",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "довжина",
+    "internal_id_hint": "179",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Жанр",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "жанр",
+    "internal_id_hint": "501",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Живлення іграшки",
+    "proposed_action": "create_new",
+    "internal_slug": "zhivlennya-igrashok",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Колір",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "колір",
+    "internal_id_hint": "168",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Конструкція",
+    "proposed_action": "create_new",
+    "internal_slug": "konstruktsiya-tovaru",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Країна-виробник товару",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "країна-виробник",
+    "internal_id_hint": "650",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Кількість аркушів",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "kilkist-arkushiv",
+    "internal_id_hint": "1529",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Кількість гравців",
+    "proposed_action": "create_new",
+    "internal_slug": "kilkist-gravtsiv",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Кількість деталей",
+    "proposed_action": "create_new",
+    "internal_slug": "kilkist-detaley",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Кількість елементів",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "kilkist-elementiv",
+    "internal_id_hint": "780",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Кількість кольорів",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "кількість кольорів",
+    "internal_id_hint": "241",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Кількість сторінок",
+    "proposed_action": "create_new",
+    "internal_slug": "kilkist-storinok",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Лініювання",
+    "proposed_action": "create_new",
+    "internal_slug": "liniyuvannya",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Максимальне навантаження",
+    "proposed_action": "create_new",
+    "internal_slug": "maksymalne-navantazhennya",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Матеріал",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "матеріал",
+    "internal_id_hint": "527",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Матеріал рами",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "матеріал-рами",
+    "internal_id_hint": "478",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Мова видання",
+    "proposed_action": "create_new",
+    "internal_slug": "mova-vydannya",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Мови",
+    "proposed_action": "create_new",
+    "internal_slug": "movy",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Найменування різновиду",
+    "proposed_action": "create_new",
+    "internal_slug": "najmenuvannya-riznovydu",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Обладинка",
+    "proposed_action": "create_new",
+    "internal_slug": "obkladynka",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Орієнтація",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "орієнтація",
+    "internal_id_hint": "213",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Основа",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "основа",
+    "internal_id_hint": "467",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Особливості",
+    "proposed_action": "create_new",
+    "internal_slug": "osoblyvosti",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Папір",
+    "proposed_action": "create_new",
+    "internal_slug": "papir",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Призначення",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "призначення",
+    "internal_id_hint": "543",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Розділ",
+    "proposed_action": "create_new",
+    "internal_slug": "rozdil",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Розмір",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "розміри",
+    "internal_id_hint": "355",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Розмір, см",
+    "proposed_action": "create_new",
+    "internal_slug": "rozmir-sm",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Рівень складності",
+    "proposed_action": "create_new",
+    "internal_slug": "riven-skladenosti",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Рік видавництва",
+    "proposed_action": "create_new",
+    "internal_slug": "rik-vydavnytstva",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Складність картини",
+    "proposed_action": "create_new",
+    "internal_slug": "skladnist-kartyny",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Стан",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "стан",
+    "internal_id_hint": "642",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Стать",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "стать",
+    "internal_id_hint": "504",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Тематика",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "тематика",
+    "internal_id_hint": "505",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Тип книги",
+    "proposed_action": "create_new",
+    "internal_slug": "typ-knyhy",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Типорозмір",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "typorozmir",
+    "internal_id_hint": "702",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Упаковка",
+    "proposed_action": "create_new",
+    "internal_slug": "upakovka",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Форма",
+    "proposed_action": "reuse_existing",
+    "internal_slug": "форма",
+    "internal_id_hint": "477",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Формат",
+    "proposed_action": "create_new",
+    "internal_slug": "format-vydannya",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  },
+  {
+    "rt_param_name": "Час гри",
+    "proposed_action": "create_new",
+    "internal_slug": "chas-hry",
+    "internal_id_hint": "",
+    "manifest_status": "approved"
+  }
+]
