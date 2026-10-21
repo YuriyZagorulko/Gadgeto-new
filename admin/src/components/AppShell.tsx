@@ -69,6 +69,7 @@ const navItems: NavItem[] = [
     icon: '⚙️',
     children: [
       { href: '/settings', label: 'Налаштування' },
+      { href: '/settings/min-order-amount', label: 'Мінімальна сума замовлення' },
       { href: '/settings/notifications', label: 'Сповіщення' },
       { href: '/automation', label: 'Автоматизація' },
     ],
