@@ -21,11 +21,15 @@ A product is eligible to appear on a category page when **both**:
 * ``products.is_active = true``
 * ``products.is_visible = true``
 
-There is deliberately **no stock filter**: out-of-stock products stay listed
-(and stay in the sitemap) because a stock change does not invalidate the URL.
-This mirrors ``list_products`` in ``app/api/v1/catalog_new.py`` exactly, so the
-count and the rendered grid can never disagree. The optional ``in_stock=true``
-query filter is a user choice on the listing, not a property of the category.
+There is deliberately **no stock filter** on ``live_visible_*`` helpers:
+out-of-stock products stay listed (and stay in the sitemap) because a stock
+change does not invalidate the URL. That mirrors the default ``list_products``
+behaviour in ``app/api/v1/catalog_new.py``.
+
+For storefront surfaces that must show **in-stock-only** inventory (e.g. the
+``/catalog`` root category cards), use ``live_in_stock_subtree_*``. Those
+helpers apply the same ``IN_STOCK_SQL`` predicate as catalog search and the
+``?in_stock=true`` listing filter: ``p.stock_status = 'in_stock'``.
 
 Descendant scope
 ---------------
@@ -51,6 +55,13 @@ from typing import Dict
 # Eligibility predicate for a product, used verbatim in every query below.
 # Kept as a module constant so the count and the listing cannot drift apart.
 LIVE_PRODUCT_PREDICATE = "p.is_active = true AND p.is_visible = true"
+
+# Must stay aligned with ``IN_STOCK_SQL`` in ``app.api.v1.catalog_new``.
+IN_STOCK_PRODUCT_PREDICATE = "p.stock_status = 'in_stock'"
+
+LIVE_IN_STOCK_PRODUCT_PREDICATE = (
+    f"{LIVE_PRODUCT_PREDICATE} AND {IN_STOCK_PRODUCT_PREDICATE}"
+)
 
 # Closure of (ancestor, descendant) over categories.parent_id.
 # ``category_closure`` exists in the schema but holds no rows, so the closure is
@@ -104,6 +115,41 @@ def live_visible_subtree_counts(cur) -> Dict[int, int]:
         JOIN products p ON p.id = pc.product_id
         WHERE """
         + LIVE_PRODUCT_PREDICATE
+        + """
+        GROUP BY s.ancestor_id
+        """
+    )
+    return {int(r["id"]): int(r["product_count"] or 0) for r in cur.fetchall()}
+
+
+def live_in_stock_subtree_count(cur, category_id: int) -> int:
+    """Live in-stock, visible, distinct product count for one category subtree."""
+    cur.execute(
+        _SUBTREE_CTE
+        + """
+        SELECT COUNT(DISTINCT p.id) AS product_count
+        FROM subtree s
+        JOIN product_categories pc ON pc.category_id = s.descendant_id
+        JOIN products p ON p.id = pc.product_id
+        WHERE s.ancestor_id = %s AND """
+        + LIVE_IN_STOCK_PRODUCT_PREDICATE,
+        (category_id,),
+    )
+    row = cur.fetchone()
+    return int(row["product_count"] or 0) if row else 0
+
+
+def live_in_stock_subtree_counts(cur) -> Dict[int, int]:
+    """In-stock live counts for every category in one query (see ``live_visible_subtree_counts``)."""
+    cur.execute(
+        _SUBTREE_CTE
+        + """
+        SELECT s.ancestor_id AS id, COUNT(DISTINCT p.id) AS product_count
+        FROM subtree s
+        JOIN product_categories pc ON pc.category_id = s.descendant_id
+        JOIN products p ON p.id = pc.product_id
+        WHERE """
+        + LIVE_IN_STOCK_PRODUCT_PREDICATE
         + """
         GROUP BY s.ancestor_id
         """

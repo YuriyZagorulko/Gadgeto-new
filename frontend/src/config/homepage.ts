@@ -47,7 +47,8 @@ export type HomepageCategoryIcon =
   | 'media'
   | 'power'
   | 'office'
-  | 'grid';
+  | 'grid'
+  | 'toys';
 
 export interface HomepageCategoryLink {
   categoryId: number;
@@ -102,6 +103,12 @@ const HOMEPAGE_CATEGORY_NAV_ENTRIES = [
     slug: 'ofisna-tekhnika',
     labelKey: 'navOffice',
     icon: 'office',
+  },
+  {
+    categoryId: 238,
+    slug: 'tovari-dlya-ditey',
+    labelKey: 'navToys',
+    icon: 'toys',
   },
   {
     categoryId: 2,
@@ -232,6 +239,15 @@ const DEFAULT_HERO_SLIDE_ENTRIES = [
     buttonTextKey: 'slidePowerCta',
     slug: 'dzherela-zhyvlennya',
     sort_order: 4,
+  },
+  {
+    id: -6,
+    image: '/images/slides/toys.svg',
+    titleKey: 'slideToysTitle',
+    subtitleKey: 'slideToysSubtitle',
+    buttonTextKey: 'slideToysCta',
+    slug: 'tovari-dlya-ditey',
+    sort_order: 5,
   },
 ] as const;
 

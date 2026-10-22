@@ -52,6 +52,16 @@ const paths: Record<IconName, React.ReactNode> = {
       <rect x="14" y="14" width="7" height="7" rx="1" />
     </>
   ),
+  toys: (
+    <>
+      <rect x="4" y="4" width="8" height="8" rx="1" />
+      <rect x="14" y="4" width="8" height="8" rx="1" />
+      <rect x="4" y="14" width="8" height="8" rx="1" />
+      <rect x="14" y="14" width="8" height="8" rx="1" />
+      <circle cx="8" cy="8" r="2" />
+      <circle cx="18" cy="18" r="2" />
+    </>
+  ),
 };
 
 export default function CategoryIcon({ name, className = '' }: { name: IconName; className?: string }) {

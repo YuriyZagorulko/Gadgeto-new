@@ -30,6 +30,8 @@ type MediaDetail = {
   usage: Array<{ product_id: number; is_primary: boolean; product_name: string }>;
   /** Homepage slider references (same file may be used as a slide image). */
   slides?: Array<{ id: number; title: string | null; is_active: boolean }>;
+  /** Category artwork references. */
+  categories?: Array<{ id: number; name: string; slug: string }>;
 };
 
 type ListResp = { items: MediaRow[]; total: number; page: number; pages: number };
@@ -376,8 +378,21 @@ export default function MediaPage() {
                 </div>
               </div>
             )}
+            {(detail.categories?.length ?? 0) > 0 && (
+              <div><h3 className="font-medium text-sm text-gray-700 mb-2">Використання у категоріях</h3>
+                <div className="space-y-1">
+                  {detail.categories!.map((c) => (
+                    <div key={c.id} className="text-sm bg-gray-50 rounded px-3 py-1.5 flex items-center gap-2">
+                      <Badge tone="blue">Категорія</Badge>
+                      <span>{c.name}</span>
+                      <span className="text-xs text-gray-400">(ID: {c.id})</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-2 border-t">
-              {detail.usage.length === 0 && (detail.slides?.length ?? 0) === 0 && (
+              {detail.usage.length === 0 && (detail.slides?.length ?? 0) === 0 && (detail.categories?.length ?? 0) === 0 && (
                 <Button variant="danger" onClick={async () => {
                   try {
                     await api.delete('/media/' + detail.media.id);

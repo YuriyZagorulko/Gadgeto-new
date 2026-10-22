@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { api } from '@/lib/api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, getToken } from '@/lib/api';
 import { PageHeader, Button, Input, Select, Textarea, LoadingState, ErrorState, EmptyState, Modal, ConfirmDialog, Badge, useToast, Table, Th, Td } from '@/components/ui';
 
 type Cat = {
   id: number; parent_id: number | null; name: string; slug: string;
   is_active: boolean; sort_order: number; product_count?: number;
+  description?: string | null;
+  image?: string | null;
   children?: Cat[];
 };
 
@@ -18,7 +20,7 @@ type CatAttr = {
   values_count: number;
 };
 
-const EMPTY_FORM = { name: '', parent_id: '' as '' | number, description: '', sort_order: 0, is_active: true };
+const EMPTY_FORM = { name: '', parent_id: '' as '' | number, description: '', sort_order: 0, is_active: true, image: '' };
 
 const FILTER_TYPES = ['', 'checkbox', 'multi_select', 'range', 'select'];
 const FILTER_TYPE_LABELS: Record<string, string> = {
@@ -36,6 +38,8 @@ export default function CategoriesPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Cat | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const imageFileRef = useRef<HTMLInputElement>(null);
 
   // Attribute management
   const [attrModal, setAttrModal] = useState<{ open: boolean; cat: Cat | null }>({ open: false, cat: null });
@@ -86,9 +90,10 @@ export default function CategoriesPage() {
     setForm({
       name: flat.name,
       parent_id: flat.parent_id ?? '',
-      description: '',
+      description: flat.description || '',
       sort_order: flat.sort_order ?? 0,
       is_active: flat.is_active,
+      image: flat.image || '',
     });
     setModal({ open: true, editing: flat });
   };
@@ -206,6 +211,7 @@ export default function CategoriesPage() {
       description: form.description.trim() || null,
       sort_order: Number(form.sort_order) || 0,
       is_active: form.is_active,
+      image: form.image.trim() || null,
     };
     try {
       if (modal.editing) await api.put(`/categories/${modal.editing.id}`, body);
@@ -277,6 +283,69 @@ export default function CategoriesPage() {
           <div>
             <label className="block text-xs text-gray-500 mb-1">Опис</label>
             <Textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Зображення</label>
+            <div className="flex gap-2">
+              <Input
+                value={form.image}
+                onChange={(e) => setForm({ ...form, image: e.target.value })}
+                placeholder="/images/categories/avtotovary.webp"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                className="shrink-0"
+                disabled={uploading}
+                onClick={() => imageFileRef.current?.click()}
+              >
+                {uploading ? 'Завантаження...' : 'Завантажити'}
+              </Button>
+            </div>
+            <input
+              ref={imageFileRef}
+              type="file"
+              className="hidden"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setUploading(true);
+                try {
+                  const token = getToken() || '';
+                  const fd = new FormData();
+                  fd.append('file', file);
+                  const res = await fetch('/api/media/upload', {
+                    method: 'POST',
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                    body: fd,
+                  });
+                  const data = await res.json().catch(() => null);
+                  if (res.status === 401) throw new Error('Сесію завершено. Увійдіть знову.');
+                  if (!res.ok) throw new Error(data?.detail || 'Не вдалося завантажити зображення');
+                  setForm((current) => ({ ...current, image: data.url }));
+                  toast.push('success', 'Зображення завантажено');
+                } catch (err: unknown) {
+                  toast.push('error', (err as Error).message || 'Не вдалося завантажити зображення');
+                } finally {
+                  setUploading(false);
+                  if (imageFileRef.current) imageFileRef.current.value = '';
+                }
+              }}
+            />
+            <p className="text-xs text-gray-400 mt-1">
+              Завантажте JPG, PNG, WEBP або GIF (до 10 МБ) або вставте URL. Порожнє поле прибирає зображення.
+            </p>
+            {form.image ? (
+              <div className="mt-2 flex items-start gap-3">
+                <div className="h-24 w-36 overflow-hidden rounded border bg-gray-50">
+                  <img src={form.image} alt="" className="h-full w-full object-contain" />
+                </div>
+                <Button type="button" variant="secondary" onClick={() => setForm({ ...form, image: '' })}>
+                  Прибрати
+                </Button>
+              </div>
+            ) : null}
           </div>
           <div className="flex items-end gap-4">
             <div className="w-32">

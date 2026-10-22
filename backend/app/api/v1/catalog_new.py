@@ -8,6 +8,7 @@ router = APIRouter()
 
 from app.core.db_connect import get_cursor_dep
 from app.services.category_counts import (
+    live_in_stock_subtree_counts,
     live_visible_subtree_count,
     live_visible_subtree_counts,
 )
@@ -81,25 +82,36 @@ def list_categories(cur=Depends(get_cursor_dep)):
     ``product_count`` keeps its field name for API compatibility but is now the
     **live** visible subtree count (see ``services.category_counts``), not the
     stale ``categories.product_count`` column. It is fetched for the whole tree
-    in a single query, so this endpoint stays at one extra statement regardless
+    in a single query, so this endpoint stays at two extra statements regardless
     of how many categories exist — no per-node recursive query.
+
+    ``in_stock_product_count`` uses the same in-stock rule as ``IN_STOCK_SQL``
+    (for storefront counters such as the ``/catalog`` root cards). ``product_count``
+    remains the visible subtree total for sitemap and other existing consumers.
 
     The tree shape, ordering and ``is_active`` filter are unchanged, so the
     sitemap (which consumes this endpoint) is unaffected.
     """
     cur.execute("""
-        SELECT id, name, slug, parent_id, is_active, COALESCE(seo_title, '') as seo_title
+        SELECT id, name, slug, parent_id, is_active, image,
+               COALESCE(seo_title, '') as seo_title
         FROM categories WHERE is_active = true
         ORDER BY COALESCE(sort_order, 0), name
     """)
     cats = cur.fetchall()
     counts = live_visible_subtree_counts(cur)
+    in_stock_counts = live_in_stock_subtree_counts(cur)
     cur.connection.close()
     
     # Build tree
     by_id = {}
     for c in cats:
-        node = dict(c, product_count=counts.get(c["id"], 0), children=[])
+        node = dict(
+            c,
+            product_count=counts.get(c["id"], 0),
+            in_stock_product_count=in_stock_counts.get(c["id"], 0),
+            children=[],
+        )
         # Single source of truth for indexability (Phase 6). The sitemap, the
         # page metadata and the navigation sidebar all read this same flag, so
         # they cannot disagree. Inventory is not an input to the decision.
@@ -234,7 +246,7 @@ def get_category(slug: str, cur=Depends(get_cursor_dep)):
     """
     cur.execute(
         """
-        SELECT id, name, slug, parent_id, description, is_active,
+        SELECT id, name, slug, parent_id, description, is_active, image,
                seo_title, seo_description
         FROM categories
         WHERE slug = %s AND is_active = true
@@ -283,6 +295,7 @@ def get_category(slug: str, cur=Depends(get_cursor_dep)):
         "name": cat["name"],
         "slug": cat["slug"],
         "description": cat["description"] or "",
+        "image": cat.get("image") or None,
         "parent_id": cat["parent_id"],
         "children": children,
         # Live subtree count (self + descendants, active+visible products only).

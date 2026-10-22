@@ -149,6 +149,7 @@ test('known homepage categories use their migrated Latin slugs', () => {
     [232, 'dzherela-zhyvlennya'],
     [105, 'ofisna-tekhnika'],
     [2, 'inshe'],
+    [238, 'tovari-dlya-ditey'],
     [5, 'komplektuyuchi'],
     [40, 'peryferiya'],
     [144, 'smartfony'],

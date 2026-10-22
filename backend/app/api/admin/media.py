@@ -9,13 +9,14 @@ and cleaned independently. Both trees are served under the same /media/ prefix.
 
 Shared registry: every uploaded file is stored once in media_files and is
 referenced *by URL* from all consumers (product galleries via product_images,
-homepage slider via homepage_slides). Usage checks therefore cover ALL
-registries (see USAGE_EXPR) so a file that is still in use is never reported
-as unused and never deleted.
+homepage slider via homepage_slides, category artwork via categories.image).
+Usage checks therefore cover ALL registries (see USAGE_EXPR) so a file that
+is still in use is never reported as unused and never deleted.
 
-Deletion safety: a media file is only deleted when NO product_images row and NO
-homepage_slides row references its URL. Removing an image from a product or
-from a slide never deletes a file that is still used elsewhere.
+Deletion safety: a media file is only deleted when no product_images,
+homepage_slides or categories row references its URL. Removing an image from
+a product, a slide or a category never deletes a file that is still used
+elsewhere.
 """
 import asyncio
 import os
@@ -51,13 +52,20 @@ MAX_SIZE = 10 * 1024 * 1024  # 10 MB
 # "unused" filter and the cleanup routines would treat in-use files as garbage.
 USAGE_EXPR = (
     "(SELECT COUNT(*) FROM product_images pi WHERE pi.url = m.url) "
-    "+ (SELECT COUNT(*) FROM homepage_slides hs WHERE hs.image = m.url)"
+    "+ (SELECT COUNT(*) FROM homepage_slides hs WHERE hs.image = m.url) "
+    "+ (SELECT COUNT(*) FROM categories c WHERE c.image = m.url)"
 )
+
 PRODUCT_USAGE_EXPR = (
     "(SELECT COUNT(*) FROM product_images pi WHERE pi.url = m.url)"
 )
+
 SLIDE_USAGE_EXPR = (
     "(SELECT COUNT(*) FROM homepage_slides hs WHERE hs.image = m.url)"
+)
+
+CATEGORY_USAGE_EXPR = (
+    "(SELECT COUNT(*) FROM categories c WHERE c.image = m.url)"
 )
 
 
@@ -155,29 +163,33 @@ def _iter_media_tree(root: str):
 # ── Reference tracking (shared registries) ──────────────────────────────────
 
 def media_ref_counts(cur, url: str) -> dict:
-    """Count every reference to a media URL: {'products': n, 'slides': n}.
+    """Count every reference to a media URL.
 
     Mirrors USAGE_EXPR as a Python-side check so non-SELECT endpoints can decide
     whether a file may be removed.
     """
-    cur.execute("SELECT COUNT(*) AS c FROM product_images WHERE url=%s", (url,))
-    products = cur.fetchone()["c"]
-    cur.execute("SELECT COUNT(*) AS c FROM homepage_slides WHERE image=%s", (url,))
-    slides = cur.fetchone()["c"]
-    return {"products": products, "slides": slides}
+    from app.services.media_lifecycle import media_ref_counts as _lifecycle_counts
+
+    return _lifecycle_counts(cur, url)
 
 
 def _refs_in_use(counts: dict) -> bool:
-    return counts["products"] > 0 or counts["slides"] > 0
+    return (
+        counts.get("products", 0) > 0
+        or counts.get("slides", 0) > 0
+        or counts.get("categories", 0) > 0
+    )
 
 
 def _in_use_where(counts: dict) -> str:
     """Ukrainian phrase describing where a file is still referenced."""
     where = []
-    if counts["products"]:
+    if counts.get("products"):
         where.append(f"{counts['products']} товарах")
-    if counts["slides"]:
+    if counts.get("slides"):
         where.append(f"{counts['slides']} слайдах слайдера")
+    if counts.get("categories"):
+        where.append(f"{counts['categories']} категоріях")
     return " та ".join(where)
 
 
@@ -190,9 +202,9 @@ def delete_media_if_unreferenced(cur, url: str) -> bool:
     references it any more.
 
     Same contract as the product-image cleanup in products.py: the file is only
-    removed once neither a product gallery nor a homepage slide points at its
-    URL. External URLs (not registered in media_files) are ignored — nothing is
-    deleted. Returns True when a file was removed.
+    removed once neither a product gallery, a homepage slide nor a category
+    points at its URL. External URLs (not registered in media_files) are
+    ignored — nothing is deleted. Returns True when a file was removed.
     """
     if not url:
         return False
@@ -269,7 +281,8 @@ def list_media(
         cur.execute(
             f"""SELECT m.*, {USAGE_EXPR} AS usage_count,
                        {PRODUCT_USAGE_EXPR} AS product_usage_count,
-                       {SLIDE_USAGE_EXPR} AS slide_usage_count
+                       {SLIDE_USAGE_EXPR} AS slide_usage_count,
+                       {CATEGORY_USAGE_EXPR} AS category_usage_count
                 {base_sql}
                 ORDER BY {sort_col} {direction}, m.id DESC
                 LIMIT %s OFFSET %s""",
@@ -306,7 +319,8 @@ def media_stats(user: dict = Depends(require_admin)):
         row = cur.fetchone()
         cur.execute("""SELECT COUNT(*) AS used FROM media_files m
                        WHERE EXISTS (SELECT 1 FROM product_images pi WHERE pi.url=m.url)
-                          OR EXISTS (SELECT 1 FROM homepage_slides hs WHERE hs.image=m.url)""")
+                          OR EXISTS (SELECT 1 FROM homepage_slides hs WHERE hs.image=m.url)
+                          OR EXISTS (SELECT 1 FROM categories c WHERE c.image=m.url)""")
         used = cur.fetchone()["used"]
 
         cur.execute(
@@ -392,7 +406,16 @@ def get_media(media_id: int, user: dict = Depends(require_admin)):
             """SELECT id, title, is_active FROM homepage_slides
                WHERE image=%s ORDER BY sort_order, id""", (m["url"],))
         slides = [dict(r) for r in cur.fetchall()]
-        return {"media": dict(m), "usage": usage, "slides": slides}
+        cur.execute(
+            """SELECT id, name, slug FROM categories
+               WHERE image=%s ORDER BY name, id""", (m["url"],))
+        categories = [dict(r) for r in cur.fetchall()]
+        return {
+            "media": dict(m),
+            "usage": usage,
+            "slides": slides,
+            "categories": categories,
+        }
     finally:
         conn.close()
 
@@ -437,7 +460,7 @@ def cleanup_unused_media_preview(user: dict = Depends(require_admin)):
 
 @router.post("/media/cleanup-unused")
 def cleanup_unused_media(user: dict = Depends(require_admin)):
-    """Delete media with no product_images and no homepage_slides references.
+    """Delete media with no product, slide or category references.
 
     Re-checks each row before delete; runs in batches. Skips temp/partial files.
     """

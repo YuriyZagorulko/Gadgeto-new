@@ -30,7 +30,11 @@ from app.api.v1.catalog_new import (
     list_homepage_categories,
 )
 from app.services.category_counts import (
+    IN_STOCK_PRODUCT_PREDICATE,
+    LIVE_IN_STOCK_PRODUCT_PREDICATE,
     LIVE_PRODUCT_PREDICATE,
+    live_in_stock_subtree_count,
+    live_in_stock_subtree_counts,
     live_visible_direct_count,
     live_visible_descendant_count,
     live_visible_subtree_count,
@@ -234,6 +238,13 @@ class TestGetCategoryActiveSemantics:
         result = get_category("komplektuyuchi", cur)
         assert [b["slug"] for b in result["breadcrumbs"]] == ["kompyutery"]
 
+    def test_detail_returns_image(self):
+        row = dict(ACTIVE_CATEGORY, image="/images/categories/kompyutery.webp")
+        cur = FakeCursor([row, [], None, [{"id": 5, "product_count": 1}]])
+        result = get_category("komplektuyuchi", cur)
+        assert result["image"] == "/images/categories/kompyutery.webp"
+        assert "image" in cur.queries[0]
+
     def test_product_count_is_the_live_value(self):
         # lookup, children, ancestor (no row -> walk stops), live counts
         cur = FakeCursor([ACTIVE_CATEGORY, [], None, [{"id": 5, "product_count": 1578}]])
@@ -255,37 +266,65 @@ class TestListCategories:
             # tree rows: root + its child
             [{"id": 1, "name": "Root", "slug": "root", "parent_id": None, "is_active": True, "seo_title": ""},
              {"id": 2, "name": "Child", "slug": "child", "parent_id": 1, "is_active": True, "seo_title": ""}],
-            # live counts for both
+            # live visible counts for both
             [{"id": 1, "product_count": 12}, {"id": 2, "product_count": 5}],
+            # live in-stock counts
+            [{"id": 1, "product_count": 7}, {"id": 2, "product_count": 2}],
         ])
         result = list_categories(cur)
         # `total` counts every active category, not just the roots.
         assert result["total"] == 2
         root = result["items"][0]
         assert root["product_count"] == 12
+        assert root["in_stock_product_count"] == 7
         assert root["children"][0]["product_count"] == 5
+        assert root["children"][0]["in_stock_product_count"] == 2
 
     def test_stale_column_is_not_selected(self):
-        cur = FakeCursor([[], []])
+        cur = FakeCursor([[], [], []])
         list_categories(cur)
         assert "product_count" not in cur.queries[0]
         assert "categories.product_count" not in all_sql(cur)
 
     def test_tree_shape_and_active_filter_unchanged(self):
         """The sitemap consumes this endpoint, so its shape must not move."""
-        cur = FakeCursor([[], []])
+        cur = FakeCursor([[], [], []])
         list_categories(cur)
         assert "WHERE is_active = true" in cur.queries[0]
         assert "ORDER BY COALESCE(sort_order, 0), name" in cur.queries[0]
 
-    def test_uses_one_batch_query_not_one_per_node(self):
+    def test_tree_selects_and_returns_image(self):
+        cur = FakeCursor([
+            [{"id": 1, "name": "Комп'ютери", "slug": "kompyutery", "parent_id": None,
+              "is_active": True, "seo_title": "",
+              "image": "/images/categories/kompyutery.webp"}],
+            [{"id": 1, "product_count": 3}],
+            [{"id": 1, "product_count": 1}],
+        ])
+        result = list_categories(cur)
+        assert result["items"][0]["image"] == "/images/categories/kompyutery.webp"
+        assert "image" in cur.queries[0]
+
+    def test_uses_batch_queries_not_one_per_node(self):
         cur = FakeCursor([
             [{"id": i, "name": f"c{i}", "slug": f"c{i}", "parent_id": None,
               "is_active": True, "seo_title": ""} for i in range(1, 50)],
             [{"id": i, "product_count": i} for i in range(1, 50)],
+            [{"id": i, "product_count": max(0, i - 1)} for i in range(1, 50)],
         ])
         list_categories(cur)
-        assert len(cur.queries) == 2, "tree counts must cost exactly one extra statement"
+        assert len(cur.queries) == 3, "tree counts must cost exactly two batch statements"
+
+    def test_in_stock_zero_when_absent_from_batch_map(self):
+        cur = FakeCursor([
+            [{"id": 1, "name": "Empty", "slug": "empty", "parent_id": None,
+              "is_active": True, "seo_title": "", "image": None}],
+            [{"id": 1, "product_count": 4}],
+            [],
+        ])
+        result = list_categories(cur)
+        assert result["items"][0]["product_count"] == 4
+        assert result["items"][0]["in_stock_product_count"] == 0
 
 
 class TestListHomepageCategories:
@@ -334,7 +373,33 @@ class TestListHomepageCategories:
 
 
 # ===========================================================================
-# 5. Double counting — SQL semantics on a real engine (read-only, synthetic)
+# 5. In-stock subtree counts (catalog root cards)
+# ===========================================================================
+
+
+class TestInStockSubtreeCounts:
+    def test_predicate_matches_catalog_in_stock_sql(self):
+        from app.api.v1.catalog_new import IN_STOCK_SQL
+
+        assert IN_STOCK_PRODUCT_PREDICATE == IN_STOCK_SQL
+        assert IN_STOCK_PRODUCT_PREDICATE in LIVE_IN_STOCK_PRODUCT_PREDICATE
+        assert LIVE_PRODUCT_PREDICATE in LIVE_IN_STOCK_PRODUCT_PREDICATE
+
+    def test_in_stock_batch_uses_count_distinct_and_stock_filter(self):
+        cur = FakeCursor([{"id": 1, "product_count": 2}])
+        assert live_in_stock_subtree_counts(cur) == {1: 2}
+        sql = all_sql(cur)
+        assert "COUNT(DISTINCT p.id)" in sql
+        assert IN_STOCK_PRODUCT_PREDICATE in sql
+
+    def test_in_stock_single_category(self):
+        cur = FakeCursor([{"product_count": 3}])
+        assert live_in_stock_subtree_count(cur, 9) == 3
+        assert cur.params[-1] == (9,)
+
+
+# ===========================================================================
+# 6. Double counting — SQL semantics on a real engine (read-only, synthetic)
 # ===========================================================================
 
 

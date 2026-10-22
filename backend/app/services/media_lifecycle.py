@@ -12,17 +12,23 @@ logger = logging.getLogger(__name__)
 
 
 def media_ref_counts(cur, url: str) -> dict[str, int]:
-    """References to a media URL from product galleries and homepage slides."""
+    """References to a media URL from products, slides and category artwork."""
     cur.execute("SELECT COUNT(*) AS c FROM product_images WHERE url=%s", (url,))
     products = int(cur.fetchone()["c"])
     cur.execute("SELECT COUNT(*) AS c FROM homepage_slides WHERE image=%s", (url,))
     slides = int(cur.fetchone()["c"])
-    return {"products": products, "slides": slides}
+    cur.execute("SELECT COUNT(*) AS c FROM categories WHERE image=%s", (url,))
+    categories = int(cur.fetchone()["c"])
+    return {"products": products, "slides": slides, "categories": categories}
 
 
 def media_url_is_shared(cur, url: str) -> bool:
     counts = media_ref_counts(cur, url)
-    return counts["products"] > 0 or counts["slides"] > 0
+    return (
+        counts["products"] > 0
+        or counts["slides"] > 0
+        or counts.get("categories", 0) > 0
+    )
 
 
 def delete_local_media_file(cur, media_id: int, storage_path: str, url: str) -> bool:
@@ -46,8 +52,9 @@ def delete_local_media_file(cur, media_id: int, storage_path: str, url: str) -> 
 def release_product_media_urls(cur, urls: list[str]) -> dict[str, Any]:
     """After ``product_images`` rows for a product are gone, drop unreferenced files.
 
-    Uses URL-based reference counting (products + homepage slides), not ``media_id``
-    alone, so a slider image is never deleted while a product is removed.
+    Uses URL-based reference counting (products, homepage slides, categories),
+    not ``media_id`` alone, so a slider or category image is never deleted
+    while another consumer still points at it.
     """
     released = 0
     kept = 0
@@ -75,7 +82,7 @@ def release_product_media_urls(cur, urls: list[str]) -> dict[str, Any]:
 
 
 def find_orphan_media_candidates(cur) -> list[dict]:
-    """``media_files`` rows with no product or homepage slide reference."""
+    """``media_files`` rows with no product, slide or category reference."""
     cur.execute(
         """SELECT mf.id, mf.storage_path, mf.url, mf.filename, mf.size_bytes
            FROM media_files mf
@@ -84,6 +91,9 @@ def find_orphan_media_candidates(cur) -> list[dict]:
            )
              AND NOT EXISTS (
                  SELECT 1 FROM homepage_slides hs WHERE hs.image = mf.url
+           )
+             AND NOT EXISTS (
+                 SELECT 1 FROM categories c WHERE c.image = mf.url
            )
            ORDER BY mf.id"""
     )
@@ -126,6 +136,9 @@ def execute_orphan_cleanup(cur, *, batch_size: int = 100) -> dict[str, Any]:
                )
                  AND NOT EXISTS (
                      SELECT 1 FROM homepage_slides hs WHERE hs.image = mf.url
+               )
+                 AND NOT EXISTS (
+                     SELECT 1 FROM categories c WHERE c.image = mf.url
                )
                ORDER BY mf.id
                LIMIT %s""",

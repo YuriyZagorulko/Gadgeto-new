@@ -33,6 +33,7 @@ class MediaRegistryCursor:
         self.media: dict[int, dict] = {}
         self.product_images: list[dict] = []
         self.slides: list[dict] = []
+        self.categories: list[dict] = []
         self._mid = 1
         self._pi = 1
 
@@ -116,6 +117,9 @@ class MediaRegistryCursor:
         elif "FROM HOMEPAGE_SLIDES" in s and "WHERE IMAGE=" in s and "COUNT" in s:
             url = p[0]
             self._one = {"c": sum(1 for sl in self.slides if sl["image"] == url)}
+        elif "FROM CATEGORIES" in s and "WHERE IMAGE=" in s and "COUNT" in s:
+            url = p[0]
+            self._one = {"c": sum(1 for cat in self.categories if cat.get("image") == url)}
         elif "FROM MEDIA_FILES" in s and "WHERE URL=" in s and "STORAGE_PATH" in s:
             url = p[0]
             for row in self.media.values():
