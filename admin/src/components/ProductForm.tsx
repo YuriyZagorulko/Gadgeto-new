@@ -8,11 +8,12 @@ import CategorySelect from '@/components/CategorySelect';
 
 type CatOpt = { id: number; name: string; parent_id: number | null };
 type BrandOpt = { id: number; name: string };
+type SupplierOpt = { id: number; name: string; code?: string };
 
 export type ProductFormValues = {
   name: string; slug: string; sku: string;
   price: string; old_price: string; stock_qty: string;
-  stock_status: string; status: string; brand_id: string;
+  stock_status: string; status: string; brand_id: string; supplier_id: string;
   short_description: string; description: string;
   seo_title: string; seo_description: string; focus_keyphrase: string;
   category_ids: number[];
@@ -20,7 +21,7 @@ export type ProductFormValues = {
 
 const EMPTY: ProductFormValues = {
   name: '', slug: '', sku: '', price: '', old_price: '', stock_qty: '0',
-  stock_status: 'in_stock', status: 'DRAFT', brand_id: '',
+  stock_status: 'in_stock', status: 'DRAFT', brand_id: '', supplier_id: '',
   short_description: '', description: '', seo_title: '', seo_description: '',
   focus_keyphrase: '', category_ids: [],
 };
@@ -35,12 +36,15 @@ export function useProductForm(id?: number) {
   const [values, setValues] = useState<ProductFormValues>(EMPTY);
   const [cats, setCats] = useState<CatOpt[]>([]);
   const [brands, setBrands] = useState<BrandOpt[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierOpt[]>([]);
   const [loading, setLoading] = useState(!!id);
   const [error, setError] = useState('');
 
   useEffect(() => {
     api.get<{ items: CatOpt[] }>('/categories').then((d) => setCats(d.items || [])).catch(() => {});
     api.get<{ items: BrandOpt[] }>('/brands' + qs({ per_page: 100 })).then((d) => setBrands(d.items || [])).catch(() => {});
+    api.get<{ items: SupplierOpt[] }>('/suppliers' + qs({ per_page: 100 }))
+      .then((d) => setSuppliers(d.items || [])).catch(() => {});
     if (!id) return;
     api.get<Record<string, unknown>>(`/products/${id}`)
       .then((p) => {
@@ -84,15 +88,16 @@ export function useProductForm(id?: number) {
       seo_description: values.seo_description.trim() || null,
       focus_keyphrase: values.focus_keyphrase.trim() || null,
       category_ids: values.category_ids,
+      supplier_id: values.supplier_id === '' ? undefined : Number(values.supplier_id),
     };
   };
 
-  return { values, set, cats, brands, loading, error, payload };
+  return { values, set, cats, brands, suppliers, loading, error, payload };
 }
 
 /** Visual form bound to {@link useProductForm} state. */
 export function ProductFormFields({
-  values, set, cats, brands,
+  values, set, cats, brands, suppliers,
 }: ReturnType<typeof useProductForm>) {
   return (
     <div className="space-y-4">
@@ -110,6 +115,14 @@ export function ProductFormFields({
           <Select value={values.brand_id} onChange={(e) => set('brand_id', e.target.value)}>
             <option value="">— Без бренду —</option>
             {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Постачальник" hint="Порожнє — Me (власний товар)">
+          <Select value={values.supplier_id} onChange={(e) => set('supplier_id', e.target.value)}>
+            <option value="">— Me (за замовчуванням) —</option>
+            {suppliers.filter((s) => s.code !== 'me').map((s) => (
+              <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+            ))}
           </Select>
         </Field>
         <Field label="Ціна, ₴">

@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Depends
 from app.api.admin.deps import require_admin
 from app.core.db_connect import admin_cursor
 from app.imports.registry import SUPPLIERS as SYSTEM_SUPPLIERS
+from app.services.own_supplier import OWN_SUPPLIER_CODE
 
 router = APIRouter()
 
@@ -81,6 +82,7 @@ def list_suppliers(
             except (ValueError, TypeError):
                 item["config"] = {}
             item["is_system"] = item.get("code") in SYSTEM_SUPPLIERS
+            item["is_own_catalogue"] = item.get("code") == OWN_SUPPLIER_CODE
         return {"items": items, "total": total, "page": page, "per_page": per_page}
     finally:
         conn.close()
@@ -104,6 +106,7 @@ def get_supplier(sid: int, user: dict = Depends(require_admin)):
         """, (sid,))
         row["imports_by_status"] = {r["status"]: r["c"] for r in cur.fetchall()}
         row["is_system"] = row["code"] in SYSTEM_SUPPLIERS
+        row["is_own_catalogue"] = row["code"] == OWN_SUPPLIER_CODE
         return row
     finally:
         conn.close()

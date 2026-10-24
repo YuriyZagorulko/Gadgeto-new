@@ -8,6 +8,7 @@ from typing import Optional, List
 
 from app.api.admin.deps import require_admin
 from app.core.db_connect import admin_cursor, connect
+from app.services.own_supplier import resolve_manual_create_supplier_id
 from app.services.product_slug import (
     SlugChangeError,
     change_product_slug,
@@ -22,6 +23,7 @@ router = APIRouter()
 class ProductUpdate(BaseModel):
     name: Optional[str] = None
     slug: Optional[str] = None
+    supplier_id: Optional[int] = None
     sku: Optional[str] = None
     price: Optional[int] = None
     old_price: Optional[int] = None
@@ -308,15 +310,17 @@ def create_product(data: ProductCreate, user: dict = Depends(require_admin)):
         else:
             # Explicit admin slug: still normalised and still de-duplicated.
             slug = unique_product_slug(cur, slug)
+        supplier_id = resolve_manual_create_supplier_id(cur, data.supplier_id)
         cur.execute(
             """INSERT INTO products (name, slug, sku, price, old_price, stock_qty,
                stock_status, status, description, short_description, brand_id,
-               seo_title, seo_description, focus_keyphrase)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+               seo_title, seo_description, focus_keyphrase, supplier_id)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
             (data.name.strip(), slug, data.sku, data.price, data.old_price,
              data.stock_qty or 0, data.stock_status or "in_stock",
              data.status or "DRAFT", data.description, data.short_description,
-             data.brand_id, data.seo_title, data.seo_description, data.focus_keyphrase),
+             data.brand_id, data.seo_title, data.seo_description, data.focus_keyphrase,
+             supplier_id),
         )
         pid = cur.fetchone()["id"]
         for cid in (data.category_ids or []):
