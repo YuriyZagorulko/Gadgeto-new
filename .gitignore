@@ -39,6 +39,11 @@ frontend/cache/
 *.tar
 *.csv
 *.xml
+# Un-ignore Next.js sitemap route handler: sitemap.xml is a route segment
+# directory (not a data .xml file), so its route.ts must be tracked by git
+# and included in production builds. Without this, /sitemap.xml returns 404.
+!frontend/src/app/sitemap.xml/
+!frontend/src/app/sitemap.xml/route.ts
 backups/
 analysis/
 tmp/
