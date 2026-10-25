@@ -1,0 +1,3788 @@
+[
+  {
+    "internal_slug": "dytyachyy-transport",
+    "internal_name": "Дитячий транспорт",
+    "product_count": 367,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "dytyachyy-transport",
+    "internal_name": "Дитячий транспорт",
+    "product_count": 367,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-різні-вироби-своїми-руками",
+    "internal_name": "Різні вироби своїми руками",
+    "product_count": 266,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-різні-вироби-своїми-руками",
+    "internal_name": "Різні вироби своїми руками",
+    "product_count": 266,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "utsinka",
+    "internal_name": "Уцінка",
+    "product_count": 254,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "utsinka",
+    "internal_name": "Уцінка",
+    "product_count": 254,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-розвиваючі-картки",
+    "internal_name": "Дитячі розвиваючі картки",
+    "product_count": 133,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-розвиваючі-картки",
+    "internal_name": "Дитячі розвиваючі картки",
+    "product_count": 133,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-різні-іграшки-для-вулиці",
+    "internal_name": "Різні Іграшки для вулиці",
+    "product_count": 120,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-різні-іграшки-для-вулиці",
+    "internal_name": "Різні Іграшки для вулиці",
+    "product_count": 120,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-плакати-розклад-уроків",
+    "internal_name": "Плакати, розклад уроків",
+    "product_count": 119,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-плакати-розклад-уроків",
+    "internal_name": "Плакати, розклад уроків",
+    "product_count": 119,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-соски-пустушки-прорізувачі",
+    "internal_name": "Соски, пустушки, прорізувачі",
+    "product_count": 110,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-соски-пустушки-прорізувачі",
+    "internal_name": "Соски, пустушки, прорізувачі",
+    "product_count": 110,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитяча-гігієна-та-догляд",
+    "internal_name": "Дитяча гігієна та догляд",
+    "product_count": 96,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитяча-гігієна-та-догляд",
+    "internal_name": "Дитяча гігієна та догляд",
+    "product_count": 96,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-різний-іграшковий-транспорт",
+    "internal_name": "Різний іграшковий транспорт",
+    "product_count": 95,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-різний-іграшковий-транспорт",
+    "internal_name": "Різний іграшковий транспорт",
+    "product_count": 95,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-столики-та-стільці",
+    "internal_name": "Дитячі столики та стільці",
+    "product_count": 93,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-столики-та-стільці",
+    "internal_name": "Дитячі столики та стільці",
+    "product_count": 93,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-розвиваючі-магніти-для-дітей",
+    "internal_name": "Розвиваючі Магніти для дітей",
+    "product_count": 91,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-розвиваючі-магніти-для-дітей",
+    "internal_name": "Розвиваючі Магніти для дітей",
+    "product_count": 91,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-гумові-м-ячі",
+    "internal_name": "Дитячі гумові м'ячі",
+    "product_count": 89,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-сортери-і-логіки",
+    "internal_name": "Дерев'яні сортери і логіки",
+    "product_count": 89,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-гумові-м-ячі",
+    "internal_name": "Дитячі гумові м'ячі",
+    "product_count": 89,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-сортери-і-логіки",
+    "internal_name": "Дерев'яні сортери і логіки",
+    "product_count": 89,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-мильні-бульбашки-для-дітей",
+    "internal_name": "Мильні бульбашки для дітей",
+    "product_count": 84,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-мильні-бульбашки-для-дітей",
+    "internal_name": "Мильні бульбашки для дітей",
+    "product_count": 84,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "aksesuary-dlya-knyh",
+    "internal_name": "Аксесуари для книг",
+    "product_count": 78,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4638623",
+        "name": "Аксесуари для сигар",
+        "similarity": 0.8649
+      },
+      {
+        "external_id": "4628551",
+        "name": "Аксесуари для гітар",
+        "similarity": 0.8108
+      },
+      {
+        "external_id": "1315537",
+        "name": "Аксесуари для дітей",
+        "similarity": 0.8108
+      },
+      {
+        "external_id": "4629466",
+        "name": "Аксесуари для сумок",
+        "similarity": 0.8108
+      },
+      {
+        "external_id": "83859",
+        "name": "Аксесуари для дайвінгу",
+        "similarity": 0.8
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дитячі-аксесуари",
+    "internal_name": "Дитячі аксесуари",
+    "product_count": 74,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-аксесуари",
+    "internal_name": "Дитячі аксесуари",
+    "product_count": 74,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "197325",
+        "name": "Дитячі ванночки та аксесуари",
+        "similarity": 0.7273
+      },
+      {
+        "external_id": "4671621",
+        "name": "Дорожні аксесуари",
+        "similarity": 0.7273
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-картон",
+    "internal_name": "Картон",
+    "product_count": 69,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-картон",
+    "internal_name": "Картон",
+    "product_count": 69,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4629249",
+        "name": "Картини",
+        "similarity": 0.7692
+      },
+      {
+        "external_id": "4631777",
+        "name": "Карго",
+        "similarity": 0.7273
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-повітряний-пластилін",
+    "internal_name": "Повітряний пластилін",
+    "product_count": 68,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-повітряний-пластилін",
+    "internal_name": "Повітряний пластилін",
+    "product_count": 68,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-водяні-пістолети-автомати",
+    "internal_name": "Дитячі водяні пістолети, автомати",
+    "product_count": 67,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-водяні-пістолети-автомати",
+    "internal_name": "Дитячі водяні пістолети, автомати",
+    "product_count": 67,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-футбольні-м-ячі-та-ворота",
+    "internal_name": "Футбольні м'ячі та ворота",
+    "product_count": 64,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-футбольні-м-ячі-та-ворота",
+    "internal_name": "Футбольні м'ячі та ворота",
+    "product_count": 64,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-масажні-ролики",
+    "internal_name": "Масажні ролики",
+    "product_count": 63,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-каталки-та-толокари",
+    "internal_name": "Каталки та толокари",
+    "product_count": 63,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-масажні-ролики",
+    "internal_name": "Масажні ролики",
+    "product_count": 63,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "287558",
+        "name": "Масажні столи",
+        "similarity": 0.8148
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-каталки-та-толокари",
+    "internal_name": "Каталки та толокари",
+    "product_count": 63,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-стретч-іграшки",
+    "internal_name": "Стретч-іграшки",
+    "product_count": 62,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-надувні-круги-та-плотики-для-плавання",
+    "internal_name": "Надувні Круги та Плотики для плавання",
+    "product_count": 62,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-стретч-іграшки",
+    "internal_name": "Стретч-іграшки",
+    "product_count": 62,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-надувні-круги-та-плотики-для-плавання",
+    "internal_name": "Надувні Круги та Плотики для плавання",
+    "product_count": 62,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-товари-для-плавання",
+    "internal_name": "Товари для плавання",
+    "product_count": 60,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-товари-для-плавання",
+    "internal_name": "Товари для плавання",
+    "product_count": 60,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "330650",
+        "name": "Окуляри для плавання",
+        "similarity": 0.8205
+      },
+      {
+        "external_id": "4626078",
+        "name": "Товари для птахів",
+        "similarity": 0.7778
+      },
+      {
+        "external_id": "330655",
+        "name": "Шапочки для плавання",
+        "similarity": 0.7692
+      },
+      {
+        "external_id": "4628772",
+        "name": "Товари для свят",
+        "similarity": 0.7647
+      },
+      {
+        "external_id": "4141120",
+        "name": "Фарби для малювання",
+        "similarity": 0.7368
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-іграшкові-роботи-трансформери",
+    "internal_name": "Іграшкові роботи-трансформери",
+    "product_count": 59,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-слайми-та-лизуни",
+    "internal_name": "Слайми та лизуни",
+    "product_count": 59,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитяча-косметика-та-прикраси",
+    "internal_name": "Дитяча косметика та прикраси",
+    "product_count": 59,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-фарби",
+    "internal_name": "Фарби",
+    "product_count": 59,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшкові-роботи-трансформери",
+    "internal_name": "Іграшкові роботи-трансформери",
+    "product_count": 59,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-слайми-та-лизуни",
+    "internal_name": "Слайми та лизуни",
+    "product_count": 59,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитяча-косметика-та-прикраси",
+    "internal_name": "Дитяча косметика та прикраси",
+    "product_count": 59,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-фарби",
+    "internal_name": "Фарби",
+    "product_count": 59,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-тісто-для-ліплення",
+    "internal_name": "Тісто для ліплення",
+    "product_count": 56,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-тісто-для-ліплення",
+    "internal_name": "Тісто для ліплення",
+    "product_count": 56,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4658647",
+        "name": "Станок для гоління",
+        "similarity": 0.7222
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-термомозаїка",
+    "internal_name": "Термомозаїка",
+    "product_count": 54,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-термомозаїка",
+    "internal_name": "Термомозаїка",
+    "product_count": 54,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшковий-посуд",
+    "internal_name": "Іграшковий посуд",
+    "product_count": 52,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшковий-посуд",
+    "internal_name": "Іграшковий посуд",
+    "product_count": 52,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4581182",
+        "name": "Одноразовий посуд",
+        "similarity": 0.7273
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-стікери",
+    "internal_name": "Стікери",
+    "product_count": 50,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-стікери",
+    "internal_name": "Стікери",
+    "product_count": 50,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4629606",
+        "name": "Стійки",
+        "similarity": 0.7692
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-тенісні-ракетки-бадмінтон",
+    "internal_name": "Тенісні ракетки, бадмінтон",
+    "product_count": 49,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-кольоровий-папір",
+    "internal_name": "Кольоровий папір",
+    "product_count": 49,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-кольоровий-папір",
+    "internal_name": "Кольоровий папір",
+    "product_count": 49,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "3180462",
+        "name": "Кольоровий папір і картон",
+        "similarity": 0.7805
+      },
+      {
+        "external_id": "4671296",
+        "name": "Кольоровий дим",
+        "similarity": 0.7333
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-тенісні-ракетки-бадмінтон",
+    "internal_name": "Тенісні ракетки, бадмінтон",
+    "product_count": 49,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-волейбольні-м-ячі",
+    "internal_name": "Волейбольні м'ячі",
+    "product_count": 48,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-волейбольні-м-ячі",
+    "internal_name": "Волейбольні м'ячі",
+    "product_count": 48,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-сортери-логіки-для-малюків",
+    "internal_name": "Сортери, логіки для малюків",
+    "product_count": 47,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-святковий-посуд-та-декор",
+    "internal_name": "Святковий посуд та декор",
+    "product_count": 47,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-сортери-логіки-для-малюків",
+    "internal_name": "Сортери, логіки для малюків",
+    "product_count": 47,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4635631",
+        "name": "Пісочники для малюків",
+        "similarity": 0.7234
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-святковий-посуд-та-декор",
+    "internal_name": "Святковий посуд та декор",
+    "product_count": 47,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-барбі-та-схожі-ляльки",
+    "internal_name": "Барбі та схожі ляльки",
+    "product_count": 46,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-барбі-та-схожі-ляльки",
+    "internal_name": "Барбі та схожі ляльки",
+    "product_count": 46,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-гравюра-для-дітей",
+    "internal_name": "Гравюра для дітей",
+    "product_count": 43,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-гравюра-для-дітей",
+    "internal_name": "Гравюра для дітей",
+    "product_count": 43,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-класичний-пластилін",
+    "internal_name": "Класичний пластилін",
+    "product_count": 42,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-вишивка-бісером",
+    "internal_name": "Вишивка бісером",
+    "product_count": 42,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-крейда-для-малювання",
+    "internal_name": "Крейда для Малювання",
+    "product_count": 42,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-крейда-для-малювання",
+    "internal_name": "Крейда для Малювання",
+    "product_count": 42,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4141120",
+        "name": "Фарби для малювання",
+        "similarity": 0.8205
+      },
+      {
+        "external_id": "3618110",
+        "name": "Пензлі для малювання",
+        "similarity": 0.75
+      },
+      {
+        "external_id": "3302600",
+        "name": "Альбоми для малювання",
+        "similarity": 0.7317
+      },
+      {
+        "external_id": "4674900",
+        "name": "Мішки для засолювання",
+        "similarity": 0.7317
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-класичний-пластилін",
+    "internal_name": "Класичний пластилін",
+    "product_count": 42,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-вишивка-бісером",
+    "internal_name": "Вишивка бісером",
+    "product_count": 42,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-горщики",
+    "internal_name": "Дитячі горщики",
+    "product_count": 41,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-мозаїка-для-дітей",
+    "internal_name": "Мозаїка для дітей",
+    "product_count": 41,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-горщики",
+    "internal_name": "Дитячі горщики",
+    "product_count": 41,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4674217",
+        "name": "Дитячі гірки",
+        "similarity": 0.8462
+      },
+      {
+        "external_id": "4265805",
+        "name": "Дитячі іграшки",
+        "similarity": 0.7857
+      },
+      {
+        "external_id": "4654655",
+        "name": "Дитячі колготки",
+        "similarity": 0.7586
+      },
+      {
+        "external_id": "4654673",
+        "name": "Дитячі гольфи",
+        "similarity": 0.7407
+      },
+      {
+        "external_id": "4674507",
+        "name": "Дитячі ковдри",
+        "similarity": 0.7407
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-мозаїка-для-дітей",
+    "internal_name": "Мозаїка для дітей",
+    "product_count": 41,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "88468",
+        "name": "Товари для дітей",
+        "similarity": 0.7273
+      },
+      {
+        "external_id": "1315537",
+        "name": "Аксесуари для дітей",
+        "similarity": 0.7222
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-пензлі",
+    "internal_name": "Пензлі",
+    "product_count": 40,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-новорічні-іграшки-та-товари",
+    "internal_name": "Новорічні іграшки та товари",
+    "product_count": 40,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-пензлі",
+    "internal_name": "Пензлі",
+    "product_count": 40,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4631630",
+        "name": "Петлі",
+        "similarity": 0.7273
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-новорічні-іграшки-та-товари",
+    "internal_name": "Новорічні іграшки та товари",
+    "product_count": 40,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4633105",
+        "name": "Новорічні іграшки",
+        "similarity": 0.7727
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дерев-яні-розвиваючі-іграшки",
+    "internal_name": "Дерев'яні розвиваючі іграшки",
+    "product_count": 39,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-парасольки",
+    "internal_name": "Дитячі парасольки",
+    "product_count": 39,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-ноутбуки-планшети",
+    "internal_name": "Дитячі ноутбуки, планшети",
+    "product_count": 39,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-свічки-своїми-руками",
+    "internal_name": "Свічки своїми руками",
+    "product_count": 39,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-парасольки",
+    "internal_name": "Дитячі парасольки",
+    "product_count": 39,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4654673",
+        "name": "Дитячі гольфи",
+        "similarity": 0.7333
+      },
+      {
+        "external_id": "4674981",
+        "name": "Дитячі наволочки",
+        "similarity": 0.7273
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дерев-яні-розвиваючі-іграшки",
+    "internal_name": "Дерев'яні розвиваючі іграшки",
+    "product_count": 39,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-ноутбуки-планшети",
+    "internal_name": "Дитячі ноутбуки, планшети",
+    "product_count": 39,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-свічки-своїми-руками",
+    "internal_name": "Свічки своїми руками",
+    "product_count": 39,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-стільчики-для-годування-дітей",
+    "internal_name": "Стільчики для годування дітей",
+    "product_count": 38,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшки-з-музичними-ефектами",
+    "internal_name": "Іграшки з музичними ефектами",
+    "product_count": 38,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-ігрові-рольові-набори-для-хлопчиків",
+    "internal_name": "Ігрові рольові набори для хлопчиків",
+    "product_count": 38,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-стільчики-для-годування-дітей",
+    "internal_name": "Стільчики для годування дітей",
+    "product_count": 38,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "100077",
+        "name": "Стільчики для годування",
+        "similarity": 0.8846
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-ігрові-рольові-набори-для-хлопчиків",
+    "internal_name": "Ігрові рольові набори для хлопчиків",
+    "product_count": 38,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4633801",
+        "name": "Гумові чоботи для хлопчиків",
+        "similarity": 0.7419
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-іграшки-з-музичними-ефектами",
+    "internal_name": "Іграшки з музичними ефектами",
+    "product_count": 38,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-пластикові-ігри-головоломки",
+    "internal_name": "Пластикові ігри головоломки",
+    "product_count": 36,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-вишивка-хрестиком",
+    "internal_name": "Вишивка хрестиком",
+    "product_count": 36,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-баскетбольні-м-ячі-та-кошики",
+    "internal_name": "Баскетбольні м'ячі та кошики",
+    "product_count": 36,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-головоломки",
+    "internal_name": "Дерев'яні головоломки",
+    "product_count": 36,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-пластикові-ігри-головоломки",
+    "internal_name": "Пластикові ігри головоломки",
+    "product_count": 36,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-вишивка-хрестиком",
+    "internal_name": "Вишивка хрестиком",
+    "product_count": 36,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-баскетбольні-м-ячі-та-кошики",
+    "internal_name": "Баскетбольні м'ячі та кошики",
+    "product_count": 36,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-головоломки",
+    "internal_name": "Дерев'яні головоломки",
+    "product_count": 36,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-енциклопедії-для-дітей",
+    "internal_name": "Енциклопедії для дітей",
+    "product_count": 35,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшкові-продукти-та-їжа",
+    "internal_name": "Іграшкові продукти та їжа",
+    "product_count": 35,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-енциклопедії-для-дітей",
+    "internal_name": "Енциклопедії для дітей",
+    "product_count": 35,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшкові-продукти-та-їжа",
+    "internal_name": "Іграшкові продукти та їжа",
+    "product_count": 35,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-набори-для-боксу-та-груші",
+    "internal_name": "Дитячі набори для боксу та груші",
+    "product_count": 34,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-маленькі-дитячі-ляльки",
+    "internal_name": "Маленькі дитячі ляльки",
+    "product_count": 34,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-скейти-пеніборди-рипстіки",
+    "internal_name": "Скейти, пеніборди, рипстіки",
+    "product_count": 34,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-набори-для-боксу-та-груші",
+    "internal_name": "Дитячі набори для боксу та груші",
+    "product_count": 34,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-маленькі-дитячі-ляльки",
+    "internal_name": "Маленькі дитячі ляльки",
+    "product_count": 34,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-скейти-пеніборди-рипстіки",
+    "internal_name": "Скейти, пеніборди, рипстіки",
+    "product_count": 34,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-різні-музичні-інструменти",
+    "internal_name": "Різні музичні інструменти",
+    "product_count": 33,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-військовий-транспорт",
+    "internal_name": "Військовий транспорт",
+    "product_count": 33,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-різні-музичні-інструменти",
+    "internal_name": "Різні музичні інструменти",
+    "product_count": 33,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "102876",
+        "name": "Дитячi музичні інструменти",
+        "similarity": 0.7843
+      },
+      {
+        "external_id": "344290",
+        "name": "Знижені в ціні музичні інструменти",
+        "similarity": 0.7797
+      },
+      {
+        "external_id": "4628870",
+        "name": "Медичні інструменти",
+        "similarity": 0.7727
+      },
+      {
+        "external_id": "4629908",
+        "name": "Етнічні інструменти",
+        "similarity": 0.7727
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-військовий-транспорт",
+    "internal_name": "Військовий транспорт",
+    "product_count": 33,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-будівельні-дитячі-машинки",
+    "internal_name": "Будівельні дитячі машинки",
+    "product_count": 32,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-будівельні-дитячі-машинки",
+    "internal_name": "Будівельні дитячі машинки",
+    "product_count": 32,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4640680",
+        "name": "Будівельні дошки",
+        "similarity": 0.7317
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-ножиці",
+    "internal_name": "Ножиці",
+    "product_count": 31,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-художні-аксесуари-та-інструменти",
+    "internal_name": "Художні аксесуари та інструменти",
+    "product_count": 31,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-мило-своїми-руками",
+    "internal_name": "Мило своїми руками",
+    "product_count": 31,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-ножиці",
+    "internal_name": "Ножиці",
+    "product_count": 31,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-художні-аксесуари-та-інструменти",
+    "internal_name": "Художні аксесуари та інструменти",
+    "product_count": 31,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-мило-своїми-руками",
+    "internal_name": "Мило своїми руками",
+    "product_count": 31,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-маски-аксесуари",
+    "internal_name": "Маски, аксесуари",
+    "product_count": 28,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-закладки",
+    "internal_name": "Закладки",
+    "product_count": 28,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-маски-аксесуари",
+    "internal_name": "Маски, аксесуари",
+    "product_count": 28,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4630220",
+        "name": "Сумки та аксесуари",
+        "similarity": 0.7879
+      },
+      {
+        "external_id": "4653619",
+        "name": "Басейни та аксесуари",
+        "similarity": 0.7429
+      },
+      {
+        "external_id": "4673228",
+        "name": "Барні аксесуари",
+        "similarity": 0.7333
+      },
+      {
+        "external_id": "210152",
+        "name": "Батути й аксесуари",
+        "similarity": 0.7273
+      },
+      {
+        "external_id": "82412",
+        "name": "Намети й аксесуари",
+        "similarity": 0.7273
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-закладки",
+    "internal_name": "Закладки",
+    "product_count": 28,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4626153",
+        "name": "Накладки",
+        "similarity": 0.875
+      },
+      {
+        "external_id": "4668817",
+        "name": "Заклепки",
+        "similarity": 0.75
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-товари-під-замовлення",
+    "internal_name": "Товари під замовлення",
+    "product_count": 27,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-навчальні-кубики",
+    "internal_name": "Навчальні кубики",
+    "product_count": 27,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-кошик-для-іграшок",
+    "internal_name": "Кошик для іграшок",
+    "product_count": 27,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-кошик-для-іграшок",
+    "internal_name": "Кошик для іграшок",
+    "product_count": 27,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4633617",
+        "name": "Ящики для іграшок",
+        "similarity": 0.8235
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-товари-під-замовлення",
+    "internal_name": "Товари під замовлення",
+    "product_count": 27,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-навчальні-кубики",
+    "internal_name": "Навчальні кубики",
+    "product_count": 27,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-подарункова-упаковка",
+    "internal_name": "Подарункова упаковка",
+    "product_count": 25,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-значки-і-брелоки",
+    "internal_name": "Значки і брелоки",
+    "product_count": 25,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-кубик-рубіка",
+    "internal_name": "Кубик Рубіка",
+    "product_count": 25,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-подарункова-упаковка",
+    "internal_name": "Подарункова упаковка",
+    "product_count": 25,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4649076",
+        "name": "Подарункові упаковки",
+        "similarity": 0.9
+      },
+      {
+        "external_id": "4238910",
+        "name": "Харчова упаковка",
+        "similarity": 0.7778
+      },
+      {
+        "external_id": "4626519",
+        "name": "Подарункові пакети",
+        "similarity": 0.7368
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-значки-і-брелоки",
+    "internal_name": "Значки і брелоки",
+    "product_count": 25,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-кубик-рубіка",
+    "internal_name": "Кубик Рубіка",
+    "product_count": 25,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-каталки-ходунки",
+    "internal_name": "Каталки ходунки",
+    "product_count": 24,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-надувні-басейни",
+    "internal_name": "Дитячі надувні басейни",
+    "product_count": 24,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-офисные-принадлежности",
+    "internal_name": "Офисные принадлежности",
+    "product_count": 24,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-надувні-басейни",
+    "internal_name": "Дитячі надувні басейни",
+    "product_count": 24,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4674226",
+        "name": "Дитячі сухі басейни",
+        "similarity": 0.8293
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-каталки-ходунки",
+    "internal_name": "Каталки ходунки",
+    "product_count": 24,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-офисные-принадлежности",
+    "internal_name": "Офисные принадлежности",
+    "product_count": 24,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-ластик",
+    "internal_name": "Ластик",
+    "product_count": 23,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-ластик",
+    "internal_name": "Ластик",
+    "product_count": 23,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "83034",
+        "name": "Ласти",
+        "similarity": 0.9091
+      },
+      {
+        "external_id": "4629613",
+        "name": "Пластики",
+        "similarity": 0.8571
+      },
+      {
+        "external_id": "4628835",
+        "name": "Пластир",
+        "similarity": 0.7692
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дитячі-лопати",
+    "internal_name": "Дитячі лопати",
+    "product_count": 22,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячий-іграшковий-інструмент",
+    "internal_name": "Дитячий іграшковий інструмент",
+    "product_count": 22,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-лопати",
+    "internal_name": "Дитячі лопати",
+    "product_count": 22,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4654655",
+        "name": "Дитячі колготки",
+        "similarity": 0.7857
+      },
+      {
+        "external_id": "139406",
+        "name": "Дитячі самокати",
+        "similarity": 0.7857
+      },
+      {
+        "external_id": "103520",
+        "name": "Дитячі комп'ютери",
+        "similarity": 0.7586
+      },
+      {
+        "external_id": "268764",
+        "name": "Дитячі ваги",
+        "similarity": 0.75
+      },
+      {
+        "external_id": "4674492",
+        "name": "Дитячі матраци",
+        "similarity": 0.7407
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дитячий-іграшковий-інструмент",
+    "internal_name": "Дитячий іграшковий інструмент",
+    "product_count": 22,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-ліжечка-манежі-для-дітей",
+    "internal_name": "Ліжечка, манежі для дітей",
+    "product_count": 21,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-санки-ледянка-і-тарілки",
+    "internal_name": "Санки, Ледянка і тарілки",
+    "product_count": 21,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-ліжечка-манежі-для-дітей",
+    "internal_name": "Ліжечка, манежі для дітей",
+    "product_count": 21,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-санки-ледянка-і-тарілки",
+    "internal_name": "Санки, Ледянка і тарілки",
+    "product_count": 21,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-мольберти-і-магнітні-дошки",
+    "internal_name": "Дитячі мольберти і магнітні дошки",
+    "product_count": 20,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-пірамідки",
+    "internal_name": "Дитячі Пірамідки",
+    "product_count": 20,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-пірамідки",
+    "internal_name": "Дитячі Пірамідки",
+    "product_count": 20,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4265805",
+        "name": "Дитячі іграшки",
+        "similarity": 0.8
+      },
+      {
+        "external_id": "4674217",
+        "name": "Дитячі гірки",
+        "similarity": 0.7857
+      },
+      {
+        "external_id": "4674513",
+        "name": "Дитячі подушки",
+        "similarity": 0.7333
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дитячі-мольберти-і-магнітні-дошки",
+    "internal_name": "Дитячі мольберти і магнітні дошки",
+    "product_count": 20,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-каталки-з-ручкою-і-на-мотузочці",
+    "internal_name": "Каталки з ручкою і на мотузочці",
+    "product_count": 19,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-обладнання-та-аксесуари-для-басейнів",
+    "internal_name": "Обладнання та аксесуари для басейнів",
+    "product_count": 19,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-набори-для-фокусів",
+    "internal_name": "Набори для фокусів",
+    "product_count": 19,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-каркасні-басейни",
+    "internal_name": "Каркасні басейни",
+    "product_count": 19,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-крісла-гойдалки-для-немовлят-шезлонги",
+    "internal_name": "Крісла гойдалки для немовлят, шезлонги",
+    "product_count": 19,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-обладнання-та-аксесуари-для-басейнів",
+    "internal_name": "Обладнання та аксесуари для басейнів",
+    "product_count": 19,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4653605",
+        "name": "Обладнання для басейнів",
+        "similarity": 0.7797
+      },
+      {
+        "external_id": "4672298",
+        "name": "Аксесуари для басейнів",
+        "similarity": 0.7586
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-набори-для-фокусів",
+    "internal_name": "Набори для фокусів",
+    "product_count": 19,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "753744",
+        "name": "Набори для покеру",
+        "similarity": 0.8
+      },
+      {
+        "external_id": "4673677",
+        "name": "Набори для сексу",
+        "similarity": 0.7647
+      },
+      {
+        "external_id": "4627547",
+        "name": "Набори для фондю",
+        "similarity": 0.7647
+      },
+      {
+        "external_id": "4627512",
+        "name": "Набори для бару",
+        "similarity": 0.7273
+      },
+      {
+        "external_id": "4658671",
+        "name": "Набори для гоління",
+        "similarity": 0.7222
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-каталки-з-ручкою-і-на-мотузочці",
+    "internal_name": "Каталки з ручкою і на мотузочці",
+    "product_count": 19,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-каркасні-басейни",
+    "internal_name": "Каркасні басейни",
+    "product_count": 19,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-крісла-гойдалки-для-немовлят-шезлонги",
+    "internal_name": "Крісла гойдалки для немовлят, шезлонги",
+    "product_count": 19,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-насоси-для-матрасів-та-гумових-виробів",
+    "internal_name": "Насоси для матрасів та гумових виробів",
+    "product_count": 18,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-дощечки-для-малювання",
+    "internal_name": "Дитячі дощечки для малювання",
+    "product_count": 18,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-глина-для-ліплення",
+    "internal_name": "Глина для ліплення",
+    "product_count": 18,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-гірки-для-дитячого-майданчика",
+    "internal_name": "Гірки для дитячого майданчика",
+    "product_count": 18,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-набори-для-гри-в-дартс",
+    "internal_name": "Набори для гри в дартс",
+    "product_count": 18,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-насоси-для-матрасів-та-гумових-виробів",
+    "internal_name": "Насоси для матрасів та гумових виробів",
+    "product_count": 18,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-дощечки-для-малювання",
+    "internal_name": "Дитячі дощечки для малювання",
+    "product_count": 18,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-глина-для-ліплення",
+    "internal_name": "Глина для ліплення",
+    "product_count": 18,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-гірки-для-дитячого-майданчика",
+    "internal_name": "Гірки для дитячого майданчика",
+    "product_count": 18,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-набори-для-гри-в-дартс",
+    "internal_name": "Набори для гри в дартс",
+    "product_count": 18,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-сільськогосподарські-дитячі-машинки",
+    "internal_name": "Сільськогосподарські  дитячі машинки",
+    "product_count": 17,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-турніки-для-будинку",
+    "internal_name": "Турніки для будинку",
+    "product_count": 17,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-ігрови-набори-побутової-техніки",
+    "internal_name": "Дитячі ігрови набори побутової техніки",
+    "product_count": 17,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-сільськогосподарські-дитячі-машинки",
+    "internal_name": "Сільськогосподарські  дитячі машинки",
+    "product_count": 17,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4649985",
+        "name": "Сільськогосподарські корми",
+        "similarity": 0.7213
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-турніки-для-будинку",
+    "internal_name": "Турніки для будинку",
+    "product_count": 17,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-ігрови-набори-побутової-техніки",
+    "internal_name": "Дитячі ігрови набори побутової техніки",
+    "product_count": 17,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячий-ігровий-магазин-касса",
+    "internal_name": "Дитячий ігровий магазин, касса",
+    "product_count": 16,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-тренажери-для-преса-і-спини",
+    "internal_name": "Тренажери для преса і спини",
+    "product_count": 16,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-рольові-набори-лікаря",
+    "internal_name": "Дитячі рольові набори лікаря",
+    "product_count": 16,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-тренажери-для-преса-і-спини",
+    "internal_name": "Тренажери для преса і спини",
+    "product_count": 16,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4630433",
+        "name": "Тренажери для письма та читання",
+        "similarity": 0.7241
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дитячий-ігровий-магазин-касса",
+    "internal_name": "Дитячий ігровий магазин, касса",
+    "product_count": 16,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-рольові-набори-лікаря",
+    "internal_name": "Дитячі рольові набори лікаря",
+    "product_count": 16,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-декупаж",
+    "internal_name": "Декупаж",
+    "product_count": 15,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-товари-для-сну-малюків",
+    "internal_name": "Товари для сну малюків",
+    "product_count": 15,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячий-ігровий-набір-кухня",
+    "internal_name": "Дитячий ігровий набір кухня",
+    "product_count": 15,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-стругачки",
+    "internal_name": "Стругачки",
+    "product_count": 15,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-в-язання-гачком",
+    "internal_name": "В'язання гачком",
+    "product_count": 15,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-автокрісла-дитячі",
+    "internal_name": "Автокрісла дитячі",
+    "product_count": 15,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-товари-для-сну-малюків",
+    "internal_name": "Товари для сну малюків",
+    "product_count": 15,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4626063",
+        "name": "Товари для собак",
+        "similarity": 0.7368
+      },
+      {
+        "external_id": "4265798",
+        "name": "Товари для мам",
+        "similarity": 0.7222
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-стругачки",
+    "internal_name": "Стругачки",
+    "product_count": 15,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4642128",
+        "name": "Стрічки",
+        "similarity": 0.75
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-декупаж",
+    "internal_name": "Декупаж",
+    "product_count": 15,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячий-ігровий-набір-кухня",
+    "internal_name": "Дитячий ігровий набір кухня",
+    "product_count": 15,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-в-язання-гачком",
+    "internal_name": "В'язання гачком",
+    "product_count": 15,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-автокрісла-дитячі",
+    "internal_name": "Автокрісла дитячі",
+    "product_count": 15,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-гойдалки-для-дітей",
+    "internal_name": "Гойдалки для дітей",
+    "product_count": 14,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшки-приколи",
+    "internal_name": "Іграшки-приколи",
+    "product_count": 14,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-гойдалки-для-дітей",
+    "internal_name": "Гойдалки для дітей",
+    "product_count": 14,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "88468",
+        "name": "Товари для дітей",
+        "similarity": 0.7647
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-іграшки-приколи",
+    "internal_name": "Іграшки-приколи",
+    "product_count": 14,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-роликові-ковзани-дитячі",
+    "internal_name": "Роликові ковзани дитячі",
+    "product_count": 13,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-декоративные-подушки",
+    "internal_name": "Декоративные подушки",
+    "product_count": 13,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-валіза-для-малювання",
+    "internal_name": "Валіза для малювання",
+    "product_count": 13,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшкові-пістолети",
+    "internal_name": "Іграшкові пістолети",
+    "product_count": 13,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-нічні-світильники-для-немовлят",
+    "internal_name": "Нічні світильники для немовлят",
+    "product_count": 13,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-декоративные-подушки",
+    "internal_name": "Декоративные подушки",
+    "product_count": 13,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4648126",
+        "name": "Декоративні мапи",
+        "similarity": 0.7222
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-валіза-для-малювання",
+    "internal_name": "Валіза для малювання",
+    "product_count": 13,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "3618110",
+        "name": "Пензлі для малювання",
+        "similarity": 0.8
+      },
+      {
+        "external_id": "3302600",
+        "name": "Альбоми для малювання",
+        "similarity": 0.7805
+      },
+      {
+        "external_id": "4141120",
+        "name": "Фарби для малювання",
+        "similarity": 0.7692
+      },
+      {
+        "external_id": "272130",
+        "name": "Опудала для полювання",
+        "similarity": 0.7317
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-іграшкові-пістолети",
+    "internal_name": "Іграшкові пістолети",
+    "product_count": 13,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "415074",
+        "name": "Стартові пістолети",
+        "similarity": 0.7568
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-роликові-ковзани-дитячі",
+    "internal_name": "Роликові ковзани дитячі",
+    "product_count": 13,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-нічні-світильники-для-немовлят",
+    "internal_name": "Нічні світильники для немовлят",
+    "product_count": 13,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-ксилофони",
+    "internal_name": "Дитячі ксилофони",
+    "product_count": 12,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-мікроскопи-і-телескопи",
+    "internal_name": "Дитячі мікроскопи і телескопи",
+    "product_count": 12,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-фоторамки-і-фотоальбоми",
+    "internal_name": "Фоторамки і фотоальбоми",
+    "product_count": 12,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-іграшкові-луки-стріли-арбалети",
+    "internal_name": "Дитячі іграшкові луки, стріли, арбалети",
+    "product_count": 12,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-іграшкові-автотреки",
+    "internal_name": "Дитячі іграшкові автотреки",
+    "product_count": 12,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-товари-для-спорту",
+    "internal_name": "Товари для спорту",
+    "product_count": 12,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-іграшкові-автотреки",
+    "internal_name": "Дитячі іграшкові автотреки",
+    "product_count": 12,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "139442",
+        "name": "Дитячі ігрові комплекси",
+        "similarity": 0.7347
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-товари-для-спорту",
+    "internal_name": "Товари для спорту",
+    "product_count": 12,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "2394287",
+        "name": "Товари для дому",
+        "similarity": 0.8125
+      },
+      {
+        "external_id": "4628772",
+        "name": "Товари для свят",
+        "similarity": 0.8125
+      },
+      {
+        "external_id": "4626063",
+        "name": "Товари для собак",
+        "similarity": 0.7879
+      },
+      {
+        "external_id": "4626083",
+        "name": "Товари для риб",
+        "similarity": 0.7742
+      },
+      {
+        "external_id": "4626078",
+        "name": "Товари для птахів",
+        "similarity": 0.7647
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дитячі-ксилофони",
+    "internal_name": "Дитячі ксилофони",
+    "product_count": 12,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-мікроскопи-і-телескопи",
+    "internal_name": "Дитячі мікроскопи і телескопи",
+    "product_count": 12,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-фоторамки-і-фотоальбоми",
+    "internal_name": "Фоторамки і фотоальбоми",
+    "product_count": 12,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-іграшкові-луки-стріли-арбалети",
+    "internal_name": "Дитячі іграшкові луки, стріли, арбалети",
+    "product_count": 12,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-кульки-для-сухого-басейну",
+    "internal_name": "Кульки для сухого басейну",
+    "product_count": 11,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-ланч-бокси",
+    "internal_name": "Ланч бокси",
+    "product_count": 11,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-наклейки-стікери-закладки",
+    "internal_name": "Наклейки, стікери, закладки",
+    "product_count": 11,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-циркулі",
+    "internal_name": "Циркулі",
+    "product_count": 11,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-кеглі",
+    "internal_name": "Дитячі кеглі",
+    "product_count": 11,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшковий-салон-краси-трюмо",
+    "internal_name": "Іграшковий салон краси, трюмо",
+    "product_count": 11,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-тренажери-для-віджимання",
+    "internal_name": "Тренажери для віджимання",
+    "product_count": 11,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-пальчикові-фарби",
+    "internal_name": "Пальчикові фарби",
+    "product_count": 11,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-наклейки-стікери-закладки",
+    "internal_name": "Наклейки, стікери, закладки",
+    "product_count": 11,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4632124",
+        "name": "Наклейки, стикери, тату",
+        "similarity": 0.7391
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дитячі-кеглі",
+    "internal_name": "Дитячі кеглі",
+    "product_count": 11,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "2586312",
+        "name": "Дитячі каші",
+        "similarity": 0.7826
+      },
+      {
+        "external_id": "4654673",
+        "name": "Дитячі гольфи",
+        "similarity": 0.72
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-тренажери-для-віджимання",
+    "internal_name": "Тренажери для віджимання",
+    "product_count": 11,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4630433",
+        "name": "Тренажери для письма та читання",
+        "similarity": 0.7273
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-кульки-для-сухого-басейну",
+    "internal_name": "Кульки для сухого басейну",
+    "product_count": 11,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-ланч-бокси",
+    "internal_name": "Ланч бокси",
+    "product_count": 11,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-циркулі",
+    "internal_name": "Циркулі",
+    "product_count": 11,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшковий-салон-краси-трюмо",
+    "internal_name": "Іграшковий салон краси, трюмо",
+    "product_count": 11,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-пальчикові-фарби",
+    "internal_name": "Пальчикові фарби",
+    "product_count": 11,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-іграшки-лабіринти",
+    "internal_name": "Дерев'яні іграшки-лабіринти",
+    "product_count": 10,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-кульки-для-іграшкової-зброї",
+    "internal_name": "Кульки для іграшкової зброї",
+    "product_count": 10,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-скарбнички-сейфи",
+    "internal_name": "Скарбнички, сейфи",
+    "product_count": 10,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-скарбнички-сейфи",
+    "internal_name": "Скарбнички, сейфи",
+    "product_count": 10,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4634457",
+        "name": "Скарбнички",
+        "similarity": 0.7692
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дерев-яні-іграшки-лабіринти",
+    "internal_name": "Дерев'яні іграшки-лабіринти",
+    "product_count": 10,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-кульки-для-іграшкової-зброї",
+    "internal_name": "Кульки для іграшкової зброї",
+    "product_count": 10,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитяче-кермо",
+    "internal_name": "Дитяче кермо",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-ляльки-пупси-бебі-борни",
+    "internal_name": "Ляльки пупси, бебі борни",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-ігрові-намети",
+    "internal_name": "Дитячі ігрові намети",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-зброя-зі-звуковими-ефектами",
+    "internal_name": "Зброя зі звуковими ефектами",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-бейсбольні-набори",
+    "internal_name": "Бейсбольні набори",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-снежколеп",
+    "internal_name": "Снежколеп",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшка-неваляшка",
+    "internal_name": "Іграшка Неваляшка",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-візочки-для-ляльок",
+    "internal_name": "Візочки для ляльок",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-іграшки-шнурівки",
+    "internal_name": "Дерев'яні іграшки-шнурівки",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-набори-металевих-головоломок",
+    "internal_name": "Набори металевих головоломок",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-різні-дерев-яні-іграшки",
+    "internal_name": "Різні дерев'яні іграшки",
+    "product_count": 9,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-ігрові-намети",
+    "internal_name": "Дитячі ігрові намети",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4674211",
+        "name": "Дитячі вігвами і намети",
+        "similarity": 0.8372
+      },
+      {
+        "external_id": "139442",
+        "name": "Дитячі ігрові комплекси",
+        "similarity": 0.7907
+      },
+      {
+        "external_id": "4674220",
+        "name": "Дитячі ігрові будиночки",
+        "similarity": 0.7442
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дитяче-кермо",
+    "internal_name": "Дитяче кермо",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-ляльки-пупси-бебі-борни",
+    "internal_name": "Ляльки пупси, бебі борни",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-зброя-зі-звуковими-ефектами",
+    "internal_name": "Зброя зі звуковими ефектами",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-бейсбольні-набори",
+    "internal_name": "Бейсбольні набори",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-снежколеп",
+    "internal_name": "Снежколеп",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшка-неваляшка",
+    "internal_name": "Іграшка Неваляшка",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-візочки-для-ляльок",
+    "internal_name": "Візочки для ляльок",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-іграшки-шнурівки",
+    "internal_name": "Дерев'яні іграшки-шнурівки",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-набори-металевих-головоломок",
+    "internal_name": "Набори металевих головоломок",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-різні-дерев-яні-іграшки",
+    "internal_name": "Різні дерев'яні іграшки",
+    "product_count": 9,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-розвиваючі-килимки-для-немовлят",
+    "internal_name": "Розвиваючі килимки для немовлят",
+    "product_count": 8,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-парти-в-дитячу-кімнату",
+    "internal_name": "Парти в дитячу кімнату",
+    "product_count": 8,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-стрибуни-для-дітей",
+    "internal_name": "Стрибуни для дітей",
+    "product_count": 8,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшкова-залізниця-та-потяги",
+    "internal_name": "Іграшкова залізниця та потяги",
+    "product_count": 8,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-парти-в-дитячу-кімнату",
+    "internal_name": "Парти в дитячу кімнату",
+    "product_count": 8,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "120571",
+        "name": "Шафи в дитячу кімнату",
+        "similarity": 0.8837
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-стрибуни-для-дітей",
+    "internal_name": "Стрибуни для дітей",
+    "product_count": 8,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "272111",
+        "name": "Струни для гітар",
+        "similarity": 0.7647
+      },
+      {
+        "external_id": "88468",
+        "name": "Товари для дітей",
+        "similarity": 0.7647
+      },
+      {
+        "external_id": "189145",
+        "name": "Скейтборди для дітей",
+        "similarity": 0.7368
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-розвиваючі-килимки-для-немовлят",
+    "internal_name": "Розвиваючі килимки для немовлят",
+    "product_count": 8,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшкова-залізниця-та-потяги",
+    "internal_name": "Іграшкова залізниця та потяги",
+    "product_count": 8,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшкові-гаражі-і-паркінги",
+    "internal_name": "Іграшкові гаражі і паркінги",
+    "product_count": 7,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-спіннери",
+    "internal_name": "Спіннери",
+    "product_count": 7,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-балансири",
+    "internal_name": "Дерев'яні балансири",
+    "product_count": 7,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-лялька-манекен",
+    "internal_name": "Лялька манекен",
+    "product_count": 7,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-нарукавники-і-жилети",
+    "internal_name": "Дитячі нарукавники і жилети",
+    "product_count": 7,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-м-яконобивні-ляльки",
+    "internal_name": "М'яконобивні ляльки",
+    "product_count": 7,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшки-pop-it",
+    "internal_name": "Іграшки Pop it",
+    "product_count": 7,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-одяг-та-аксесуари-для-ляльок",
+    "internal_name": "Одяг та аксесуари для Ляльок",
+    "product_count": 7,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-спіннери",
+    "internal_name": "Спіннери",
+    "product_count": 7,
+    "channel": "rozetka",
+    "tier": "B",
+    "reason": "unique high fuzzy match",
+    "candidates": [
+      {
+        "external_id": "4630536",
+        "name": "Спінери",
+        "similarity": 0.9333
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-іграшкові-гаражі-і-паркінги",
+    "internal_name": "Іграшкові гаражі і паркінги",
+    "product_count": 7,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-балансири",
+    "internal_name": "Дерев'яні балансири",
+    "product_count": 7,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-лялька-манекен",
+    "internal_name": "Лялька манекен",
+    "product_count": 7,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-нарукавники-і-жилети",
+    "internal_name": "Дитячі нарукавники і жилети",
+    "product_count": 7,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-м-яконобивні-ляльки",
+    "internal_name": "М'яконобивні ляльки",
+    "product_count": 7,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-іграшки-pop-it",
+    "internal_name": "Іграшки Pop it",
+    "product_count": 7,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-одяг-та-аксесуари-для-ляльок",
+    "internal_name": "Одяг та аксесуари для Ляльок",
+    "product_count": 7,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-брендові-іграшки",
+    "internal_name": "Брендові іграшки",
+    "product_count": 6,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-кільцекиди",
+    "internal_name": "Кільцекиди",
+    "product_count": 6,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-барабани",
+    "internal_name": "Дитячі барабани",
+    "product_count": 6,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-відбитки",
+    "internal_name": "Дитячі відбитки",
+    "product_count": 6,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-портативні-приставки",
+    "internal_name": "Портативні приставки",
+    "product_count": 6,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-велокарти",
+    "internal_name": "Велокарти",
+    "product_count": 6,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-електронні-скарбнички",
+    "internal_name": "Електронні скарбнички",
+    "product_count": 6,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-ігрові-набори-для-прибирання",
+    "internal_name": "Дитячі ігрові набори для прибирання",
+    "product_count": 6,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-надувні-іграшки-для-басейну-та-купання",
+    "internal_name": "Надувні іграшки для басейну та купання",
+    "product_count": 6,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-брендові-іграшки",
+    "internal_name": "Брендові іграшки",
+    "product_count": 6,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4633145",
+        "name": "Ялинкові іграшки",
+        "similarity": 0.75
+      },
+      {
+        "external_id": "4633105",
+        "name": "Новорічні іграшки",
+        "similarity": 0.7273
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дитячі-барабани",
+    "internal_name": "Дитячі барабани",
+    "product_count": 6,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4674492",
+        "name": "Дитячі матраци",
+        "similarity": 0.7586
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-дитячі-відбитки",
+    "internal_name": "Дитячі відбитки",
+    "product_count": 6,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4674217",
+        "name": "Дитячі гірки",
+        "similarity": 0.7407
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-велокарти",
+    "internal_name": "Велокарти",
+    "product_count": 6,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "3919396",
+        "name": "Велокамери",
+        "similarity": 0.8421
+      },
+      {
+        "external_id": "80087",
+        "name": "Відеокарти",
+        "similarity": 0.8421
+      },
+      {
+        "external_id": "269513",
+        "name": "Велоаксесуари",
+        "similarity": 0.7273
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-електронні-скарбнички",
+    "internal_name": "Електронні скарбнички",
+    "product_count": 6,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "80023",
+        "name": "Електронні книги",
+        "similarity": 0.8108
+      },
+      {
+        "external_id": "4627066",
+        "name": "Електронні сигарети",
+        "similarity": 0.75
+      },
+      {
+        "external_id": "4670736",
+        "name": "Електроскрипки",
+        "similarity": 0.7429
+      },
+      {
+        "external_id": "296534",
+        "name": "Електронні ударні",
+        "similarity": 0.7368
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-кільцекиди",
+    "internal_name": "Кільцекиди",
+    "product_count": 6,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-портативні-приставки",
+    "internal_name": "Портативні приставки",
+    "product_count": 6,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-ігрові-набори-для-прибирання",
+    "internal_name": "Дитячі ігрові набори для прибирання",
+    "product_count": 6,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-надувні-іграшки-для-басейну-та-купання",
+    "internal_name": "Надувні іграшки для басейну та купання",
+    "product_count": 6,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-пенали-шкільні",
+    "internal_name": "Пенали шкільні",
+    "product_count": 5,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-надувні-матраци",
+    "internal_name": "Надувні матраци",
+    "product_count": 5,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-будиночки-для-дитячого-майданчика",
+    "internal_name": "Будиночки для дитячого майданчика",
+    "product_count": 5,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-гітари",
+    "internal_name": "Дитячі гітари",
+    "product_count": 5,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-розвиваючі-килимки",
+    "internal_name": "Розвиваючі килимки",
+    "product_count": 5,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-іграшкові-кубики-пірамідки",
+    "internal_name": "Дерев'яні іграшкові кубики, пірамідки",
+    "product_count": 5,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-інтерактивні-килимки",
+    "internal_name": "Інтерактивні килимки",
+    "product_count": 5,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-іграшкові-автомати-на-пульках",
+    "internal_name": "Дитячі іграшкові автомати на пульках",
+    "product_count": 5,
+    "channel": "prom",
+    "tier": "D",
+    "reason": "no prom mapping rule",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-гітари",
+    "internal_name": "Дитячі гітари",
+    "product_count": 5,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4674217",
+        "name": "Дитячі гірки",
+        "similarity": 0.88
+      },
+      {
+        "external_id": "268764",
+        "name": "Дитячі ваги",
+        "similarity": 0.75
+      },
+      {
+        "external_id": "4265805",
+        "name": "Дитячі іграшки",
+        "similarity": 0.7407
+      },
+      {
+        "external_id": "4674492",
+        "name": "Дитячі матраци",
+        "similarity": 0.7407
+      },
+      {
+        "external_id": "4669759",
+        "name": "Дитячі шапки",
+        "similarity": 0.72
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-розвиваючі-килимки",
+    "internal_name": "Розвиваючі килимки",
+    "product_count": 5,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4674142",
+        "name": "Ігрові килимки",
+        "similarity": 0.75
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-інтерактивні-килимки",
+    "internal_name": "Інтерактивні килимки",
+    "product_count": 5,
+    "channel": "rozetka",
+    "tier": "C",
+    "reason": "multiple or medium fuzzy candidates",
+    "candidates": [
+      {
+        "external_id": "4658845",
+        "name": "Інтерактивні дошки",
+        "similarity": 0.7895
+      },
+      {
+        "external_id": "98159",
+        "name": "Інтерактивні іграшки",
+        "similarity": 0.75
+      },
+      {
+        "external_id": "4631805",
+        "name": "Антиковзні килимки",
+        "similarity": 0.7368
+      },
+      {
+        "external_id": "82618",
+        "name": "Туристичні килимки",
+        "similarity": 0.7368
+      }
+    ]
+  },
+  {
+    "internal_slug": "rt-пенали-шкільні",
+    "internal_name": "Пенали шкільні",
+    "product_count": 5,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-надувні-матраци",
+    "internal_name": "Надувні матраци",
+    "product_count": 5,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-будиночки-для-дитячого-майданчика",
+    "internal_name": "Будиночки для дитячого майданчика",
+    "product_count": 5,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дерев-яні-іграшкові-кубики-пірамідки",
+    "internal_name": "Дерев'яні іграшкові кубики, пірамідки",
+    "product_count": 5,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  },
+  {
+    "internal_slug": "rt-дитячі-іграшкові-автомати-на-пульках",
+    "internal_name": "Дитячі іграшкові автомати на пульках",
+    "product_count": 5,
+    "channel": "rozetka",
+    "tier": "D",
+    "reason": "no rozetka candidate >= 0.72",
+    "candidates": []
+  }
+]

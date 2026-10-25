@@ -1,0 +1,393 @@
+{
+  "supplier_code": "royaltoys",
+  "revision": "079_royaltoys_channel_mappings",
+  "rozetka_category_mappings": [
+    {
+      "internal_slug": "3d-pazly-rt",
+      "external_category_id": "102848",
+      "external_category_name": "Пазли",
+      "method": "semantic_puzzle_family",
+      "confidence": 0.95
+    },
+    {
+      "internal_slug": "rt-бізіборди",
+      "external_category_id": "4674139",
+      "external_category_name": "Бізіборди",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-дитячі-коляски",
+      "external_category_id": "100389",
+      "external_category_name": "Дитячі коляски",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-дитячий-посуд",
+      "external_category_id": "267134",
+      "external_category_name": "Дитячий посуд",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "kartyny-za-nomeramy",
+      "external_category_id": "4668751",
+      "external_category_name": "Картини за номерами",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-повітряні-кульки",
+      "external_category_id": "4671276",
+      "external_category_name": "Повітряні кульки",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-колекційні-іграшкові-моделі",
+      "external_category_id": "103338",
+      "external_category_name": "Колекційні модельки",
+      "method": "semantic_collectible_models",
+      "confidence": 0.95
+    },
+    {
+      "internal_slug": "almazna-mozaika-rt",
+      "external_category_id": "4631333",
+      "external_category_name": "Набори алмазної вишивки",
+      "method": "semantic_almaz_mosaic",
+      "confidence": 0.95
+    },
+    {
+      "internal_slug": "ihrashky-dlya-malyukiv",
+      "external_category_id": "100193",
+      "external_category_name": "Іграшки для малюків",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-декоративні-елементи",
+      "external_category_id": "4652429",
+      "external_category_name": "Декоративні елементи",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-лінійки",
+      "external_category_id": "3551911",
+      "external_category_name": "Лінійки",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "конструктори",
+      "external_category_id": "97420",
+      "external_category_name": "Дитячі конструктори",
+      "method": "semantic_constructors",
+      "confidence": 0.95
+    },
+    {
+      "internal_slug": "rt-клей",
+      "external_category_id": "4673728",
+      "external_category_name": "Клей",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "zoshyty",
+      "external_category_id": "2986072",
+      "external_category_name": "Зошити учнівські",
+      "method": "semantic_school_notebooks",
+      "confidence": 0.95
+    },
+    {
+      "internal_slug": "rt-олівці",
+      "external_category_id": "2560752",
+      "external_category_name": "Олівці",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-стрічки-для-рукоділля",
+      "external_category_id": "4649034",
+      "external_category_name": "Стрічки для рукоділля",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-скрапбукінг",
+      "external_category_id": "4632201",
+      "external_category_name": "Скрапбукінг і кардмейкінг",
+      "method": "semantic_scrapbooking",
+      "confidence": 0.95
+    },
+    {
+      "internal_slug": "настільні-ігри",
+      "external_category_id": "98280",
+      "external_category_name": "Настільні ігри",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-папки",
+      "external_category_id": "2581722",
+      "external_category_name": "Папки",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-трафарети",
+      "external_category_id": "4639840",
+      "external_category_name": "Трафарети",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-дитяча-безпека",
+      "external_category_id": "4650838",
+      "external_category_name": "Дитяча безпека",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-пляшечки",
+      "external_category_id": "266332",
+      "external_category_name": "Пляшечки",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-аксесуари-для-волосся",
+      "external_category_id": "4660517",
+      "external_category_name": "Аксесуари для волосся",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-скакалки",
+      "external_category_id": "4669261",
+      "external_category_name": "Скакалки",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "rt-пісочні-набори",
+      "external_category_id": "99674",
+      "external_category_name": "Ігрові набори",
+      "method": "semantic_sand_play_sets",
+      "confidence": 0.95
+    },
+    {
+      "internal_slug": "rt-ручки",
+      "external_category_id": "2560757",
+      "external_category_name": "Ручки",
+      "method": "exact_name",
+      "confidence": 1.0
+    },
+    {
+      "internal_slug": "ihrashkovi-fihurky-ta-kolektsiyni-ihrashky",
+      "external_category_id": "99253",
+      "external_category_name": "Ігрові фігурки",
+      "method": "semantic_figurines",
+      "confidence": 0.95
+    }
+  ],
+  "prom_category_mappings": [
+    {
+      "internal_slug": "3d-pazly-rt",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-бізіборди",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-дитячі-коляски",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-дитячий-посуд",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "kartyny-za-nomeramy",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-повітряні-кульки",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "aksesuary-dlya-knyh",
+      "external_category_id": "2020",
+      "external_category_name": "Книги",
+      "method": "prom_book_bucket",
+      "confidence": 0.85
+    },
+    {
+      "internal_slug": "rt-колекційні-іграшкові-моделі",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "almazna-mozaika-rt",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "ihrashky-dlya-malyukiv",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-декоративні-елементи",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-лінійки",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "dytiachi-knyhy",
+      "external_category_id": "2020",
+      "external_category_name": "Книги",
+      "method": "prom_book_bucket",
+      "confidence": 0.85
+    },
+    {
+      "internal_slug": "rt-клей",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "zoshyty",
+      "external_category_id": "2020",
+      "external_category_name": "Книги",
+      "method": "prom_book_bucket",
+      "confidence": 0.85
+    },
+    {
+      "internal_slug": "rt-олівці",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-стрічки-для-рукоділля",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-скрапбукінг",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "настільні-ігри",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-папки",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-трафарети",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-дитяча-безпека",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-пляшечки",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-аксесуари-для-волосся",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-скакалки",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-пісочні-набори",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "rt-ручки",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    },
+    {
+      "internal_slug": "ihrashkovi-fihurky-ta-kolektsiyni-ihrashky",
+      "external_category_id": "1011",
+      "external_category_name": "Дозвілля, навчання, розвиток",
+      "method": "prom_leisure_parent_bucket",
+      "confidence": 0.75
+    }
+  ]
+}

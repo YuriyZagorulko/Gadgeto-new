@@ -1,0 +1,286 @@
+{
+  "generated": "2026-10-25",
+  "supplier": "royaltoys",
+  "note": "Research on gadgeto DB (revision 077, migrations 079-084 not applied). Tier A auto-apply not recommended without business rules below.",
+  "categories": [
+    {
+      "internal_slug": "dytyachyy-transport",
+      "product_count": 367,
+      "sample_products": [
+        "RTOY-0136/02 Детский беговел Минибайк",
+        "RTOY-0138/510 Детский беговел байк ПОЛИЦИЯ",
+        "Детский электромобиль Bambi M 4791EBLR-1 BMW"
+      ],
+      "subtype_counts": {
+        "electric_ride": 227,
+        "scooter": 70,
+        "balance_bike": 34,
+        "bicycle": 32,
+        "moto_style": 2,
+        "ride_on_pedal": 2
+      },
+      "rozetka_candidates": [
+        {
+          "external_id": "4657424",
+          "name": "Електромобілі",
+          "sku_estimate": 227,
+          "confidence": "B",
+          "note": "Majority of SKUs; excludes scooters/bikes"
+        },
+        {
+          "external_id": "139406",
+          "name": "Дитячі самокати",
+          "sku_estimate": 70,
+          "confidence": "A",
+          "note": "Name match on самокат"
+        },
+        {
+          "external_id": "4674205",
+          "name": "Біговели",
+          "sku_estimate": 34,
+          "confidence": "A"
+        },
+        {
+          "external_id": "104132",
+          "name": "Дитячі велосипеди",
+          "sku_estimate": 32,
+          "confidence": "A"
+        },
+        {
+          "external_id": "4674199",
+          "name": "Толокари і чудомобілі",
+          "sku_estimate": 2,
+          "confidence": "B"
+        },
+        {
+          "external_id": "117025",
+          "name": "Аксесуари до дитячого транспорту",
+          "sku_estimate": 0,
+          "confidence": "D",
+          "note": "Not for vehicles themselves"
+        }
+      ],
+      "prom_candidates": [
+        {
+          "external_id": "1011",
+          "name": "Дозвілля, навчання, розвиток",
+          "confidence": "C",
+          "note": "Only coarse leaf in local Prom taxonomy (61 cats); no transport leaf"
+        }
+      ],
+      "recommendation": "Split internal category or per-product rules; do not map bucket to single Roz/Prom leaf.",
+      "question": "Approve split into child categories (електромобілі / самокати / біговели / велосипеди) or product-level classifier?"
+    },
+    {
+      "internal_slug": "rt-різні-вироби-своїми-руками",
+      "product_count": 266,
+      "sample_products": [
+        "Набор для творчества Strateg помпоны",
+        "Наборы для творчества (kit)"
+      ],
+      "composition": {
+        "creative_kits": 190,
+        "pompons": 16,
+        "embroidery": 12,
+        "applique": 9,
+        "other": 39
+      },
+      "rozetka_candidates": [
+        {
+          "external_id": "4671306",
+          "name": "Помпони",
+          "sku_estimate": 16,
+          "confidence": "A"
+        },
+        {
+          "external_id": "102912",
+          "name": "Дитяча творчість",
+          "sku_estimate": 190,
+          "confidence": "B",
+          "note": "Broad; many generic kits"
+        },
+        {
+          "external_id": "4632145",
+          "name": "Різні набори для дитячої творчості",
+          "sku_estimate": 190,
+          "confidence": "B"
+        },
+        {
+          "external_id": "1723657",
+          "name": "Хобі, рукоділля і творчість",
+          "sku_estimate": 39,
+          "confidence": "C"
+        }
+      ],
+      "prom_candidates": [
+        {
+          "external_id": "1011",
+          "name": "Дозвілля…",
+          "confidence": "C",
+          "note": "After Roz resolved per subtype"
+        }
+      ],
+      "recommendation": "Reclassify inbound into existing RT leaves (помпони → dedicated slug) before outbound; no single tier-A for whole bucket.",
+      "question": "Split supplier mapping into pompon / embroidery / generic craft subcategories?"
+    },
+    {
+      "internal_slug": "utsinka",
+      "product_count": 254,
+      "sample_products": [
+        "УЦЕНКА!!! Деревянная игрушка Рыбалка",
+        "УЦЕНКА!!! Кинетический песок KidSand"
+      ],
+      "rozetka_candidates": [],
+      "prom_candidates": [],
+      "recommendation": "Do not map utsinka as marketplace category. Export via primary product category + optional price/condition flag (not implemented).",
+      "confidence": "D",
+      "question": "Exclude utsinka from Roz/Prom export entirely, or map each SKU by inferred product type manually?"
+    },
+    {
+      "internal_slug": "rt-дитячі-розвиваючі-картки",
+      "product_count": 133,
+      "sample_products": [
+        "Детские развивающие карточки В саду и в огороде",
+        "ENGLISH ALPHABET в картинках"
+      ],
+      "rozetka_candidates": [
+        {
+          "external_id": "2460422",
+          "name": "Шкільне приладдя та творчість",
+          "confidence": "C"
+        },
+        {
+          "external_id": "4326572",
+          "name": "Книги",
+          "confidence": "C"
+        },
+        {
+          "external_id": "103303",
+          "name": "Розвивальні ігрові центри",
+          "confidence": "D",
+          "note": "Wrong product type"
+        }
+      ],
+      "prom_candidates": [
+        {
+          "external_id": "1011",
+          "confidence": "C"
+        },
+        {
+          "external_id": "2020",
+          "name": "Книги",
+          "confidence": "C"
+        }
+      ],
+      "recommendation": "Unmapped until Roz leaf for flash/learning cards confirmed with marketplace.",
+      "question": "Which Roz leaf should flash cards use — school supplies vs books?"
+    },
+    {
+      "internal_slug": "rt-різні-іграшки-для-вулиці",
+      "product_count": 120,
+      "composition": {
+        "flying_disc": 36,
+        "balls": 9,
+        "watering_cans": 6,
+        "other": 69
+      },
+      "rozetka_candidates": [
+        {
+          "external_id": "81202",
+          "name": "Активний відпочинок, туризм та хобі",
+          "confidence": "C"
+        },
+        {
+          "external_id": "753749",
+          "name": "Спортивні ігри",
+          "confidence": "C",
+          "note": "Frisbee subset only"
+        },
+        {
+          "external_id": "4265805",
+          "name": "Дитячі іграшки",
+          "confidence": "C",
+          "note": "Too broad"
+        }
+      ],
+      "recommendation": "Split by toy type (disc / ball / sandbox / other); no safe single leaf.",
+      "question": "Create RT subcategories for outdoor toys?"
+    },
+    {
+      "internal_slug": "rt-плакати-розклад-уроків",
+      "product_count": 119,
+      "sample_products": [
+        "Картонка-подсказка Алгебра 7-11 класс",
+        "Картонка-подсказка Математика 1-2 класс"
+      ],
+      "rozetka_candidates": [
+        {
+          "external_id": "2460422",
+          "name": "Шкільне приладдя та творчість",
+          "confidence": "B"
+        },
+        {
+          "external_id": "4643136",
+          "name": "Плакатні рамки",
+          "confidence": "D",
+          "note": "Frames only, not educational posters"
+        }
+      ],
+      "recommendation": "Likely 2460422 if business accepts school reference cards as stationery; verify with Roz cabinet.",
+      "question": "Confirm «Шкільне приладдя та творчість» (2460422) for reference cards?"
+    },
+    {
+      "internal_slug": "rt-іграшки-для-ванної-та-купання-малюків",
+      "product_count": 116,
+      "sample_products": [
+        "Пищалка Резиновое животное",
+        "Набор для ванной фигурки животных"
+      ],
+      "rozetka_candidates": [
+        {
+          "external_id": "4631200",
+          "name": "Іграшки для пляжу, пісочниці та ванної",
+          "confidence": "A"
+        },
+        {
+          "external_id": "3973660",
+          "name": "Купання та гігієна",
+          "confidence": "D",
+          "note": "Care products, not toys"
+        }
+      ],
+      "recommendation": "4631200 is strong candidate but needs your OK (tier B→A after confirm).",
+      "question": "Map all bath toys to 4631200?"
+    },
+    {
+      "internal_slug": "rt-соски-пустушки-прорізувачі",
+      "product_count": 110,
+      "sample_products": [
+        "Мягкая книжка-прорезыватель",
+        "Прорезыватель силиконовые бусы",
+        "Пустушки (if any)"
+      ],
+      "rozetka_candidates": [
+        {
+          "external_id": "266303",
+          "name": "Пустушки",
+          "confidence": "B",
+          "note": "Pacifiers only"
+        },
+        {
+          "external_id": "266309",
+          "name": "Соски для пляшечок",
+          "confidence": "D"
+        },
+        {
+          "external_id": "103323",
+          "name": "Брязкальця та гризунці",
+          "confidence": "B",
+          "note": "Teethers/rattles subset"
+        }
+      ],
+      "recommendation": "Mixed bucket: teether vs pacifier vs cloth book — split or multi-mapping impossible at category level.",
+      "question": "Split into прорізувачі / пустушки / книжки-гризунки?"
+    }
+  ]
+}

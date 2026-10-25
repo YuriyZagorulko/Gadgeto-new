@@ -1,0 +1,15 @@
+{
+  "supplier_code": "royaltoys",
+  "revision": "085_royaltoys_bath_toys_rozetka",
+  "rozetka_category_mappings": [
+    {
+      "internal_slug": "rt-іграшки-для-ванної-та-купання-малюків",
+      "external_category_id": "4631200",
+      "external_category_name": "Іграшки для пляжу, пісочниці та ванної",
+      "method": "confirmed_bath_beach_sand_toys",
+      "confidence": 0.98,
+      "tier": "A"
+    }
+  ],
+  "prom_category_mappings": []
+}

@@ -1,0 +1,21 @@
+{
+  "supplier": "royaltoys",
+  "products_active": 17840,
+  "rozetka": {
+    "ready": 2331,
+    "not_ready": 15509,
+    "issue_codes": {
+      "ROZETKA_CATEGORY_INVALID": 15096,
+      "ROZETKA_PARAMS_EMPTY": 14118,
+      "ROZETKA_PAYLOAD_ERROR": 13556,
+      "ROZETKA_CATEGORY_NOT_LEAF": 350
+    }
+  },
+  "prom": {
+    "ready": 0,
+    "not_ready": 17840,
+    "issue_codes": {
+      "PROM_NOT_CONFIGURED": 17840
+    }
+  }
+}

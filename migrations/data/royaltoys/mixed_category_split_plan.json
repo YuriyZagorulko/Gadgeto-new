@@ -1,0 +1,70 @@
+{
+  "supplier": "royaltoys",
+  "purpose": "classification_plan_no_auto_migration",
+  "categories": {
+    "dytyachyy-transport": {
+      "product_count": 367,
+      "rules": [
+        {
+          "match": "електромобілі/баггі/квадро",
+          "rozetka_external_id": "4657424",
+          "estimate": 227
+        },
+        {
+          "match": "самокат",
+          "rozetka_external_id": "139406",
+          "estimate": 76
+        },
+        {
+          "match": "беговел/біговел",
+          "rozetka_external_id": "4674205",
+          "estimate": 28
+        },
+        {
+          "match": "велосипед",
+          "rozetka_external_id": "104132",
+          "estimate": 32
+        },
+        {
+          "match": "толокар/каталка",
+          "rozetka_external_id": "4674199",
+          "estimate": 2
+        },
+        {
+          "match": "unclassified",
+          "estimate": 2
+        }
+      ],
+      "note": "Requires product-level or new internal subcategories; do not map parent slug."
+    },
+    "rt-різні-вироби-своїми-руками": {
+      "product_count": 266,
+      "subtype_counts": {
+        "pompons": 16,
+        "applique": 9,
+        "other": 39,
+        "craft_kit": 190,
+        "embroidery": 12
+      },
+      "note": "Split inbound mapping from RT supplier categories into existing RT leaves (pompons, craft kits, etc.)"
+    },
+    "rt-різні-іграшки-для-вулиці": {
+      "product_count": 120,
+      "subtype_counts": {
+        "other": 69,
+        "watering_can": 6,
+        "flying_disc": 36,
+        "ball": 9
+      },
+      "note": "Proposed rules by product title; verify Roz leaves per subtype before migration."
+    },
+    "rt-соски-пустушки-прорізувачі": {
+      "product_count": 110,
+      "subtype_counts": {
+        "teether": 76,
+        "other": 34
+      },
+      "note": "Split internal category or product-level classifier; mixed bucket unsafe as single Roz leaf."
+    }
+  }
+}

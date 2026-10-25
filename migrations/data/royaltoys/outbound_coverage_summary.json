@@ -1,0 +1,18 @@
+{
+  "supplier": "royaltoys",
+  "categories_with_products": 230,
+  "product_instances": 17840,
+  "tier_a_roz_new_in_083": 21,
+  "tier_a_prom_new_in_083": 26,
+  "dispute_rows": 345,
+  "product_count_by_bucket": {
+    "roz_already": 9990,
+    "prom_existing": 9115,
+    "roz_D": 4472,
+    "prom_D": 5871,
+    "prom_A": 2854,
+    "roz_A_new": 1901,
+    "roz_C": 1470,
+    "roz_B": 7
+  }
+}

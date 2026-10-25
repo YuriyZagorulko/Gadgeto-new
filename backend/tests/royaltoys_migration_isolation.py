@@ -21,6 +21,14 @@ _SUPP_076 = json.loads(
 PACKAGING_ATTR_SLUGS: tuple[str, ...] = tuple(
     row["slug"] for row in _SUPP_076["new_attributes"]
 )
+_RT_LEAF_SLUGS: tuple[str, ...] = tuple(
+    row["slug"]
+    for row in json.loads(
+        (_REPO / "migrations" / "data" / "royaltoys" / "new_categories.json").read_text(
+            encoding="utf-8"
+        )
+    )
+) + ("utsinka",)
 
 
 def _royaltoys_supplier_id(conn) -> int | None:
@@ -91,7 +99,37 @@ def scrub_royaltoys_076_packaging_attributes(conn) -> None:
         conn.execute(sa.text("DELETE FROM attributes WHERE id = :aid"), {"aid": aid})
 
 
+def scrub_royaltoys_079_channel_mappings(conn) -> None:
+    """Remove outbound category rows from migration 079 (committed on gadgeto_test)."""
+    conn.execute(
+        sa.text(
+            "DELETE FROM channel_category_mappings WHERE source IN "
+            "('rt079_cat', 'rt081_cat', 'rt083_cat', 'rt083_fix', 'rt085_cat')"
+        )
+    )
+
+
+def scrub_royaltoys_074_leaf_channel_mappings(conn) -> None:
+    """Drop marketplace category mappings on RT leaf slugs so 074 downgrade can delete them."""
+    conn.execute(
+        sa.text(
+            "DELETE FROM channel_category_mappings ccm "
+            "USING categories c "
+            "WHERE c.id = ccm.internal_category_id AND c.slug = ANY(:slugs)"
+        ),
+        {"slugs": list(_RT_LEAF_SLUGS)},
+    )
+
+
+def scrub_royaltoys_080_channel_mappings(conn) -> None:
+    conn.execute(sa.text("DELETE FROM channel_value_mappings WHERE source = 'rt080_val'"))
+    conn.execute(sa.text("DELETE FROM channel_attribute_mappings WHERE source = 'rt080_attr'"))
+
+
 def prepare_royaltoys_migration_test_state(conn) -> None:
     """Baseline for APPLY_074/076 tests: empty inbound mappings, no 076 packaging attrs."""
+    scrub_royaltoys_080_channel_mappings(conn)
+    scrub_royaltoys_079_channel_mappings(conn)
+    scrub_royaltoys_074_leaf_channel_mappings(conn)
     scrub_royaltoys_inbound_mappings(conn)
     scrub_royaltoys_076_packaging_attributes(conn)

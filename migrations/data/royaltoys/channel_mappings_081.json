@@ -1,0 +1,47 @@
+{
+  "supplier_code": "royaltoys",
+  "revision": "081_royaltoys_channel_mappings_supplement",
+  "rozetka_category_mappings": [
+    {
+      "internal_slug": "dytiachi-knyhy",
+      "external_category_id": "4326572",
+      "external_category_name": "Книги",
+      "method": "semantic_children_books_broad",
+      "confidence": 0.95,
+      "tier": "A"
+    },
+    {
+      "internal_slug": "rt-тимчасові-татуювання",
+      "external_category_id": "4632124",
+      "external_category_name": "Наклейки, стикери, тату",
+      "method": "semantic_temp_tattoo_stickers",
+      "confidence": 0.95,
+      "tier": "A"
+    },
+    {
+      "internal_slug": "rt-дерев-яна-зброя",
+      "external_category_id": "104013",
+      "external_category_name": "Іграшкова зброя",
+      "method": "semantic_toy_weapons",
+      "confidence": 0.95,
+      "tier": "A"
+    },
+    {
+      "internal_slug": "rt-художня-творчість",
+      "external_category_id": "102912",
+      "external_category_name": "Дитяча творчість",
+      "method": "semantic_child_art",
+      "confidence": 0.95,
+      "tier": "A"
+    },
+    {
+      "internal_slug": "rt-фетр-фоаміран-гофропапір",
+      "external_category_id": "4644248",
+      "external_category_name": "Фоаміран",
+      "method": "semantic_foamiran_primary",
+      "confidence": 0.95,
+      "tier": "A"
+    }
+  ],
+  "prom_category_mappings": []
+}
