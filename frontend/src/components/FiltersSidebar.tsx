@@ -4,6 +4,8 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { kopToUah, uahToKop } from '@/lib/catalogParams';
+import { useCatalogLoadingStore } from '@/lib/catalogLoadingStore';
+import { startNavigationProgress } from '@/lib/navigationProgressStore';
 import {
   hasNavigableCategoryDescendant,
   isNavigableCategory,
@@ -169,12 +171,16 @@ export default function FiltersSidebar({
   const [priceFrom, setPriceFrom] = useState(() => kopToUah(num(params.price_min)));
   const [priceTo, setPriceTo] = useState(() => kopToUah(num(params.price_max)));
 
+  const startNavigation = useCatalogLoadingStore((s) => s.startNavigation);
+
   /** Clones current params, applies mutations, resets page, navigates. */
   const navigate = (mutate: (sp: URLSearchParams) => void) => {
     const sp = new URLSearchParams(params);
     mutate(sp);
     sp.delete('page');
     const qs = sp.toString();
+    startNavigation();
+    startNavigationProgress();
     router.push(qs ? `${basePath}?${qs}` : basePath, { scroll: false });
   };
 
@@ -222,6 +228,8 @@ export default function FiltersSidebar({
       const sp = new URLSearchParams();
       if (params.q) sp.set('q', params.q);
       const qs = sp.toString();
+      startNavigation();
+      startNavigationProgress();
       router.push("/catalog/" + encodeURIComponent(slug) + (qs ? '?' + qs : ''), { scroll: false });
     }
   };
@@ -230,6 +238,8 @@ export default function FiltersSidebar({
     if (categoryMode === 'param') {
       navigate((sp) => sp.delete('category'));
     } else {
+      startNavigation();
+      startNavigationProgress();
       router.push('/catalog', { scroll: false });
     }
   };

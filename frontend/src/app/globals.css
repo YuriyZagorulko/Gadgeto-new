@@ -72,3 +72,37 @@
     animation: none;
   }
 }
+
+/* Global route navigation progress (top bar) */
+.navigation-progress-bar-active {
+  animation: navigation-progress-indeterminate 1.1s ease-in-out infinite;
+  background: linear-gradient(
+    90deg,
+    #2563eb 0%,
+    #3b82f6 35%,
+    #93c5fd 50%,
+    #3b82f6 65%,
+    #2563eb 100%
+  );
+  background-size: 200% 100%;
+}
+@keyframes navigation-progress-indeterminate {
+  0% {
+    transform: scaleX(0.15) translateX(-30%);
+    background-position: 0% 50%;
+  }
+  50% {
+    transform: scaleX(0.65) translateX(10%);
+    background-position: 100% 50%;
+  }
+  100% {
+    transform: scaleX(0.15) translateX(120%);
+    background-position: 0% 50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navigation-progress-bar-active {
+    animation: none;
+    transform: scaleX(1);
+  }
+}

@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import CatalogResultsPanel from '@/components/CatalogResultsPanel';
 import { hasLocale } from 'next-intl';
 import { notFound } from 'next/navigation';
 import { routing } from '@/i18n/routing';
@@ -97,9 +98,9 @@ export default async function SearchPage({
 
   const t = await getTranslations('search');
   const tProducts = await getTranslations('products');
-
   const basePath = '/search';
   const pageParams = rawParamsRecord(sp);
+  const listingContentKey = new URLSearchParams(pageParams).toString();
   const total = products.total ?? products.items?.length ?? 0;
   const totalPages = products.total_pages ?? Math.max(1, Math.ceil(total / PAGE_SIZE));
   const bare = !query.q && !query.category && !query.brand && query.attrs.length === 0 &&
@@ -134,7 +135,7 @@ export default async function SearchPage({
           />
         </div>
 
-        <div className="flex-1 min-w-0">
+        <CatalogResultsPanel contentKey={listingContentKey}>
           {bare ? (
             <p className="text-gray-500 mt-4">{t('entryPrompt')}</p>
           ) : (products.items || []).length > 0 ? (
@@ -155,7 +156,7 @@ export default async function SearchPage({
           ) : (
             <p className="text-gray-500 mt-4">{t('noResults')}</p>
           )}
-        </div>
+        </CatalogResultsPanel>
       </div>
     </div>
   );

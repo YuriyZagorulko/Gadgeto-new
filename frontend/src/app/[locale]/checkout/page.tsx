@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import Overlay from '@/components/ui/Overlay';
 import { useRouter } from '@/i18n/navigation';
 import { formatPrice } from '@/lib/format';
 import { useCartStore, useCartTotalItems, useCartSubtotal } from '@/lib/cart-store';
@@ -24,6 +25,7 @@ const LIQPAY_CHECKOUT_URL = 'https://www.liqpay.ua/api/3/checkout';
 
 export default function CheckoutPage() {
   const t = useTranslations('checkout');
+  const tCommon = useTranslations('common');
   const locale = useLocale();
   const router = useRouter();
   const items = useCartStore((s) => s.items);
@@ -278,7 +280,8 @@ export default function CheckoutPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold mb-6">{t('title')}</h1>
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <form onSubmit={handleSubmit} className="relative grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <Overlay isOpen={submitting} text={tCommon('loading')} variant="scoped" className="rounded-lg" />
         {/* Left column: customer info + delivery */}
         <div className="lg:col-span-2 space-y-6">
           {error && <div className="bg-red-100 text-red-700 p-3 rounded text-sm">{error}</div>}

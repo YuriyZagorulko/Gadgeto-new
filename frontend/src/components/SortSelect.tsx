@@ -2,6 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import Loader from '@/components/ui/Loader';
+import { useCatalogLoadingStore } from '@/lib/catalogLoadingStore';
+import { startNavigationProgress } from '@/lib/navigationProgressStore';
 
 /**
  * Catalog sorting select. URL-driven: sets/replaces `sort`, resets `page`,
@@ -18,6 +21,8 @@ export default function SortSelect({
 }) {
   const t = useTranslations('filters');
   const router = useRouter();
+  const isLoading = useCatalogLoadingStore((s) => s.pending);
+  const startNavigation = useCatalogLoadingStore((s) => s.startNavigation);
 
   const options: [string, string][] = [
     ['', t('sortDefault')],
@@ -33,12 +38,15 @@ export default function SortSelect({
       <select
         className="input-field w-auto py-1.5"
         value={value}
+        disabled={isLoading}
         onChange={(e) => {
           const sp = new URLSearchParams(params);
           if (e.target.value) sp.set('sort', e.target.value);
           else sp.delete('sort');
           sp.delete('page');
           const qs = sp.toString();
+          startNavigation();
+          startNavigationProgress();
           router.push(qs ? `${basePath}?${qs}` : basePath, { scroll: false });
         }}
       >
@@ -48,6 +56,7 @@ export default function SortSelect({
           </option>
         ))}
       </select>
+      {isLoading && <Loader size="sm" inline ariaLabel={t('sort')} />}
     </label>
   );
 }

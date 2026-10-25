@@ -4,6 +4,8 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import PriceDisplay from '@/components/PriceDisplay';
 import { ProductImageView } from '@/components/ProductImage';
+import Loader from '@/components/ui/Loader';
+import { useCatalogLoadingStore } from '@/lib/catalogLoadingStore';
 
 interface Suggestion {
   id: number;
@@ -75,6 +77,7 @@ export default function SearchBox({
 }: SearchBoxProps) {
   const t = useTranslations('search');
   const router = useRouter();
+  const startCatalogNavigation = useCatalogLoadingStore((s) => s.startNavigation);
 
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<Suggestion[]>([]);
@@ -86,6 +89,8 @@ export default function SearchBox({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fetchAbortRef = useRef<AbortController | null>(null);
+  const fetchGenerationRef = useRef(0);
   const activeRef = useRef(-1);
   activeRef.current = active;
 
@@ -111,6 +116,7 @@ export default function SearchBox({
     refreshHistory();
     // Navigate using i18n router, with a hard-nav fallback
     const url = `/search?q=${encodeURIComponent(q)}`;
+    startCatalogNavigation();
     try {
       router.push(url);
     } catch {
@@ -135,6 +141,7 @@ export default function SearchBox({
   const fetchSuggestions = (raw: string) => {
     const q = raw.trim();
     if (q.length < MIN_QUERY_LENGTH) {
+      fetchAbortRef.current?.abort();
       setItems([]);
       setLoading(false);
       if (history.length > 0) {
@@ -144,19 +151,29 @@ export default function SearchBox({
       }
       return;
     }
+    fetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
+    const generation = ++fetchGenerationRef.current;
+
     setLoading(true);
     setError(false);
-    fetch(`/api/search?q=${encodeURIComponent(q)}&page=1&page_size=${SUGGESTION_LIMIT}`)
+    fetch(`/api/search?q=${encodeURIComponent(q)}&page=1&page_size=${SUGGESTION_LIMIT}`, {
+      signal: controller.signal,
+    })
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
       .then((d) => {
+        if (generation !== fetchGenerationRef.current) return;
         setItems(d?.items || []);
         setLoading(false);
         setOpen(true);
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (generation !== fetchGenerationRef.current) return;
         setError(true);
         setItems([]);
         setLoading(false);
@@ -197,6 +214,7 @@ export default function SearchBox({
   useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      fetchAbortRef.current?.abort();
     };
   }, []);
 
@@ -345,7 +363,9 @@ export default function SearchBox({
             )}
 
             {loading ? (
-              <div className="px-3 py-2 text-sm text-gray-500">{t('loading')}</div>
+              <div className="px-3 py-2 text-sm text-gray-500 flex items-center gap-2">
+                <Loader size="sm" inline text={t('loading')} />
+              </div>
             ) : error ? (
               <div className="px-3 py-2 text-sm text-gray-500">{t('error')}</div>
             ) : hasSuggestions ? (

@@ -93,6 +93,7 @@
     "notFound": "Категорію не знайдено",
     "noFilters": "Фільтри не налаштовано",
     "noProducts": "У цій категорії немає товарів.",
+    "loadingProducts": "Завантажуємо товари…",
     "metaTitle": "Каталог",
     "homeBreadcrumb": "Головна",
     "aboutCategory": "Про категорію",
@@ -196,7 +197,8 @@
     "items": "товар(и)",
     "totalLabel": "Сума:",
     "decreaseQty": "Зменшити кількість",
-    "increaseQty": "Збільшити кількість"
+    "increaseQty": "Збільшити кількість",
+    "syncing": "Оновлюємо кошик…"
   },
   "checkout": {
     "title": "Оформлення замовлення",

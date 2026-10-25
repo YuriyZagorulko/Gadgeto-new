@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import Overlay from '@/components/ui/Overlay';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { formatPrice } from '@/lib/format';
-import { useCartStore, useCartTotalItems, useCartSubtotal } from '@/lib/cart-store';
+import { useCartStore, useCartSyncing, useCartTotalItems, useCartSubtotal } from '@/lib/cart-store';
 import { ProductImageView } from '@/components/ProductImage';
 
 interface CartModalProps {
@@ -23,6 +24,7 @@ export default function CartModal({ open, onClose }: CartModalProps) {
   const removeItem = useCartStore((s) => s.removeItem);
   const totalItems = useCartTotalItems();
   const subtotal = useCartSubtotal();
+  const syncing = useCartSyncing();
 
   // Close on Escape
   useEffect(() => {
@@ -84,7 +86,8 @@ export default function CartModal({ open, onClose }: CartModalProps) {
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="relative flex-1 overflow-y-auto px-5 py-4">
+          <Overlay isOpen={syncing} text={t('syncing')} variant="scoped" className="z-10" />
           {items.length === 0 ? (
             <div className="text-center py-12">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mx-auto text-gray-300 mb-4" viewBox="0 0 20 20" fill="currentColor">
@@ -134,7 +137,8 @@ export default function CartModal({ open, onClose }: CartModalProps) {
                     <div className="flex items-center border border-gray-200 rounded-md">
                       <button
                         onClick={() => updateQuantity(item.product_id, item.qty - 1)}
-                        className="px-2 py-1 text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition rounded-l-md"
+                        disabled={syncing}
+                        className="px-2 py-1 text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition rounded-l-md disabled:opacity-50 disabled:cursor-not-allowed"
                         aria-label={t('decreaseQty')}
                       >
                         −
@@ -144,7 +148,8 @@ export default function CartModal({ open, onClose }: CartModalProps) {
                       </span>
                       <button
                         onClick={() => updateQuantity(item.product_id, item.qty + 1)}
-                        className="px-2 py-1 text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition rounded-r-md"
+                        disabled={syncing}
+                        className="px-2 py-1 text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition rounded-r-md disabled:opacity-50 disabled:cursor-not-allowed"
                         aria-label={t('increaseQty')}
                       >
                         +
@@ -152,7 +157,8 @@ export default function CartModal({ open, onClose }: CartModalProps) {
                     </div>
                     <button
                       onClick={() => removeItem(item.product_id)}
-                      className="text-xs text-red-500 hover:text-red-700 transition"
+                      disabled={syncing}
+                      className="text-xs text-red-500 hover:text-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {t('remove')}
                     </button>

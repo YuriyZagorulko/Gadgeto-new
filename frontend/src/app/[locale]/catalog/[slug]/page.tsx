@@ -14,6 +14,7 @@ import {
   type CatalogQuery,
   type RawParams,
 } from '@/lib/catalogParams';
+import CatalogResultsPanel from '@/components/CatalogResultsPanel';
 import {
   fetchCategoryBySlug,
   type BreadcrumbNode,
@@ -246,6 +247,7 @@ export default async function CatalogSlugPage({
 
   const basePath = `/catalog/${slug}`;
   const pageParams = rawParamsRecord(sp);
+  const listingContentKey = `${slug}?${new URLSearchParams(pageParams).toString()}`;
 
   // ── Breadcrumbs ───────────────────────────────────────────────────────────
   // Trail: Головна → Каталог → …ancestors… → current category.
@@ -332,7 +334,7 @@ export default async function CatalogSlugPage({
           />
         </div>
 
-        <div className="flex-1 min-w-0">
+        <CatalogResultsPanel contentKey={listingContentKey}>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h1 className="text-2xl font-bold">{category.name}</h1>
             <div className="flex items-center gap-4">
@@ -357,7 +359,7 @@ export default async function CatalogSlugPage({
             page={query.page}
             totalPages={totalPages}
           />
-        </div>
+        </CatalogResultsPanel>
       </div>
 
       {/*

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import Loader from '@/components/ui/Loader';
 import { useCartStore, useIsInCart, useCartSyncing, useCartInitialized } from '@/lib/cart-store';
 
 interface AddToCartButtonProps {
@@ -69,10 +70,7 @@ export default function AddToCartButton({ product, className = '', compact = fal
           className={`p-2 rounded-lg bg-gray-200 text-gray-400 cursor-wait ${className}`}
           aria-label={t('loading')}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+          <Loader size="sm" inline />
         </button>
       );
     }
@@ -81,11 +79,7 @@ export default function AddToCartButton({ product, className = '', compact = fal
         disabled
         className={`w-full text-lg py-3 rounded-lg font-medium bg-gray-200 text-gray-400 cursor-wait flex items-center justify-center gap-2 ${className}`}
       >
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-        </svg>
-        {t('loading')}
+        <Loader size="md" text={t('loading')} inline />
       </button>
     );
   }

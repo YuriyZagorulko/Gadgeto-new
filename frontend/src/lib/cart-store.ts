@@ -114,7 +114,7 @@ export const useCartStore = create<CartState>()(
           qty: 1,
           stock_status: product.stock_status || 'in_stock',
         };
-        set({ items: [...items, newItem], error: null });
+        set({ items: [...items, newItem], error: null, syncing: true });
 
         try {
           await apiCart('/items', {
@@ -127,9 +127,11 @@ export const useCartStore = create<CartState>()(
             quantity: 1, sku: product.sku,
           });
         } catch (e: any) {
-          set({ error: e.message, items: items.filter((i) => i.product_id !== product.id) });
+          set({ error: e.message, items: items.filter((i) => i.product_id !== product.id), syncing: false });
+          return;
         }
 
+        set({ syncing: false });
         // Open cart modal after successful add
         get().openCartModal();
       },
@@ -142,7 +144,7 @@ export const useCartStore = create<CartState>()(
         const updated = items.map((i) =>
           i.product_id === productId ? { ...i, qty } : i,
         );
-        set({ items: updated, error: null });
+        set({ items: updated, error: null, syncing: true });
         try {
           if (item.id > 0) {
             await apiCart(`/items/${item.id}`, {
@@ -157,7 +159,7 @@ export const useCartStore = create<CartState>()(
           }
           await get().refreshFromAPI();
         } catch (e: any) {
-          set({ error: e.message, items });
+          set({ error: e.message, items, syncing: false });
         }
       },
 
@@ -165,7 +167,7 @@ export const useCartStore = create<CartState>()(
         const { items } = get();
         const item = items.find((i) => i.product_id === productId);
         if (!item) return;
-        set({ items: items.filter((i) => i.product_id !== productId), error: null });
+        set({ items: items.filter((i) => i.product_id !== productId), error: null, syncing: true });
         trackRemoveFromCart({
           id: item.product_id, name: item.name, price: item.price,
           quantity: item.qty, sku: item.sku,
@@ -175,8 +177,10 @@ export const useCartStore = create<CartState>()(
             await apiCart(`/items/${item.id}`, { method: 'DELETE' });
           }
         } catch (e: any) {
-          set({ error: e.message, items });
+          set({ error: e.message, items, syncing: false });
+          return;
         }
+        set({ syncing: false });
       },
 
       clearCart: async () => {

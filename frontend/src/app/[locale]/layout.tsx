@@ -9,6 +9,7 @@ import Footer from '@/components/Footer';
 import GtmProvider from '@/components/GtmProvider';
 import GtmNoscript from '@/components/GtmNoscript';
 import ConsentBanner from '@/components/ConsentBanner';
+import NavigationProgress from '@/components/NavigationProgress';
 import {Suspense} from 'react';
 import Script from 'next/script';
 import {SITE_URL} from '@/lib/site';
@@ -92,6 +93,9 @@ export default async function LocaleLayout({
         <Script id="consent-default" strategy="beforeInteractive" dangerouslySetInnerHTML={{__html: CONSENT_DEFAULT_SNIPPET}} />
         {GTM_ID ? <GtmNoscript /> : null}
         <NextIntlClientProvider>
+          <Suspense fallback={null}>
+            <NavigationProgress />
+          </Suspense>
           <Suspense fallback={null}>
             <GtmProvider />
           </Suspense>

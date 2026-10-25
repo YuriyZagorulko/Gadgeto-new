@@ -1,7 +1,11 @@
+'use client';
+
 import { Link } from '@/i18n/navigation';
+import { useCatalogLoadingStore } from '@/lib/catalogLoadingStore';
+import { startNavigationProgress } from '@/lib/navigationProgressStore';
 
 /**
- * Server-rendered pagination for catalog/search listings.
+ * Pagination for catalog/search listings.
  * Builds hrefs from the current single-value params, replacing only `page`,
  * so every active filter survives navigation.
  */
@@ -16,6 +20,9 @@ export default function CatalogPagination({
   page: number;
   totalPages: number;
 }) {
+  const startNavigation = useCatalogLoadingStore((s) => s.startNavigation);
+  const pending = useCatalogLoadingStore((s) => s.pending);
+
   if (totalPages <= 1) return null;
 
   const href = (p: number) => {
@@ -24,6 +31,15 @@ export default function CatalogPagination({
     else sp.delete('page');
     const qs = sp.toString();
     return qs ? `${basePath}?${qs}` : basePath;
+  };
+
+  const onNavigate = (e: React.MouseEvent, targetPage: number) => {
+    if (pending && targetPage === page) {
+      e.preventDefault();
+      return;
+    }
+    startNavigation();
+    startNavigationProgress();
   };
 
   // Window of page numbers around the current page (max 5, plus edges).
@@ -39,29 +55,55 @@ export default function CatalogPagination({
       : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50');
 
   return (
-    <nav className="mt-6 flex flex-wrap items-center justify-center gap-1.5">
+    <nav className="mt-6 flex flex-wrap items-center justify-center gap-1.5" aria-busy={pending}>
       {page > 1 && (
-        <Link href={href(page - 1)} className={cls(false)} scroll={false}>
+        <Link
+          href={href(page - 1)}
+          className={cls(false)}
+          scroll={false}
+          onClick={(e) => onNavigate(e, page - 1)}
+        >
           ←
         </Link>
       )}
-      <Link href={href(1)} className={cls(page === 1)} scroll={false}>
+      <Link
+        href={href(1)}
+        className={cls(page === 1)}
+        scroll={false}
+        onClick={(e) => onNavigate(e, 1)}
+      >
         1
       </Link>
       {lo > 2 && <span className="px-1 text-gray-400">…</span>}
       {window_.map((p) => (
-        <Link key={p} href={href(p)} className={cls(p === page)} scroll={false}>
+        <Link
+          key={p}
+          href={href(p)}
+          className={cls(p === page)}
+          scroll={false}
+          onClick={(e) => onNavigate(e, p)}
+        >
           {p}
         </Link>
       ))}
       {hi < totalPages - 1 && <span className="px-1 text-gray-400">…</span>}
       {totalPages > 1 && (
-        <Link href={href(totalPages)} className={cls(page === totalPages)} scroll={false}>
+        <Link
+          href={href(totalPages)}
+          className={cls(page === totalPages)}
+          scroll={false}
+          onClick={(e) => onNavigate(e, totalPages)}
+        >
           {totalPages}
         </Link>
       )}
       {page < totalPages && (
-        <Link href={href(page + 1)} className={cls(false)} scroll={false}>
+        <Link
+          href={href(page + 1)}
+          className={cls(false)}
+          scroll={false}
+          onClick={(e) => onNavigate(e, page + 1)}
+        >
           →
         </Link>
       )}
