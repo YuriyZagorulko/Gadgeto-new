@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app.cli import release_gate_enter_migrate, release_gate_wait_for_idle
 from app.deploy import coordination, pipeline_guard, recovery
 from app.tasks import state
 
@@ -127,3 +128,73 @@ class TestRecovery:
         cur.rowcount = 1
         assert recovery.mark_run_interrupted(5, "test") is True
         mock_lock_cls.return_value.release.assert_called_once_with("tok")
+
+
+class TestProtectedPipelineIdle:
+    @patch("app.deploy.coordination.is_protected_pipeline_active")
+    def test_wait_succeeds_when_pipeline_finishes(self, mock_active):
+        mock_active.side_effect = [True, True, False]
+        with patch("time.sleep", return_value=None):
+            ok, msg = coordination.wait_for_protected_pipeline_idle(60, 1)
+        assert ok is True
+        assert msg == "idle"
+
+    @patch("app.deploy.coordination.is_protected_pipeline_active", return_value=True)
+    def test_wait_times_out_while_pipeline_still_running(self, _active):
+        with patch("time.sleep", return_value=None), patch(
+            "time.time",
+            side_effect=[0, 0, 100],
+        ):
+            ok, msg = coordination.wait_for_protected_pipeline_idle(30, 1)
+        assert ok is False
+        assert "timeout" in msg
+
+    @patch("app.tasks.state.get_running_catalog_run")
+    def test_stale_heartbeat_still_counts_as_active(self, mock_run):
+        mock_run.return_value = {
+            "id": 1,
+            "status": state.RUN_RUNNING,
+            "heartbeat_at": None,
+        }
+        assert coordination.is_protected_pipeline_active() is True
+
+
+class TestReleaseGateCli:
+    @patch("app.deploy.coordination.enter_migrating", return_value=(True, "migrating"))
+    @patch("app.deploy.coordination.wait_for_protected_pipeline_idle", return_value=(True, "idle"))
+    def test_enter_migrate_waits_then_enters(self, _wait, _enter):
+        assert release_gate_enter_migrate("tok") == 0
+
+    @patch("app.deploy.recovery.reconcile_stale_running_runs")
+    @patch("app.deploy.coordination.wait_for_protected_pipeline_idle", return_value=(True, "idle"))
+    @patch("app.deploy.coordination.enter_migrating", return_value=(True, "migrating"))
+    def test_enter_migrate_does_not_reconcile_stale(self, _enter, _wait, mock_reconcile):
+        release_gate_enter_migrate("tok")
+        mock_reconcile.assert_not_called()
+
+    @patch("app.deploy.coordination.enter_migrating")
+    @patch(
+        "app.deploy.coordination.wait_for_protected_pipeline_idle",
+        return_value=(False, "timeout after 10s"),
+    )
+    def test_enter_migrate_fails_on_wait_timeout(self, _wait, mock_enter):
+        assert release_gate_enter_migrate("tok") == 2
+        mock_enter.assert_not_called()
+
+    @patch("app.deploy.coordination.wait_for_protected_pipeline_idle", return_value=(True, "idle"))
+    def test_wait_for_idle_cli_success(self, _wait):
+        assert release_gate_wait_for_idle(10) == 0
+
+
+class TestAbortRelease:
+    @patch("app.deploy.coordination._conn")
+    def test_abort_release_sets_idle(self, mock_conn_fn):
+        conn = MagicMock()
+        mock_conn_fn.return_value = conn
+        cur = MagicMock()
+        conn.cursor.return_value = cur
+        coordination.abort_release("migrate_gate_blocked")
+        cur.execute.assert_called_once()
+        args = cur.execute.call_args[0]
+        assert coordination.PHASE_IDLE in args[1]
+        conn.commit.assert_called_once()

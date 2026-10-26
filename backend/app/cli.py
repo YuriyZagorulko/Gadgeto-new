@@ -195,40 +195,46 @@ def release_gate_arm(token: str | None = None, reason: str | None = None) -> int
 
 
 def release_gate_wait_for_idle(timeout_sec: int | None = None) -> int:
-    import time
-
     from app.core.config import settings
-    from app.deploy.coordination import get_deploy_state, is_protected_pipeline_active
+    from app.deploy.coordination import get_deploy_state, wait_for_protected_pipeline_idle
 
     timeout = int(timeout_sec or settings.DEPLOY_GATE_WAIT_TIMEOUT_SEC)
     poll = int(settings.DEPLOY_GATE_POLL_INTERVAL_SEC)
-    deadline = time.time() + timeout
     print(f"[release-gate] waiting up to {timeout}s for idle pipeline…")
-    while time.time() < deadline:
-        if not is_protected_pipeline_active():
-            print("[release-gate] pipeline idle")
-            return 0
-        state = get_deploy_state()
-        print(
-            f"[release-gate] still active (phase={state.get('phase')}) — sleeping {poll}s",
-        )
-        time.sleep(poll)
-    print("[release-gate] ERROR: timeout waiting for pipeline idle")
+    ok, msg = wait_for_protected_pipeline_idle(timeout, poll)
+    if ok:
+        print("[release-gate] pipeline idle")
+        return 0
+    state = get_deploy_state()
+    print(
+        f"[release-gate] ERROR: {msg} (deployment phase={state.get('phase')})",
+    )
     return 2
 
 
 def release_gate_enter_migrate(token: str | None = None) -> int:
-    from app.deploy.coordination import enter_migrating, is_protected_pipeline_active
-    from app.deploy.recovery import reconcile_stale_running_runs
+    from app.core.config import settings
+    from app.deploy.coordination import enter_migrating, wait_for_protected_pipeline_idle
 
     tok = _release_token_from_env(token)
-    reconcile_stale_running_runs()
-    if is_protected_pipeline_active():
-        print("[release-gate] ERROR: protected pipeline still RUNNING — run pre-deploy wait")
+    timeout = int(settings.DEPLOY_GATE_WAIT_TIMEOUT_SEC)
+    poll = int(settings.DEPLOY_GATE_POLL_INTERVAL_SEC)
+    print(f"[release-gate] waiting up to {timeout}s before enter-migrate…")
+    ok, wait_msg = wait_for_protected_pipeline_idle(timeout, poll)
+    if not ok:
+        print(f"[release-gate] ERROR: {wait_msg}")
         return 2
     ok, msg = enter_migrating(tok)
     print(f"[release-gate] enter-migrate → {msg}")
     return 0 if ok else 2
+
+
+def release_gate_abort(reason: str) -> int:
+    from app.deploy.coordination import abort_release
+
+    abort_release(reason)
+    print(f"[release-gate] aborted → idle ({reason})")
+    return 0
 
 
 def release_gate_complete() -> int:
@@ -315,6 +321,11 @@ def build_parser() -> argparse.ArgumentParser:
     rg_sub.add_parser("complete", help="Return deployment control to idle.")
     fail_p = rg_sub.add_parser("fail", help="Mark deployment gate failed.")
     fail_p.add_argument("--reason", required=True)
+    abort_p = rg_sub.add_parser(
+        "abort",
+        help="Return gate to idle after non-fatal deploy abort (retry-safe).",
+    )
+    abort_p.add_argument("--reason", required=True)
     rg_sub.add_parser("reset", help="Reset failed deployment gate to idle.")
     sub.add_parser(
         "pipeline-worker-shutdown",
@@ -349,6 +360,8 @@ def main(argv: list[str] | None = None) -> int:
             return release_gate_complete()
         if rc == "fail":
             return release_gate_fail(args.reason)
+        if rc == "abort":
+            return release_gate_abort(args.reason)
         if rc == "reset":
             return release_gate_reset()
         print("[release-gate] ERROR: missing subcommand (arm|wait-for-idle|…)")

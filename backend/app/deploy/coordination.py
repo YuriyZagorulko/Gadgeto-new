@@ -229,10 +229,49 @@ def deployment_allows_new_pipeline() -> tuple[bool, str]:
 
 
 def is_protected_pipeline_active() -> bool:
-    """True when a catalog sync pipeline is in progress (DB source of truth)."""
+    """True when a catalog sync pipeline is in progress (DB source of truth).
+
+    Any row in ``catalog_sync_runs`` with status ``RUNNING`` blocks migration,
+    regardless of ``heartbeat_at`` freshness.  A stale heartbeat is *not*
+    treated as proof the pipeline finished — use ``reconcile_stale_running_runs``
+    only from explicit operator/recovery paths (worker shutdown, admin), not
+    from the release-gate migrate path.
+    """
     from app.tasks import state as task_state
 
     run = task_state.get_running_catalog_run()
     if run:
         return True
     return False
+
+
+def wait_for_protected_pipeline_idle(timeout_sec: int, poll_sec: int) -> tuple[bool, str]:
+    """Poll until no RUNNING catalog-sync pipeline or deadline exceeded."""
+    import time
+
+    deadline = time.time() + max(1, int(timeout_sec))
+    poll = max(1, int(poll_sec))
+    while time.time() < deadline:
+        if not is_protected_pipeline_active():
+            return True, "idle"
+        time.sleep(poll)
+    return False, f"timeout after {timeout_sec}s waiting for pipeline idle"
+
+
+def abort_release(reason: str) -> None:
+    """Return deployment gate to idle after a non-fatal deploy abort.
+
+    Used when migration never started or was blocked (pipeline wait, gate
+    mismatch) so operators can retry without ``reset-failed-gate``.
+    """
+    conn = _conn()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE deployment_control SET phase = %s, release_token = NULL,"
+            " reason = %s, blocked_since = NULL, updated_at = NOW() WHERE id = 1",
+            (PHASE_IDLE, reason),
+        )
+        conn.commit()
+    finally:
+        conn.close()

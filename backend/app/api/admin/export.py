@@ -1567,7 +1567,12 @@ async def start_export(
         import time
 
         loop = asyncio.get_event_loop()
-        public_base_url = body.public_base_url or ""
+        from app.tasks.state import export_public_base_url
+
+        public_base_url = (
+            (body.public_base_url or "").strip()
+            or (export_public_base_url() or "")
+        )
         _t0 = time.monotonic()
         try:
             result = await loop.run_in_executor(

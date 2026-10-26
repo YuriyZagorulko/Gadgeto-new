@@ -20,10 +20,12 @@ usable image simply gets no ``<picture>`` at all.
 """
 
 import logging
+import os
 import os as std_os
+import tempfile
 from datetime import datetime
 from typing import Optional
-from xml.etree.ElementTree import Element, SubElement, tostring
+from xml.etree.ElementTree import Element, SubElement, fromstring, tostring
 
 import psycopg2
 import psycopg2.extras
@@ -52,8 +54,87 @@ FEED_URL_PATH = "/static/exports/" + FEED_FILENAME
 
 CHANNEL_ID = 2  # Prom.ua channel
 
-# Default feed image URL prefix when CATALOG_SYNC_PUBLIC_BASE_URL is set
-_DEFAULT_IMAGE_BASE = settings.CATALOG_SYNC_PUBLIC_BASE_URL or ""
+
+def resolve_prom_image_base(public_base_url: str = "") -> str:
+    """Public origin used to absolutize stored ``/media/...`` image urls.
+
+    Callers may pass an explicit override (manual export body, tests).  When
+    empty, the same source as catalog automation is used
+    (``app.tasks.state.export_public_base_url``).
+    """
+    explicit = (public_base_url or "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    from app.tasks.state import export_public_base_url
+
+    resolved = export_public_base_url()
+    return (resolved or "").rstrip("/")
+
+
+def _require_image_base_for_local_media(products: list[dict],
+                                        image_base: str) -> None:
+    """Refuse to build a feed that would silently drop local ``/media/`` urls."""
+    if image_base:
+        return
+    from app.channels.image_eligibility import is_local_media_url
+
+    for product in products:
+        for url in product.get("image_urls") or ():
+            if is_local_media_url(url):
+                raise ValueError(
+                    "Prom.ua фід містить локальні зображення (/media/...), але "
+                    "не задано публічний базовий URL (CATALOG_SYNC_PUBLIC_BASE_URL "
+                    "або FRONTEND_URL). Встановіть CATALOG_SYNC_PUBLIC_BASE_URL "
+                    "і повторіть експорт."
+                )
+
+
+def _assert_local_pictures_in_xml(xml_bytes: bytes, products: list[dict],
+                                  image_base: str) -> None:
+    """Ensure every local image url became an absolute ``<picture>``."""
+    if not image_base:
+        return
+    from app.channels.image_eligibility import is_local_media_url
+
+    payload = xml_bytes.split(b"?>", 1)[-1]
+    root = fromstring(payload)
+    for product in products:
+        local_urls = [
+            u for u in (product.get("image_urls") or ())
+            if is_local_media_url(u)
+        ]
+        if not local_urls:
+            continue
+        offer = root.find(f".//offer[@id='{product['id']}']")
+        if offer is None:
+            raise ValueError(
+                f"Prom.ua feed validation failed: offer {product['id']} missing"
+            )
+        pictures = {(el.text or "").strip() for el in offer.findall("picture")}
+        for url in local_urls:
+            expected = _absolute_image_url(url, image_base)
+            if expected and expected not in pictures:
+                raise ValueError(
+                    "Prom.ua feed validation failed: local image was not "
+                    f"published as an absolute <picture> ({url})"
+                )
+
+
+def _atomic_write(path: str, payload: bytes) -> None:
+    """Write ``payload`` to ``path`` atomically (same pattern as Google feed)."""
+    directory = std_os.path.dirname(path) or "."
+    std_os.makedirs(directory, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(dir=directory, suffix=".tmp")
+    try:
+        with std_os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        if std_os.path.exists(tmp_path):
+            std_os.unlink(tmp_path)
+        raise
 
 
 def generate_feed(
@@ -65,29 +146,30 @@ def generate_feed(
 
     Returns a summary dict with product_count, categories_count and path.
     """
+    target = output_path or FEED_PATH
     if not output_path:
-        output_path = FEED_PATH
         std_os.makedirs(FEED_DIR, exist_ok=True)
 
-    image_base = public_base_url or _DEFAULT_IMAGE_BASE
+    image_base = resolve_prom_image_base(public_base_url)
 
     conn = psycopg2.connect(DB)
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
         resolver = ChannelMappingResolver(channel_id=channel_id, channel_code="prom")
         categories, products = _fetch_feed_data(cur, channel_id, resolver)
+        _require_image_base_for_local_media(products, image_base)
         xml_bytes = _build_xml(categories, products, image_base)
-        with open(output_path, "wb") as f:
-            f.write(xml_bytes)
+        _assert_local_pictures_in_xml(xml_bytes, products, image_base)
+        _atomic_write(target, xml_bytes)
         logger.info("Feed written to %s (%d products, %d categories)",
-                    output_path, len(products), len(categories))
+                    target, len(products), len(categories))
         from app.channels.prom.import_job import public_feed_url
 
-        feed_url = public_feed_url(public_base_url or image_base)
+        feed_url = public_feed_url(image_base)
         return {
             "product_count": len(products),
             "categories_count": len(categories),
-            "path": output_path,
+            "path": target,
             "url": feed_url or None,
             "url_path": FEED_URL_PATH,
         }
@@ -368,12 +450,15 @@ def _build_xml(
         )
 
     return '<?xml version="1.0" encoding="UTF-8"?>\n'.encode("utf-8") + tostring(yml, encoding="unicode").encode("utf-8")
+
+
 __all__ = [
     "FEED_DIR",
     "FEED_FILENAME",
     "FEED_PATH",
     "FEED_URL_PATH",
     "generate_feed",
+    "resolve_prom_image_base",
     "fetch_exportable_products",
     "load_exportable_images",
     "IMAGE_ORDER_SQL",
