@@ -1,0 +1,26 @@
+{
+  "prom_category_mappings": [
+    {
+      "internal_category_id": 864,
+      "internal_slug": "french-presy-ta-zavarnyky",
+      "internal_name": "Френч-преси та заварники",
+      "exportable_in_stock_products": 35,
+      "previous_external_category_id": "1012",
+      "external_category_id": "152208",
+      "external_category_name": "Кавники та заварювальні чайники",
+      "confidence": 0.95,
+      "rationale": "Legacy bucket 1012; all 35 export-with-images samples are french press or tea pot (заварник); cabinet leaf 152208 under tea/coffee ware."
+    },
+    {
+      "internal_category_id": 851,
+      "internal_slug": "obpryskuvachi",
+      "internal_name": "Обприскувачі",
+      "exportable_in_stock_products": 20,
+      "previous_external_category_id": "1012",
+      "external_category_id": "1250317",
+      "external_category_name": "Садові обприскувачі",
+      "confidence": 0.96,
+      "rationale": "Legacy bucket 1012; all 20 export-with-images titles are garden sprayers (manual and battery); cabinet leaf 1250317 Дача, сад / Садові обприскувачі."
+    }
+  ]
+}

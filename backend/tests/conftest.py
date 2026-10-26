@@ -263,8 +263,28 @@ def _ensure_test_schema() -> None:
     try:
         main_metadata.create_all(engine, checkfirst=True)
         _sync_notification_reliability_schema(engine)
+        _sync_prom_external_category_taxonomy_kind(engine)
     finally:
         engine.dispose()
+
+
+def _sync_prom_external_category_taxonomy_kind(engine) -> None:
+    """Align test DB with migration 087 when tables predate ``taxonomy_kind``."""
+    from sqlalchemy import text
+
+    stmts = [
+        """
+        ALTER TABLE channel_external_categories
+            ADD COLUMN IF NOT EXISTS taxonomy_kind VARCHAR(32) NOT NULL DEFAULT 'marketplace'
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS ix_channel_ext_cat_taxonomy_kind
+            ON channel_external_categories (channel_id, taxonomy_kind)
+        """,
+    ]
+    with engine.begin() as conn:
+        for sql in stmts:
+            conn.execute(text(sql))
 
 
 def _sync_notification_reliability_schema(engine) -> None:

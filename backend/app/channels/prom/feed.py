@@ -9,7 +9,9 @@ Product images
 ``<picture>`` is emitted from the catalogue's own ``product_images.url``
 values, loaded in one batched query by ``load_exportable_images`` and rendered
 by ``_build_xml``.  The main image (``is_primary``) comes first, followed by
-the remaining images, and admin-suppressed rows never reach the feed.
+the remaining images, and admin-suppressed rows never reach the feed.  Prom.ua
+allows at most ``MAX_PICTURES_PER_OFFER`` (10) pictures per offer; additional
+catalogue images are not written to XML and are not modified in the database.
 
 It used to be ``f"{image_base}/media/products/{product_id}.jpg"`` — a path
 derived from the product id, which matches no file in this catalogue
@@ -17,6 +19,10 @@ derived from the product id, which matches no file in this catalogue
 product), so every single ``<picture>`` in the generated feed 404'd.  No image
 URL is ever synthesised from a product id any more; a product without a
 usable image simply gets no ``<picture>`` at all.
+
+Prom.ua allows at most ten ``<picture>`` tags per offer.  The feed keeps the
+catalogue order (main image first) and drops any further urls at render time
+only — nothing is deleted from ``product_images``.
 """
 
 import logging
@@ -54,6 +60,9 @@ FEED_URL_PATH = "/static/exports/" + FEED_FILENAME
 
 CHANNEL_ID = 2  # Prom.ua channel
 
+#: Prom.ua rejects offers with more than 10 ``<picture>`` tags per product.
+MAX_PICTURES_PER_OFFER = 10
+
 
 def resolve_prom_image_base(public_base_url: str = "") -> str:
     """Public origin used to absolutize stored ``/media/...`` image urls.
@@ -89,9 +98,25 @@ def _require_image_base_for_local_media(products: list[dict],
                 )
 
 
+def _offer_picture_urls(
+    image_urls: list[str],
+    image_base: str,
+    max_pictures: int = MAX_PICTURES_PER_OFFER,
+) -> list[str]:
+    """Absolute ``<picture>`` values for one offer, in catalogue order, capped."""
+    out: list[str] = []
+    for image_url in image_urls or ():
+        if len(out) >= max_pictures:
+            break
+        picture = _absolute_image_url(image_url, image_base)
+        if picture:
+            out.append(picture)
+    return out
+
+
 def _assert_local_pictures_in_xml(xml_bytes: bytes, products: list[dict],
                                   image_base: str) -> None:
-    """Ensure every local image url became an absolute ``<picture>``."""
+    """Ensure every exported local image url became an absolute ``<picture>``."""
     if not image_base:
         return
     from app.channels.image_eligibility import is_local_media_url
@@ -99,11 +124,10 @@ def _assert_local_pictures_in_xml(xml_bytes: bytes, products: list[dict],
     payload = xml_bytes.split(b"?>", 1)[-1]
     root = fromstring(payload)
     for product in products:
-        local_urls = [
-            u for u in (product.get("image_urls") or ())
-            if is_local_media_url(u)
-        ]
-        if not local_urls:
+        exported = set(
+            _offer_picture_urls(product.get("image_urls") or (), image_base)
+        )
+        if not exported:
             continue
         offer = root.find(f".//offer[@id='{product['id']}']")
         if offer is None:
@@ -111,13 +135,34 @@ def _assert_local_pictures_in_xml(xml_bytes: bytes, products: list[dict],
                 f"Prom.ua feed validation failed: offer {product['id']} missing"
             )
         pictures = {(el.text or "").strip() for el in offer.findall("picture")}
-        for url in local_urls:
+        for url in product.get("image_urls") or ():
+            if not is_local_media_url(url):
+                continue
             expected = _absolute_image_url(url, image_base)
-            if expected and expected not in pictures:
+            if not expected or expected not in exported:
+                continue
+            if expected not in pictures:
                 raise ValueError(
                     "Prom.ua feed validation failed: local image was not "
                     f"published as an absolute <picture> ({url})"
                 )
+
+
+def _assert_max_pictures_per_offer(
+    xml_bytes: bytes,
+    max_pictures: int = MAX_PICTURES_PER_OFFER,
+) -> None:
+    """Refuse to publish XML that violates Prom's per-offer picture limit."""
+    payload = xml_bytes.split(b"?>", 1)[-1]
+    root = fromstring(payload)
+    for offer in root.findall(".//offer"):
+        count = len(offer.findall("picture"))
+        if count > max_pictures:
+            oid = offer.get("id", "?")
+            raise ValueError(
+                f"Prom.ua feed validation failed: offer {oid} has {count} "
+                f"<picture> tags (limit {max_pictures})"
+            )
 
 
 def _atomic_write(path: str, payload: bytes) -> None:
@@ -160,6 +205,7 @@ def generate_feed(
         _require_image_base_for_local_media(products, image_base)
         xml_bytes = _build_xml(categories, products, image_base)
         _assert_local_pictures_in_xml(xml_bytes, products, image_base)
+        _assert_max_pictures_per_offer(xml_bytes)
         _atomic_write(target, xml_bytes)
         logger.info("Feed written to %s (%d products, %d categories)",
                     target, len(products), len(categories))
@@ -186,7 +232,8 @@ def _fetch_feed_data(cur, channel_id: int, resolver: ChannelMappingResolver):
            JOIN channel_external_categories cec
              ON cec.channel_id = ccm.channel_id
             AND cec.external_id = ccm.external_category_id
-           WHERE ccm.channel_id = %s AND ccm.status = 'accepted'""",
+           WHERE ccm.channel_id = %s AND ccm.status = 'accepted'
+             AND COALESCE(cec.taxonomy_kind, 'marketplace') = 'marketplace'""",
         (channel_id,),
     )
     categories = {row["external_id"]: row["name"] for row in cur.fetchall()}
@@ -436,13 +483,11 @@ def _build_xml(
         if p.get("brand_name"):
             SubElement(offer, "vendor").text = p["brand_name"]
         # Real image urls from ``product_images`` (main image first, admin
-        # suppressed rows already filtered out by the loader).  A product with
-        # no usable image gets NO <picture> element — the feed never invents
-        # a filename from the product id.
-        for image_url in p.get("image_urls") or ():
-            picture = _absolute_image_url(image_url, image_base)
-            if picture:
-                SubElement(offer, "picture").text = picture
+        # suppressed rows already filtered out by the loader).  Prom allows at
+        # most MAX_PICTURES_PER_OFFER tags; additional catalogue images stay in
+        # the DB only.  A product with no usable image gets NO <picture>.
+        for picture in _offer_picture_urls(p.get("image_urls") or (), image_base):
+            SubElement(offer, "picture").text = picture
         SubElement(offer, "quantity_in_stock").text = str(p.get("export_qty") or 0)
         SubElement(offer, "description").text = (
             f"{p['name'] or ''} - Купити в Gadgeto | Ціна "
@@ -457,9 +502,11 @@ __all__ = [
     "FEED_FILENAME",
     "FEED_PATH",
     "FEED_URL_PATH",
+    "MAX_PICTURES_PER_OFFER",
     "generate_feed",
     "resolve_prom_image_base",
     "fetch_exportable_products",
     "load_exportable_images",
+    "_offer_picture_urls",
     "IMAGE_ORDER_SQL",
 ]

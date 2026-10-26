@@ -1,0 +1,37 @@
+{
+  "prom_category_mappings": [
+    {
+      "internal_category_id": 860,
+      "internal_slug": "pyly-lantsyuhovi",
+      "internal_name": "Пили ланцюгові",
+      "exportable_in_stock_products": 69,
+      "previous_external_category_id": "1012",
+      "external_category_id": "1250302",
+      "external_category_name": "Бензопили і електропили",
+      "confidence": 0.95,
+      "rationale": "Legacy denylist 1012; all export samples are chain saws (battery/corded); cabinet leaf 1250302 Дача, сад / Бензопили і електропили."
+    },
+    {
+      "internal_category_id": 64,
+      "internal_slug": "kabeli-synkhronizatsiyi",
+      "internal_name": "Кабелі синхронізації",
+      "exportable_in_stock_products": 118,
+      "previous_external_category_id": "2021",
+      "external_category_id": "5090315",
+      "external_category_name": "Аксесуари для мобільних телефонів, загальне",
+      "confidence": 0.91,
+      "rationale": "Wrong auto_match 2021 (jumpers); export samples are USB/Lightning/USB-C charge-sync cables for phones; no dedicated cable leaf in cabinet—mobile phone accessories general 5090315."
+    },
+    {
+      "internal_category_id": 151,
+      "internal_slug": "krisla-dlya-heymeriv",
+      "internal_name": "Крісла для геймерів",
+      "exportable_in_stock_products": 51,
+      "previous_external_category_id": "2007",
+      "external_category_id": "15030309",
+      "external_category_name": "Офісні та комп'ютерні крісла",
+      "confidence": 0.93,
+      "rationale": "Legacy short id 2007; samples are gaming/office chairs; Rozetka 4657827 Геймерські крісла; Prom groups gaming chairs under office/computer chairs leaf 15030309."
+    }
+  ]
+}

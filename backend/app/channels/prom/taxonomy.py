@@ -1,7 +1,8 @@
-"""Prom.ua taxonomy synchronization service.
+"""Prom.ua seller cabinet **groups** sync (Public API ``GET /groups/list``).
 
-Fetches the Prom.ua category groups from the Public API (GET /groups/list)
-and persists them into channel_external_categories for channel_id=2.
+These are NOT marketplace portal categories used in YML ``categoryId``.
+Portal categories are imported via :mod:`app.channels.prom.portal_taxonomy`
+(``taxonomy_kind = marketplace``).
 
 Runs in a background thread (via run_in_executor), so async I/O is wrapped
 with asyncio.run().
@@ -10,6 +11,7 @@ with asyncio.run().
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from datetime import datetime
 from typing import Any, Callable, Optional
@@ -23,6 +25,7 @@ from app.channels.prom.errors import (
     PROM_NOT_CONFIGURED_MESSAGE,
     PromNotConfiguredError,
 )
+from app.channels.prom.taxonomy_kinds import TAXONOMY_KIND_SELLER_GROUP
 from app.core.db_connect import DB
 
 logger = logging.getLogger("prom.taxonomy")
@@ -36,7 +39,7 @@ class PromTaxonomyError(Exception):
 
 
 class PromTaxonomyService(TaxonomyService):
-    """Fetches Prom.ua category groups (taxonomy) and persists them locally."""
+    """Fetches seller cabinet groups and persists them as ``seller_group`` rows."""
 
     def refresh(
         self,
@@ -44,12 +47,12 @@ class PromTaxonomyService(TaxonomyService):
         channel_code: str = "prom",
         progress_cb: Optional[Callable] = None,
     ) -> dict:
-        """Fetch all Prom.ua groups and store them in channel_external_categories."""
+        """Fetch all Prom.ua cabinet groups (not marketplace portal categories)."""
         if not is_prom_configured():
             raise PromNotConfiguredError(PROM_NOT_CONFIGURED_MESSAGE)
 
         if progress_cb:
-            progress_cb("init", 0, 0, "Prom.ua taxonomy refresh started")
+            progress_cb("init", 0, 0, "Prom.ua seller groups refresh started")
 
         stats = {"categories_created": 0, "categories_updated": 0, "errors": 0}
 
@@ -76,16 +79,28 @@ class PromTaxonomyService(TaxonomyService):
                 )
                 existing = cur.fetchone()
 
+                raw = json.dumps(
+                    {"prom_taxonomy_source": "public_api_groups"},
+                    ensure_ascii=False,
+                )
                 if existing:
                     cur.execute(
-                        "UPDATE channel_external_categories SET name=%s, parent_external_id=%s, updated_at=%s WHERE id=%s",
-                        (name, parent_id, now, existing["id"]),
+                        """UPDATE channel_external_categories
+                           SET name=%s, parent_external_id=%s, taxonomy_kind=%s,
+                               raw_json=%s, fetched_at=%s, updated_at=%s
+                           WHERE id=%s""",
+                        (name, parent_id, TAXONOMY_KIND_SELLER_GROUP, raw, now, now,
+                         existing["id"]),
                     )
                     stats["categories_updated"] += 1
                 else:
                     cur.execute(
-                        "INSERT INTO channel_external_categories (channel_id, external_id, name, parent_external_id, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)",
-                        (channel_id, ext_id, name, parent_id, now, now),
+                        """INSERT INTO channel_external_categories
+                           (channel_id, external_id, name, parent_external_id,
+                            taxonomy_kind, raw_json, fetched_at, created_at, updated_at)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                        (channel_id, ext_id, name, parent_id,
+                         TAXONOMY_KIND_SELLER_GROUP, raw, now, now, now),
                     )
                     stats["categories_created"] += 1
 

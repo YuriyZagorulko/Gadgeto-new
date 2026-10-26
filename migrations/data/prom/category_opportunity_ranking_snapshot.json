@@ -1,0 +1,2443 @@
+{
+  "exportable_with_images": 9921,
+  "unverified_internal_groups": 58,
+  "sum_unverified_products": 1110,
+  "ranking": [
+    {
+      "internal_category_id": 64,
+      "internal_slug": "kabeli-synkhronizatsiyi",
+      "internal_category_name": "Кабелі синхронізації",
+      "exportable_products": 118,
+      "unverified_products": 118,
+      "tier_breakdown": {
+        "auto_low_confidence": 118
+      },
+      "current_external_id": "2021",
+      "current_prom_name": "Джампери, пого стіки",
+      "map_source": "auto_matcher",
+      "unverified_reason": "auto_matcher_below_threshold",
+      "current_id_in_cabinet_xls": true,
+      "legacy_or_non_cabinet_id": false,
+      "unverified_reason_tier": "auto_low_confidence",
+      "additional_coverage_if_fixed": 118,
+      "candidates": [
+        {
+          "external_category_id": "342418",
+          "external_category_name": "Велосигналізації",
+          "path": "Спорт і відпочинок / Велосипеди та аксесуари / Велоаксесуари / Велосигналізації",
+          "name_alignment": 0.611,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "16131306",
+          "external_category_name": "Пакети для стерилізації",
+          "path": "Медичне обладнання та витратні матеріали / Медичні інструменти та витратні матеріали / Медичні витратні матеріали / Пакети для стерилізації",
+          "name_alignment": 0.558,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "340406",
+          "external_category_name": "Автосигналізації",
+          "path": "Авто-, мото / Автомобільна електроніка / Протиугінні системи і аксесуари / Автосигналізації",
+          "name_alignment": 0.556,
+          "confidence": "low"
+        }
+      ],
+      "constraints": null
+    },
+    {
+      "internal_category_id": 31,
+      "internal_slug": "okholodzhennya-dlya-korpusiv",
+      "internal_category_name": "Охолодження для корпусів",
+      "exportable_products": 80,
+      "unverified_products": 80,
+      "tier_breakdown": {
+        "auto_low_confidence": 80
+      },
+      "current_external_id": "2002",
+      "current_prom_name": "Все для боулінгу",
+      "map_source": "auto_matcher",
+      "unverified_reason": "auto_matcher_below_threshold",
+      "current_id_in_cabinet_xls": true,
+      "legacy_or_non_cabinet_id": false,
+      "unverified_reason_tier": "auto_low_confidence",
+      "additional_coverage_if_fixed": 80,
+      "candidates": [
+        {
+          "external_category_id": "270234",
+          "external_category_name": "Освітлення для акваріумів",
+          "path": "Зоотовари / Товари для риб / Освітлення для акваріумів",
+          "name_alignment": 0.653,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "70711",
+          "external_category_name": "Блоки живлення для комп'ютерів",
+          "path": "Техніка та електроніка / Комп'ютерна техніка та пз / Комплектуючі для комп'ютерної техніки / Блоки живлення для комп'ютерів",
+          "name_alignment": 0.63,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14201525",
+          "external_category_name": "Оснащення для плиткорізів",
+          "path": "Інструменти / Оснащення для інструменту / Оснащення для плиткорізів",
+          "name_alignment": 0.612,
+          "confidence": "low"
+        }
+      ],
+      "constraints": null
+    },
+    {
+      "internal_category_id": 860,
+      "internal_slug": "pyly-lantsyuhovi",
+      "internal_category_name": "Пили ланцюгові",
+      "exportable_products": 69,
+      "unverified_products": 69,
+      "tier_breakdown": {
+        "root_or_top_bucket": 69
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 69,
+      "candidates": [
+        {
+          "external_category_id": "421004",
+          "external_category_name": "Ланцюги",
+          "path": "Матеріали для ремонту / Скріплювальні вироби / Такелаж / Ланцюги",
+          "name_alignment": 0.571,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14200914",
+          "external_category_name": "Гідравлічні ланцюгові пили",
+          "path": "Інструменти / Гідравлічний інструмент / Гідравлічні ланцюгові пили",
+          "name_alignment": 0.55,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "801216",
+          "external_category_name": "Прокладки гумові",
+          "path": "Вироби з металу, пластику, гуми / Гумотехнічні вироби / Прокладки гумові",
+          "name_alignment": 0.533,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 41,
+      "internal_slug": "usb-khaby-ta-kartridery",
+      "internal_category_name": "USB-хаби та картрідери",
+      "exportable_products": 67,
+      "unverified_products": 67,
+      "tier_breakdown": {
+        "auto_low_confidence": 67
+      },
+      "current_external_id": "2023",
+      "current_prom_name": "Спортивні ігрові м'ячі",
+      "map_source": "auto_matcher",
+      "unverified_reason": "auto_matcher_below_threshold",
+      "current_id_in_cabinet_xls": true,
+      "legacy_or_non_cabinet_id": false,
+      "unverified_reason_tier": "auto_low_confidence",
+      "additional_coverage_if_fixed": 67,
+      "candidates": [
+        {
+          "external_category_id": "7190603",
+          "external_category_name": "Hub'и, мости, репітери",
+          "path": "Телекомунікації та зв'язок / Пасивне мережеве обладнання / Hub'и, мости, репітери",
+          "name_alignment": 0.571,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "211115",
+          "external_category_name": "Візитівки та картхолдери",
+          "path": "Аксесуари та прикраси / Аксесуари / Візитівки та картхолдери",
+          "name_alignment": 0.565,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "181007",
+          "external_category_name": "Ехолоти та камери",
+          "path": "Спорт і відпочинок / Товари для риболовлі / Ехолоти та камери",
+          "name_alignment": 0.564,
+          "confidence": "low"
+        }
+      ],
+      "constraints": null
+    },
+    {
+      "internal_category_id": 965,
+      "internal_slug": "nabory-dlya-tvorchosti-rukodillya",
+      "internal_category_name": "Набори для творчості рукоділля",
+      "exportable_products": 67,
+      "unverified_products": 67,
+      "tier_breakdown": {
+        "root_or_top_bucket": 67
+      },
+      "current_external_id": "1011",
+      "current_prom_name": "Дозвілля, навчання, розвиток",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 67,
+      "candidates": [
+        {
+          "external_category_id": "32812",
+          "external_category_name": "Декор для шиття та рукоділля",
+          "path": "Подарунки, хобі, книги / Рукоділля / Шиття / Декор для шиття та рукоділля",
+          "name_alignment": 0.655,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "152514",
+          "external_category_name": "Заготовки для творчості",
+          "path": "Подарунки, хобі, книги / Рукоділля / Органайзери та заготовки для рукоділля / Заготовки для творчості",
+          "name_alignment": 0.642,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "331503",
+          "external_category_name": "Набори для депіляції",
+          "path": "Краса та здоров'я / Все для епіляції і депіляції / Набори для депіляції",
+          "name_alignment": 0.6,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 830,
+      "internal_slug": "svitylnyky",
+      "internal_category_name": "Світильники",
+      "exportable_products": 59,
+      "unverified_products": 59,
+      "tier_breakdown": {
+        "root_or_top_bucket": 59
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 59,
+      "candidates": [
+        {
+          "external_category_id": "12020405",
+          "external_category_name": "Сальники",
+          "path": "Авто-, мото / Автозапчастини / Двигуни і деталі двигуна / Сальники",
+          "name_alignment": 0.737,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15040608",
+          "external_category_name": "Розумні світильники",
+          "path": "Товари для дому / Освітлення для дому / Розумні світильники",
+          "name_alignment": 0.733,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15040610",
+          "external_category_name": "Трекові світильники",
+          "path": "Товари для дому / Освітлення для дому / Трекові світильники",
+          "name_alignment": 0.733,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 843,
+      "internal_slug": "hazonokosarky-trymery-motokosy",
+      "internal_category_name": "Газонокосарки тримери мотокоси",
+      "exportable_products": 55,
+      "unverified_products": 55,
+      "tier_breakdown": {
+        "root_or_top_bucket": 55
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 55,
+      "candidates": [
+        {
+          "external_category_id": "1250308",
+          "external_category_name": "Газонокосарки",
+          "path": "Дача, сад і город / Інструмент для скошування трави / Газонокосарки",
+          "name_alignment": 0.605,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14090203",
+          "external_category_name": "Трактори-газонокосарки, райдери",
+          "path": "Дача, сад і город / Мінісільгосптехніка / Трактори-газонокосарки, райдери",
+          "name_alignment": 0.6,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "1250321",
+          "external_category_name": "Мотокоси і тримери",
+          "path": "Дача, сад і город / Інструмент для скошування трави / Мотокоси і тримери",
+          "name_alignment": 0.583,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1358,
+      "internal_slug": "ihrashky-dlya-malyukiv",
+      "internal_category_name": "Іграшки для малюків",
+      "exportable_products": 53,
+      "unverified_products": 53,
+      "tier_breakdown": {
+        "root_or_top_bucket": 53
+      },
+      "current_external_id": "1011",
+      "current_prom_name": "Дозвілля, навчання, розвиток",
+      "map_source": "rt079_cat",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 53,
+      "candidates": [
+        {
+          "external_category_id": "2631",
+          "external_category_name": "Іграшки для ванної",
+          "path": "Товари для дітей / Іграшки / Іграшки для ванної",
+          "name_alignment": 0.703,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "31016",
+          "external_category_name": "Комплекти для малюків",
+          "path": "Одяг та взуття / Дитячий одяг та взуття / Одяг для малюків / Комплекти для малюків",
+          "name_alignment": 0.7,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "270202",
+          "external_category_name": "Іграшки для домашніх тварин",
+          "path": "Зоотовари / Товари для домашніх тварин і птахів / Товари для комфорту домашніх тварин / Іграшки для домашніх тварин",
+          "name_alignment": 0.696,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 151,
+      "internal_slug": "krisla-dlya-heymeriv",
+      "internal_category_name": "Крісла для геймерів",
+      "exportable_products": 51,
+      "unverified_products": 51,
+      "tier_breakdown": {
+        "auto_low_confidence": 51
+      },
+      "current_external_id": "2007",
+      "current_prom_name": "Крісла",
+      "map_source": "auto_matcher",
+      "unverified_reason": "auto_matcher_below_threshold",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "auto_low_confidence",
+      "additional_coverage_if_fixed": 51,
+      "candidates": [
+        {
+          "external_category_id": "370826",
+          "external_category_name": "Декор для меблів",
+          "path": "Товари для дому / Меблі / Комплектуючі для меблів / Декор для меблів",
+          "name_alignment": 0.629,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "720",
+          "external_category_name": "Корпуси для комп'ютерів",
+          "path": "Техніка та електроніка / Комп'ютерна техніка та пз / Комплектуючі для комп'ютерної техніки / Корпуси для комп'ютерів",
+          "name_alignment": 0.619,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "5090312",
+          "external_category_name": "Корпуси для телефонів",
+          "path": "Техніка та електроніка / Телефони та аксесуари / Комплектуючі для мобільних телефонів / Корпуси для телефонів",
+          "name_alignment": 0.6,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1003,
+      "internal_slug": "kshm-bolharky",
+      "internal_category_name": "КШМ болгарки",
+      "exportable_products": 41,
+      "unverified_products": 41,
+      "tier_breakdown": {
+        "gapfill_fallback": 41
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 41,
+      "candidates": [
+        {
+          "external_category_id": "1281102",
+          "external_category_name": "Косарки",
+          "path": "Сільгосппродукція, техніка та обладнання / Сільськогосподарська техніка / Навісне та причіпне сільгоспобладнання / Косарки",
+          "name_alignment": 0.632,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "420523",
+          "external_category_name": "Рим-болти, рим-гайки",
+          "path": "Матеріали для ремонту / Скріплювальні вироби / Такелаж / Рим-болти, рим-гайки",
+          "name_alignment": 0.581,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15230318",
+          "external_category_name": "Соковарки",
+          "path": "Товари для дому / Посуд / Посуд для приготування / Соковарки",
+          "name_alignment": 0.571,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 884,
+      "internal_slug": "buterbrodnytsi-ta-vafelnytsi",
+      "internal_category_name": "Бутербродниці та вафельниці",
+      "exportable_products": 40,
+      "unverified_products": 40,
+      "tier_breakdown": {
+        "gapfill_fallback": 40
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 40,
+      "candidates": [
+        {
+          "external_category_id": "15230406",
+          "external_category_name": "Фруктовниці та цукерниці",
+          "path": "Товари для дому / Посуд / Столовий посуд / Фруктовниці та цукерниці",
+          "name_alignment": 0.627,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "36090399",
+          "external_category_name": "Біжутерія, загальне",
+          "path": "Аксесуари та прикраси / Біжутерія / Біжутерія, загальне",
+          "name_alignment": 0.533,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "181001",
+          "external_category_name": "Блесни та балансири",
+          "path": "Спорт і відпочинок / Товари для риболовлі / Рибальські снасті / Блесни та балансири",
+          "name_alignment": 0.522,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 835,
+      "internal_slug": "vymykachi-ta-rozetky",
+      "internal_category_name": "Вимикачі та розетки",
+      "exportable_products": 38,
+      "unverified_products": 38,
+      "tier_breakdown": {
+        "root_or_top_bucket": 38
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 38,
+      "candidates": [
+        {
+          "external_category_id": "141905",
+          "external_category_name": "Силові вилки та розетки",
+          "path": "Матеріали для ремонту / Електрика / Силові вилки та розетки",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "410612",
+          "external_category_name": "Вимикачі світла",
+          "path": "Матеріали для ремонту / Електрика / Вимикачі світла",
+          "name_alignment": 0.647,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "6372010",
+          "external_category_name": "Видошукачі та наочники",
+          "path": "Техніка та електроніка / Фото-, відеокамери та аксесуари / Аксесуари для фото-, відеокамер / Видошукачі та наочники",
+          "name_alignment": 0.634,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 864,
+      "internal_slug": "french-presy-ta-zavarnyky",
+      "internal_category_name": "Френч-преси та заварники",
+      "exportable_products": 35,
+      "unverified_products": 35,
+      "tier_breakdown": {
+        "root_or_top_bucket": 35
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 35,
+      "candidates": [
+        {
+          "external_category_id": "1224",
+          "external_category_name": "Причепи та напівпричепи",
+          "path": "Вантажівки, автобуси, спецтехніка / Причепи та напівпричепи / Причепи та напівпричепи",
+          "name_alignment": 0.553,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "152208",
+          "external_category_name": "Кавники та заварювальні чайники",
+          "path": "Товари для дому / Посуд / Посуд для чаю та кави / Кавники та заварювальні чайники",
+          "name_alignment": 0.545,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "13240602",
+          "external_category_name": "Туристичні плити та пальники",
+          "path": "Спорт і відпочинок / Товари для туризму та подорожей / Газове обладнання для туризму / Туристичні плити та пальники",
+          "name_alignment": 0.538,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1333,
+      "internal_slug": "doshky-obrobni",
+      "internal_category_name": "Дошки обробні",
+      "exportable_products": 28,
+      "unverified_products": 28,
+      "tier_breakdown": {
+        "root_or_top_bucket": 28
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 28,
+      "candidates": [
+        {
+          "external_category_id": "37024001",
+          "external_category_name": "Дошки аудиторні",
+          "path": "Обладнання та товари для надання послуг / Комерційні меблі / Меблі для навчальних закладів / Дошки аудиторні",
+          "name_alignment": 0.714,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "240676",
+          "external_category_name": "Дошки-меню",
+          "path": "Обладнання та товари для надання послуг / Horeca&fast-food / Дошки-меню",
+          "name_alignment": 0.609,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "341541",
+          "external_category_name": "Диски на борони",
+          "path": "Вантажівки, автобуси, спецтехніка / Автозапчастини та комплектуючі / Запчастини до автотракторної, сільськогосподарської спецтехніки / Диски на борони",
+          "name_alignment": 0.571,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 897,
+      "internal_slug": "elektropechi",
+      "internal_category_name": "Електропечі",
+      "exportable_products": 25,
+      "unverified_products": 25,
+      "tier_breakdown": {
+        "gapfill_fallback": 25
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 25,
+      "candidates": [
+        {
+          "external_category_id": "142706",
+          "external_category_name": "Електроди",
+          "path": "Промислове обладнання та верстати / Зварювальне та паяльне обладнання / Матеріали та комплектуючі для зварювання і паяння / Електроди",
+          "name_alignment": 0.7,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "70405",
+          "external_category_name": "Електронні перекладачі",
+          "path": "Техніка та електроніка / Комп'ютерна техніка та пз / Електронні перекладачі",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "182104",
+          "external_category_name": "Електровелосипеди",
+          "path": "Спорт і відпочинок / Велосипеди та аксесуари / Електровелосипеди",
+          "name_alignment": 0.643,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 851,
+      "internal_slug": "obpryskuvachi",
+      "internal_category_name": "Обприскувачі",
+      "exportable_products": 20,
+      "unverified_products": 20,
+      "tier_breakdown": {
+        "root_or_top_bucket": 20
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 20,
+      "candidates": [
+        {
+          "external_category_id": "1250317",
+          "external_category_name": "Садові обприскувачі",
+          "path": "Дача, сад і город / Обладнання для поливу / Садові обприскувачі",
+          "name_alignment": 0.774,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "341504",
+          "external_category_name": "Розпилювачі",
+          "path": "Вантажівки, автобуси, спецтехніка / Автозапчастини та комплектуючі / Запчастини до автотракторної, сільськогосподарської спецтехніки / Розпилювачі",
+          "name_alignment": 0.609,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "11107",
+          "external_category_name": "Прилипачі",
+          "path": "Сільгосппродукція, техніка та обладнання / Рослинництво / Засоби захисту рослин / Прилипачі",
+          "name_alignment": 0.571,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1334,
+      "internal_slug": "aksesuary-dlya-vbudovanoyi-tekhniky-vpt",
+      "internal_category_name": "Аксесуари для вбудованої техніки ВПТ",
+      "exportable_products": 18,
+      "unverified_products": 18,
+      "tier_breakdown": {
+        "gapfill_fallback": 18
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 18,
+      "candidates": [
+        {
+          "external_category_id": "3407",
+          "external_category_name": "Аксесуари для мототехніки",
+          "path": "Авто-, мото / Мототехніка / Аксесуари для мототехніки",
+          "name_alignment": 0.754,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "180563",
+          "external_category_name": "Аксесуари для духових інструментів",
+          "path": "Подарунки, хобі, книги / Музичні інструменти / Духові інструменти та аксесуари / Аксесуари для духових інструментів",
+          "name_alignment": 0.657,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "16180116",
+          "external_category_name": "Аксесуари для нарощування нігтів",
+          "path": "Краса та здоров'я / Обладнання та матеріали для манікюру, педикюру / Аксесуари для нарощування нігтів",
+          "name_alignment": 0.647,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 887,
+      "internal_slug": "vahy-kukhonni",
+      "internal_category_name": "Ваги кухонні",
+      "exportable_products": 18,
+      "unverified_products": 18,
+      "tier_breakdown": {
+        "gapfill_fallback": 18
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 18,
+      "candidates": [
+        {
+          "external_category_id": "15371110",
+          "external_category_name": "Ваги бункерні",
+          "path": "Контрольно-вимірювальні прилади / Вагове обладнання / Ваги бункерні",
+          "name_alignment": 0.64,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15371102",
+          "external_category_name": "Ваги рахункові",
+          "path": "Контрольно-вимірювальні прилади / Вагове обладнання / Ваги рахункові",
+          "name_alignment": 0.615,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15230411",
+          "external_category_name": "Кухонні ваги",
+          "path": "Техніка та електроніка / Побутова техніка / Дрібна побутова техніка для кухні / Кухонні ваги",
+          "name_alignment": 0.583,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 62,
+      "internal_slug": "kabeli-multymediyni",
+      "internal_category_name": "Кабелі мультимедійні",
+      "exportable_products": 15,
+      "unverified_products": 15,
+      "tier_breakdown": {
+        "auto_low_confidence": 15
+      },
+      "current_external_id": "2021",
+      "current_prom_name": "Джампери, пого стіки",
+      "map_source": "auto_matcher",
+      "unverified_reason": "auto_matcher_below_threshold",
+      "current_id_in_cabinet_xls": true,
+      "legacy_or_non_cabinet_id": false,
+      "unverified_reason_tier": "auto_low_confidence",
+      "additional_coverage_if_fixed": 15,
+      "candidates": [
+        {
+          "external_category_id": "28420303",
+          "external_category_name": "Пз для мультимедіа",
+          "path": "Техніка та електроніка / Комп'ютерна техніка та пз / Програмне забезпечення (пз) / Пз для мультимедіа",
+          "name_alignment": 0.632,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14190434",
+          "external_category_name": "Кабельні домкрати",
+          "path": "Промислове обладнання та верстати / Виробниче обладнання / Обладнання для виробництва та прокладання кабелю / Кабельні домкрати",
+          "name_alignment": 0.541,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "6300424",
+          "external_category_name": "Мультипечі",
+          "path": "Техніка та електроніка / Побутова техніка / Дрібна побутова техніка для кухні / Мультипечі",
+          "name_alignment": 0.533,
+          "confidence": "low"
+        }
+      ],
+      "constraints": null
+    },
+    {
+      "internal_category_id": 1001,
+      "internal_slug": "ruchnyy-vymiryuvalnyy-instrument",
+      "internal_category_name": "Ручний вимірювальний інструмент",
+      "exportable_products": 15,
+      "unverified_products": 15,
+      "tier_breakdown": {
+        "gapfill_fallback": 15
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 15,
+      "candidates": [
+        {
+          "external_category_id": "14201633",
+          "external_category_name": "Будівельний вимірювальний інструмент, загальне",
+          "path": "Інструменти / Будівельний інструмент / Будівельний вимірювальний інструмент / Будівельний вимірювальний інструмент, загальне",
+          "name_alignment": 0.763,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14200699",
+          "external_category_name": "Вимірювальний інструмент, загальне",
+          "path": "Контрольно-вимірювальні прилади / Вимірювальний і калібрувальний інструмент / Вимірювальний інструмент, загальне",
+          "name_alignment": 0.75,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14200384",
+          "external_category_name": "Розмічальний інструмент",
+          "path": "Інструменти / Ручний інструмент / Розмічальний інструмент",
+          "name_alignment": 0.741,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1011,
+      "internal_slug": "haykoverty",
+      "internal_category_name": "Гайковерти",
+      "exportable_products": 15,
+      "unverified_products": 15,
+      "tier_breakdown": {
+        "gapfill_fallback": 15
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 15,
+      "candidates": [
+        {
+          "external_category_id": "211103",
+          "external_category_name": "Конверти",
+          "path": "Канцтовари / Папір та паперові вироби / Конверти",
+          "name_alignment": 0.778,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "5140402",
+          "external_category_name": "Конвертери",
+          "path": "Електрообладнання / Компоненти асутп / Перетворювачі / Конвертери",
+          "name_alignment": 0.7,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "420504",
+          "external_category_name": "Гайки",
+          "path": "Матеріали для ремонту / Скріплювальні вироби / Метричне кріплення / Гайки",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 831,
+      "internal_slug": "uzo-avtomaty-rele",
+      "internal_category_name": "УЗО автомати реле",
+      "exportable_products": 12,
+      "unverified_products": 12,
+      "tier_breakdown": {
+        "root_or_top_bucket": 12
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 12,
+      "candidates": [
+        {
+          "external_category_id": "282947",
+          "external_category_name": "Торгові автомати",
+          "path": "Обладнання та товари для надання послуг / Вендінгове і розважальне обладнання / Торгові автомати",
+          "name_alignment": 0.606,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "240658",
+          "external_category_name": "Котлетні автомати",
+          "path": "Обладнання та товари для надання послуг / Horeca&fast-food / Електромеханічне обладнання horeca&fast-food / Котлетні автомати",
+          "name_alignment": 0.588,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14190910",
+          "external_category_name": "Фотореле",
+          "path": "Електрообладнання / Компоненти асутп / Реле / Фотореле",
+          "name_alignment": 0.56,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1049,
+      "internal_slug": "aksesuary-do-tekhniky-kukhni",
+      "internal_category_name": "Аксесуари до техніки кухні",
+      "exportable_products": 12,
+      "unverified_products": 12,
+      "tier_breakdown": {
+        "gapfill_fallback": 12
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 12,
+      "candidates": [
+        {
+          "external_category_id": "3407",
+          "external_category_name": "Аксесуари для мототехніки",
+          "path": "Авто-, мото / Мототехніка / Аксесуари для мототехніки",
+          "name_alignment": 0.745,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "370242",
+          "external_category_name": "Аксесуари до парт",
+          "path": "Обладнання та товари для надання послуг / Комерційні меблі / Меблі для навчальних закладів / Аксесуари до парт",
+          "name_alignment": 0.651,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "150111",
+          "external_category_name": "Аксесуари для безпеки дітей",
+          "path": "Товари для дітей / Гігієна та догляд за дітьми / Аксесуари для безпеки дітей",
+          "name_alignment": 0.642,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 837,
+      "internal_slug": "sekatory-hilkorizy-sadovi-nozhytsi",
+      "internal_category_name": "Секатори гілкорізи садові ножиці",
+      "exportable_products": 12,
+      "unverified_products": 12,
+      "tier_breakdown": {
+        "root_or_top_bucket": 12
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 12,
+      "candidates": [
+        {
+          "external_category_id": "152217",
+          "external_category_name": "Столові ножі",
+          "path": "Товари для дому / Посуд / Столовий посуд / Столові ножі",
+          "name_alignment": 0.545,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "1250312",
+          "external_category_name": "Садові ножиці, секатори, ножі",
+          "path": "Дача, сад і город / Інструменти для обрізки / Садові ножиці, секатори, ножі",
+          "name_alignment": 0.52,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "1250350",
+          "external_category_name": "Садові доріжки",
+          "path": "Дача, сад і город / Садовий декор / Садові доріжки",
+          "name_alignment": 0.519,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 867,
+      "internal_slug": "hlechyky-hrafyny-nabory",
+      "internal_category_name": "Глечики графини набори",
+      "exportable_products": 11,
+      "unverified_products": 11,
+      "tier_breakdown": {
+        "root_or_top_bucket": 11
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 11,
+      "candidates": [
+        {
+          "external_category_id": "152102",
+          "external_category_name": "Графини, глечики, питні набори",
+          "path": "Товари для дому / Посуд / Столовий посуд / Графини, глечики, питні набори",
+          "name_alignment": 0.68,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "180610",
+          "external_category_name": "Покерні набори",
+          "path": "Подарунки, хобі, книги / Ігри / Покерні набори",
+          "name_alignment": 0.556,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "341541",
+          "external_category_name": "Диски на борони",
+          "path": "Вантажівки, автобуси, спецтехніка / Автозапчастини та комплектуючі / Запчастини до автотракторної, сільськогосподарської спецтехніки / Диски на борони",
+          "name_alignment": 0.541,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 838,
+      "internal_slug": "nastilni-lampy",
+      "internal_category_name": "Настільні лампи",
+      "exportable_products": 10,
+      "unverified_products": 10,
+      "tier_breakdown": {
+        "root_or_top_bucket": 10
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 10,
+      "candidates": [
+        {
+          "external_category_id": "14400804",
+          "external_category_name": "Паяльні лампи",
+          "path": "Промислове обладнання та верстати / Зварювальне та паяльне обладнання / Паяльне обладнання / Паяльні лампи",
+          "name_alignment": 0.786,
+          "confidence": "medium"
+        },
+        {
+          "external_category_id": "180607",
+          "external_category_name": "Настільні ігри",
+          "path": "Подарунки, хобі, книги / Ігри / Настільні ігри",
+          "name_alignment": 0.759,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "39050509",
+          "external_category_name": "Настільні лампи і нічники",
+          "path": "Товари для дому / Освітлення для дому / Настільні лампи і нічники",
+          "name_alignment": 0.75,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 832,
+      "internal_slug": "shlanhy",
+      "internal_category_name": "Шланги",
+      "exportable_products": 9,
+      "unverified_products": 9,
+      "tier_breakdown": {
+        "root_or_top_bucket": 9
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 9,
+      "candidates": [
+        {
+          "external_category_id": "421004",
+          "external_category_name": "Ланцюги",
+          "path": "Матеріали для ремонту / Скріплювальні вироби / Такелаж / Ланцюги",
+          "name_alignment": 0.769,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "12020409",
+          "external_category_name": "Шатуни",
+          "path": "Авто-, мото / Автозапчастини / Кривошипно-шатунний механізм (кшм) / Шатуни",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "135605",
+          "external_category_name": "Шлагбауми",
+          "path": "Будівництво / Будівельні матеріали / Ворота, огорожі, шлагбауми та комплектуючі / Шлагбауми",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 850,
+      "internal_slug": "shchyty-rozpodilni",
+      "internal_category_name": "Щити розподільні",
+      "exportable_products": 9,
+      "unverified_products": 9,
+      "tier_breakdown": {
+        "root_or_top_bucket": 9
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 9,
+      "candidates": [
+        {
+          "external_category_id": "142202",
+          "external_category_name": "Повітророзподільники",
+          "path": "Матеріали для ремонту / Побутова вентиляція / Повітророзподільники",
+          "name_alignment": 0.611,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "12023705",
+          "external_category_name": "Троси автомобільні",
+          "path": "Авто-, мото / Автозапчастини / Органи керування / Троси автомобільні",
+          "name_alignment": 0.588,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "145906",
+          "external_category_name": "Газорозподільні пункти",
+          "path": "Промислове обладнання та верстати / Енергообладнання / Газорозподільні пункти",
+          "name_alignment": 0.579,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1013,
+      "internal_slug": "farbopulty",
+      "internal_category_name": "Фарбопульти",
+      "exportable_products": 9,
+      "unverified_products": 9,
+      "tier_breakdown": {
+        "gapfill_fallback": 9
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 9,
+      "candidates": [
+        {
+          "external_category_id": "121212",
+          "external_category_name": "Фаркопи",
+          "path": "Авто-, мото / Автозапчастини / Кузовні запчастини / Фаркопи",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14201612",
+          "external_category_name": "Електричні фарбопульти",
+          "path": "Інструменти / Електроінструмент / Електричні фарбопульти",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14200504",
+          "external_category_name": "Пневматичні фарбопульти",
+          "path": "Інструменти / Пневматичний інструмент / Оснащення для пневматичного інструменту / Пневматичні фарбопульти",
+          "name_alignment": 0.647,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 839,
+      "internal_slug": "hrabli-lopaty-vyla",
+      "internal_category_name": "Граблі лопати вила",
+      "exportable_products": 9,
+      "unverified_products": 9,
+      "tier_breakdown": {
+        "root_or_top_bucket": 9
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 9,
+      "candidates": [
+        {
+          "external_category_id": "282905",
+          "external_category_name": "Гральні автомати",
+          "path": "Обладнання та товари для надання послуг / Вендінгове і розважальне обладнання / Гральні автомати",
+          "name_alignment": 0.588,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "180609",
+          "external_category_name": "Гральні карти",
+          "path": "Подарунки, хобі, книги / Ігри / Гральні карти",
+          "name_alignment": 0.581,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "1414",
+          "external_category_name": "Панелі оператора",
+          "path": "Промислове обладнання та верстати / Технологічне обладнання / Панелі оператора",
+          "name_alignment": 0.529,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 902,
+      "internal_slug": "vbudovani-mikrokhvylovi-pechi",
+      "internal_category_name": "Вбудовані мікрохвильові печі",
+      "exportable_products": 8,
+      "unverified_products": 8,
+      "tier_breakdown": {
+        "gapfill_fallback": 8
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 8,
+      "candidates": [
+        {
+          "external_category_id": "605",
+          "external_category_name": "Мікрохвильові печі",
+          "path": "Техніка та електроніка / Побутова техніка / Велика побутова техніка для кухні / Мікрохвильові печі",
+          "name_alignment": 0.783,
+          "confidence": "medium"
+        },
+        {
+          "external_category_id": "61911",
+          "external_category_name": "Вбудовані варильні поверхні",
+          "path": "Техніка та електроніка / Побутова техніка / Велика побутова техніка для кухні / Вбудовані варильні поверхні",
+          "name_alignment": 0.691,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "150202",
+          "external_category_name": "Посуд для духових і мікрохвильових печей",
+          "path": "Товари для дому / Посуд / Посуд для приготування / Посуд для духових і мікрохвильових печей",
+          "name_alignment": 0.647,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 893,
+      "internal_slug": "myasorubky",
+      "internal_category_name": "Мясорубки",
+      "exportable_products": 6,
+      "unverified_products": 6,
+      "tier_breakdown": {
+        "gapfill_fallback": 6
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 6,
+      "candidates": [
+        {
+          "external_category_id": "150901",
+          "external_category_name": "Обручки",
+          "path": "Весільні товари / Обручки",
+          "name_alignment": 0.625,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "63005",
+          "external_category_name": "Електричні м'ясорубки",
+          "path": "Техніка та електроніка / Побутова техніка / Дрібна побутова техніка для кухні / Електричні м'ясорубки",
+          "name_alignment": 0.6,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "702",
+          "external_category_name": "Ноутбуки",
+          "path": "Техніка та електроніка / Комп'ютерна техніка та пз / Ноутбуки",
+          "name_alignment": 0.588,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 995,
+      "internal_slug": "kusachky",
+      "internal_category_name": "Кусачки",
+      "exportable_products": 6,
+      "unverified_products": 6,
+      "tier_breakdown": {
+        "gapfill_fallback": 6
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 6,
+      "candidates": [
+        {
+          "external_category_id": "1281102",
+          "external_category_name": "Косарки",
+          "path": "Сільгосппродукція, техніка та обладнання / Сільськогосподарська техніка / Навісне та причіпне сільгоспобладнання / Косарки",
+          "name_alignment": 0.714,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15230505",
+          "external_category_name": "Качалки",
+          "path": "Товари для дому / Посуд / Кухонне приладдя / Качалки",
+          "name_alignment": 0.714,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "150404",
+          "external_category_name": "Свічки",
+          "path": "Товари для дому / Декор для дому / Свічки",
+          "name_alignment": 0.615,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 891,
+      "internal_slug": "skyborizky-slaysery",
+      "internal_category_name": "Скиборізки слайсери",
+      "exportable_products": 6,
+      "unverified_products": 6,
+      "tier_breakdown": {
+        "gapfill_fallback": 6
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 6,
+      "candidates": [
+        {
+          "external_category_id": "63003",
+          "external_category_name": "Скиборізки",
+          "path": "Техніка та електроніка / Побутова техніка / Дрібна побутова техніка для кухні / Скиборізки",
+          "name_alignment": 0.69,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15230408",
+          "external_category_name": "Овочерізки, яйцерізки",
+          "path": "Товари для дому / Посуд / Кухонне приладдя / Овочерізки, яйцерізки",
+          "name_alignment": 0.564,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "2006",
+          "external_category_name": "Скейтборди та ролерсерфи",
+          "path": "Спорт і відпочинок / Спортивні товари / Ролики, скейтборди та самокати / Скейтборди та ролерсерфи",
+          "name_alignment": 0.558,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 856,
+      "internal_slug": "spetsovnyky-podriblyuvachi-spetsiy",
+      "internal_category_name": "Спецовники подріблювачі спецій",
+      "exportable_products": 6,
+      "unverified_products": 6,
+      "tier_breakdown": {
+        "root_or_top_bucket": 6
+      },
+      "current_external_id": "1012",
+      "current_prom_name": "Дім, дача та сад",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 6,
+      "candidates": [
+        {
+          "external_category_id": "1250304",
+          "external_category_name": "Садові  подрібнювачі",
+          "path": "Дача, сад і город / Інструменти для обрізки / Садові  подрібнювачі",
+          "name_alignment": 0.612,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "1281105",
+          "external_category_name": "Польові подрібнювачі рослинних залишків",
+          "path": "Сільгосппродукція, техніка та обладнання / Сільськогосподарська техніка / Навісне та причіпне сільгоспобладнання / Польові подрібнювачі рослинних залишків",
+          "name_alignment": 0.522,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "12020605",
+          "external_category_name": "Повторювачі поворотів",
+          "path": "Авто-, мото / Автозапчастини / Світлові прилади транспорту / Повторювачі поворотів",
+          "name_alignment": 0.51,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1016,
+      "internal_slug": "klishchi-hospodarski",
+      "internal_category_name": "Кліщі господарські",
+      "exportable_products": 6,
+      "unverified_products": 6,
+      "tier_breakdown": {
+        "gapfill_fallback": 6
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 6,
+      "candidates": [
+        {
+          "external_category_id": "151407",
+          "external_category_name": "Господарські тази",
+          "path": "Товари для дому / Догляд за будинком / Прання і прасування / Господарські тази",
+          "name_alignment": 0.686,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "151413",
+          "external_category_name": "Господарські відра",
+          "path": "Товари для дому / Догляд за будинком / Прибирання / Господарські відра",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "380530",
+          "external_category_name": "Господарські сумки",
+          "path": "Товари для дому / Господарський інвентар / Господарські витратні матеріали / Господарські сумки",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1005,
+      "internal_slug": "nozhi-budivelni-leza",
+      "internal_category_name": "Ножі будівельні леза",
+      "exportable_products": 5,
+      "unverified_products": 5,
+      "tier_breakdown": {
+        "gapfill_fallback": 5
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 5,
+      "candidates": [
+        {
+          "external_category_id": "141706",
+          "external_category_name": "Будівельні фени",
+          "path": "Інструменти / Електроінструмент / Будівельні фени",
+          "name_alignment": 0.686,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "13070605",
+          "external_category_name": "Будівельна глина",
+          "path": "Будівництво / Будівельні матеріали / Сипкі матеріали / Будівельна глина",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "13071002",
+          "external_category_name": "Будівельні фарби",
+          "path": "Будівництво / Оздоблювальні матеріали / Лакофарбові будівельні матеріали / Будівельні фарби",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 961,
+      "internal_slug": "nastilni-ihry-holovolomky",
+      "internal_category_name": "Настільні ігри головоломки",
+      "exportable_products": 4,
+      "unverified_products": 4,
+      "tier_breakdown": {
+        "root_or_top_bucket": 4
+      },
+      "current_external_id": "1011",
+      "current_prom_name": "Дозвілля, навчання, розвиток",
+      "map_source": "gapfill_alias",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 4,
+      "candidates": [
+        {
+          "external_category_id": "180613",
+          "external_category_name": "Пазли і головоломки",
+          "path": "Подарунки, хобі, книги / Ігри / Пазли і головоломки",
+          "name_alignment": 0.711,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "180607",
+          "external_category_name": "Настільні ігри",
+          "path": "Подарунки, хобі, книги / Ігри / Настільні ігри",
+          "name_alignment": 0.7,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14201524",
+          "external_category_name": "Хонінгувальні головки",
+          "path": "Інструменти / Оснащення для інструменту / Хонінгувальні головки",
+          "name_alignment": 0.596,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 906,
+      "internal_slug": "khlibopichky",
+      "internal_category_name": "Хлібопічки",
+      "exportable_products": 4,
+      "unverified_products": 4,
+      "tier_breakdown": {
+        "gapfill_fallback": 4
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 4,
+      "candidates": [
+        {
+          "external_category_id": "63007",
+          "external_category_name": "Хлібопечі",
+          "path": "Техніка та електроніка / Побутова техніка / Дрібна побутова техніка для кухні / Хлібопечі",
+          "name_alignment": 0.737,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "152601",
+          "external_category_name": "Попільнички",
+          "path": "Товари для дому / Декор для дому / Інтер'єрні аксесуари / Попільнички",
+          "name_alignment": 0.571,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "150402",
+          "external_category_name": "Лампочки",
+          "path": "Товари для дому / Освітлення для дому / Лампочки",
+          "name_alignment": 0.556,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 989,
+      "internal_slug": "nozhivky-pyly-polotna",
+      "internal_category_name": "Ножівки пили полотна",
+      "exportable_products": 4,
+      "unverified_products": 4,
+      "tier_breakdown": {
+        "gapfill_fallback": 4
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 4,
+      "candidates": [
+        {
+          "external_category_id": "14201502",
+          "external_category_name": "Ножувальні полотна",
+          "path": "Інструменти / Оснащення для інструменту / Ножувальні полотна",
+          "name_alignment": 0.632,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15090210",
+          "external_category_name": "Комплекти прикрас з золота",
+          "path": "Аксесуари та прикраси / Ювелірні вироби / Ювелірні вироби з золота / Комплекти прикрас з золота",
+          "name_alignment": 0.522,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "21111106",
+          "external_category_name": "Полотна",
+          "path": "Подарунки, хобі, книги / Рукоділля / Малювання і аплікація / Полотна",
+          "name_alignment": 0.519,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 30,
+      "internal_slug": "okholodzhennya-dlya-ssd-ta-zhorstkykh-dyskiv",
+      "internal_category_name": "Охолодження для SSD та жорстких дисків",
+      "exportable_products": 3,
+      "unverified_products": 3,
+      "tier_breakdown": {
+        "auto_low_confidence": 3
+      },
+      "current_external_id": "2002",
+      "current_prom_name": "Все для боулінгу",
+      "map_source": "auto_matcher",
+      "unverified_reason": "auto_matcher_below_threshold",
+      "current_id_in_cabinet_xls": true,
+      "legacy_or_non_cabinet_id": false,
+      "unverified_reason_tier": "auto_low_confidence",
+      "additional_coverage_if_fixed": 3,
+      "candidates": [
+        {
+          "external_category_id": "71110",
+          "external_category_name": "Кишені для жорстких дисків",
+          "path": "Техніка та електроніка / Комп'ютерна техніка та пз / Комп'ютерні аксесуари / Кишені для жорстких дисків",
+          "name_alignment": 0.688,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "6430503",
+          "external_category_name": "Обладнання для виробництва кондитерських виробів",
+          "path": "Промислове обладнання та верстати / Обладнання для харчової промисловості / Обладнання для хлібобулочних та кондитерських виробів / Обладнання для виробництва кондитерських виробів",
+          "name_alignment": 0.558,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "147106",
+          "external_category_name": "Обладнання для виробництва пластикових виробів",
+          "path": "Промислове обладнання та верстати / Виробниче обладнання / Обладнання для обробки пластику та гуми / Обладнання для виробництва пластикових виробів",
+          "name_alignment": 0.548,
+          "confidence": "low"
+        }
+      ],
+      "constraints": null
+    },
+    {
+      "internal_category_id": 888,
+      "internal_slug": "nastilni-plyty",
+      "internal_category_name": "Настільні плити",
+      "exportable_products": 3,
+      "unverified_products": 3,
+      "tier_breakdown": {
+        "gapfill_fallback": 3
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 3,
+      "candidates": [
+        {
+          "external_category_id": "180607",
+          "external_category_name": "Настільні ігри",
+          "path": "Подарунки, хобі, книги / Ігри / Настільні ігри",
+          "name_alignment": 0.759,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "282942",
+          "external_category_name": "Навчальні плакати",
+          "path": "Обладнання та товари для надання послуг / Обладнання для навчальних закладів / Навчальні плакати",
+          "name_alignment": 0.688,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "701",
+          "external_category_name": "Настільні комп'ютери",
+          "path": "Техніка та електроніка / Комп'ютерна техніка та пз / Настільні комп'ютери",
+          "name_alignment": 0.686,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1014,
+      "internal_slug": "frezer",
+      "internal_category_name": "Фрезер",
+      "exportable_products": 3,
+      "unverified_products": 3,
+      "tier_breakdown": {
+        "gapfill_fallback": 3
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 3,
+      "candidates": [
+        {
+          "external_category_id": "14201519",
+          "external_category_name": "Фрези",
+          "path": "Інструменти / Оснащення для інструменту / Фрези",
+          "name_alignment": 0.727,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "2105",
+          "external_category_name": "Шредери",
+          "path": "Обладнання та товари для надання послуг / Офісна техніка / Шредери",
+          "name_alignment": 0.615,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "141703",
+          "external_category_name": "Фрезерні машини",
+          "path": "Інструменти / Електроінструмент / Фрезерні машини",
+          "name_alignment": 0.571,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1020,
+      "internal_slug": "ploskohubtsi",
+      "internal_category_name": "Плоскогубці",
+      "exportable_products": 3,
+      "unverified_products": 3,
+      "tier_breakdown": {
+        "gapfill_fallback": 3
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 3,
+      "candidates": [
+        {
+          "external_category_id": "608",
+          "external_category_name": "Пилососи",
+          "path": "Техніка та електроніка / Побутова техніка / Побутова техніка для дому / Пилососи",
+          "name_alignment": 0.526,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14200341",
+          "external_category_name": "Пасатижі, плоскогубці, тонкогубці",
+          "path": "Інструменти / Ручний інструмент / Губцеві інструменти / Пасатижі, плоскогубці, тонкогубці",
+          "name_alignment": 0.524,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "203531",
+          "external_category_name": "Льодоруби",
+          "path": "Спорт і відпочинок / Екстремальні види спорту / Альпінізм / Льодоруби",
+          "name_alignment": 0.5,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 68,
+      "internal_slug": "klaviatury-do-planshetiv",
+      "internal_category_name": "Клавіатури до планшетів",
+      "exportable_products": 2,
+      "unverified_products": 2,
+      "tier_breakdown": {
+        "auto_low_confidence": 2
+      },
+      "current_external_id": "2006",
+      "current_prom_name": "Скейтборди та ролерсерфи",
+      "map_source": "auto_matcher",
+      "unverified_reason": "auto_matcher_below_threshold",
+      "current_id_in_cabinet_xls": true,
+      "legacy_or_non_cabinet_id": false,
+      "unverified_reason_tier": "auto_low_confidence",
+      "additional_coverage_if_fixed": 2,
+      "candidates": [
+        {
+          "external_category_id": "70713",
+          "external_category_name": "Корпуси для планшетів",
+          "path": "Техніка та електроніка / Комп'ютерна техніка та пз / Комплектуючі для комп'ютерної техніки / Корпуси для планшетів",
+          "name_alignment": 0.682,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "71114",
+          "external_category_name": "Аксесуари до графічних планшетів",
+          "path": "Техніка та електроніка / Комп'ютерна техніка та пз / Комп'ютерні аксесуари / Аксесуари до графічних планшетів",
+          "name_alignment": 0.618,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "7070903",
+          "external_category_name": "Клавіатурні блоки для ноутбуків",
+          "path": "Техніка та електроніка / Комп'ютерна техніка та пз / Комплектуючі для комп'ютерної техніки / Клавіатурні блоки для ноутбуків",
+          "name_alignment": 0.593,
+          "confidence": "low"
+        }
+      ],
+      "constraints": null
+    },
+    {
+      "internal_category_id": 992,
+      "internal_slug": "aksesuary-dlya-salonu-i-bahazhnyka",
+      "internal_category_name": "Аксесуари для салону і багажника",
+      "exportable_products": 2,
+      "unverified_products": 2,
+      "tier_breakdown": {
+        "gapfill_fallback": 2
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 2,
+      "candidates": [
+        {
+          "external_category_id": "54003",
+          "external_category_name": "Аксесуари для запобіжників",
+          "path": "Електрообладнання / Обладнання для електропостачання / Запобіжники та їх компоненти / Аксесуари для запобіжників",
+          "name_alignment": 0.724,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "152906",
+          "external_category_name": "Аксесуари для бару, загальне",
+          "path": "Товари для дому / Посуд / Аксесуари для бару / Аксесуари для бару, загальне",
+          "name_alignment": 0.712,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15050211",
+          "external_category_name": "Аксесуари для саун і лазень, загальне",
+          "path": "Дача, сад і город / Обладнання для саун і лазень / Аксесуари для саун і лазень / Аксесуари для саун і лазень, загальне",
+          "name_alignment": 0.706,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 879,
+      "internal_slug": "aksesuary-do-dribnoyi-tekhniky-dlya-kukhni",
+      "internal_category_name": "Аксесуари до дрібної техніки для кухні",
+      "exportable_products": 2,
+      "unverified_products": 2,
+      "tier_breakdown": {
+        "gapfill_fallback": 2
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 2,
+      "candidates": [
+        {
+          "external_category_id": "3407",
+          "external_category_name": "Аксесуари для мототехніки",
+          "path": "Авто-, мото / Мототехніка / Аксесуари для мототехніки",
+          "name_alignment": 0.635,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "330901",
+          "external_category_name": "Аксесуари та змінні касети для гоління",
+          "path": "Краса та здоров'я / Чоловіча косметика та аксесуари для гоління / Аксесуари та змінні касети для гоління",
+          "name_alignment": 0.605,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "150111",
+          "external_category_name": "Аксесуари для безпеки дітей",
+          "path": "Товари для дітей / Гігієна та догляд за дітьми / Аксесуари для безпеки дітей",
+          "name_alignment": 0.585,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 901,
+      "internal_slug": "parovarky",
+      "internal_category_name": "Пароварки",
+      "exportable_products": 2,
+      "unverified_products": 2,
+      "tier_breakdown": {
+        "gapfill_fallback": 2
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 2,
+      "candidates": [
+        {
+          "external_category_id": "15230308",
+          "external_category_name": "Пароварки",
+          "path": "Техніка та електроніка / Побутова техніка / Дрібна побутова техніка для кухні / Пароварки",
+          "name_alignment": 1.0,
+          "confidence": "high"
+        },
+        {
+          "external_category_id": "15230306",
+          "external_category_name": "Скороварки",
+          "path": "Товари для дому / Посуд / Посуд для приготування / Скороварки",
+          "name_alignment": 0.737,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15230312",
+          "external_category_name": "Самовари",
+          "path": "Товари для дому / Посуд / Посуд для чаю та кави / Самовари",
+          "name_alignment": 0.706,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 900,
+      "internal_slug": "vbudovani-posudomyyni-mashyny",
+      "internal_category_name": "Вбудовані посудомийні машини",
+      "exportable_products": 2,
+      "unverified_products": 2,
+      "tier_breakdown": {
+        "gapfill_fallback": 2
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 2,
+      "candidates": [
+        {
+          "external_category_id": "615",
+          "external_category_name": "Посудомийні машини",
+          "path": "Техніка та електроніка / Побутова техніка / Велика побутова техніка для кухні / Посудомийні машини",
+          "name_alignment": 0.783,
+          "confidence": "medium"
+        },
+        {
+          "external_category_id": "240630",
+          "external_category_name": "Професійні посудомийні машини",
+          "path": "Обладнання та товари для надання послуг / Horeca&fast-food / Електромеханічне обладнання horeca&fast-food / Професійні посудомийні машини",
+          "name_alignment": 0.772,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "61903",
+          "external_category_name": "Вбудовані духові шафи",
+          "path": "Техніка та електроніка / Побутова техніка / Велика побутова техніка для кухні / Вбудовані духові шафи",
+          "name_alignment": 0.612,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1010,
+      "internal_slug": "aksesuary-dlya-zvaryuvalnykh-robit",
+      "internal_category_name": "Аксесуари для зварювальних робіт",
+      "exportable_products": 2,
+      "unverified_products": 2,
+      "tier_breakdown": {
+        "gapfill_fallback": 2
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 2,
+      "candidates": [
+        {
+          "external_category_id": "34706",
+          "external_category_name": "Аксесуари для карнавальних костюмів",
+          "path": "Одяг та взуття / Карнавальні костюми / Аксесуари для карнавальних костюмів",
+          "name_alignment": 0.776,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "154003",
+          "external_category_name": "Аксесуари для ванних кімнат",
+          "path": "Матеріали для ремонту / Сантехніка / Приналежності для ванної та туалету / Аксесуари для ванних кімнат",
+          "name_alignment": 0.746,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "180616",
+          "external_category_name": "Аксесуари для настільних ігор",
+          "path": "Подарунки, хобі, книги / Ігри / Аксесуари для настільних ігор",
+          "name_alignment": 0.721,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1004,
+      "internal_slug": "pyly-dyskovi",
+      "internal_category_name": "Пили дискові",
+      "exportable_products": 2,
+      "unverified_products": 2,
+      "tier_breakdown": {
+        "gapfill_fallback": 2
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 2,
+      "candidates": [
+        {
+          "external_category_id": "14201506",
+          "external_category_name": "Пилки для лобзиків",
+          "path": "Інструменти / Оснащення для інструменту / Пилки для лобзиків",
+          "name_alignment": 0.6,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "80120209",
+          "external_category_name": "Ковпаки для дисків",
+          "path": "Авто-, мото / Диски і шини / Ковпаки для дисків",
+          "name_alignment": 0.6,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "331205",
+          "external_category_name": "Прилади для завивки вій",
+          "path": "Краса та здоров'я / Декоративна косметика / Аксесуари для макіяжу / Прилади для завивки вій",
+          "name_alignment": 0.571,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 890,
+      "internal_slug": "podribnyuvachi-chopery",
+      "internal_category_name": "Подрібнювачі чопери",
+      "exportable_products": 2,
+      "unverified_products": 2,
+      "tier_breakdown": {
+        "gapfill_fallback": 2
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 2,
+      "candidates": [
+        {
+          "external_category_id": "240609",
+          "external_category_name": "Подрібнювачі льоду",
+          "path": "Обладнання та товари для надання послуг / Horeca&fast-food / Електромеханічне обладнання horeca&fast-food / Подрібнювачі льоду",
+          "name_alignment": 0.757,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "162536",
+          "external_category_name": "Осрібнювач води",
+          "path": "Краса та здоров'я / Товари для здоров'я / Домашня медична техніка / Осрібнювач води",
+          "name_alignment": 0.706,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "1250304",
+          "external_category_name": "Садові  подрібнювачі",
+          "path": "Дача, сад і город / Інструменти для обрізки / Садові  подрібнювачі",
+          "name_alignment": 0.632,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 991,
+      "internal_slug": "zakhysni-okulyary",
+      "internal_category_name": "Захисні окуляри",
+      "exportable_products": 2,
+      "unverified_products": 2,
+      "tier_breakdown": {
+        "gapfill_fallback": 2
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 2,
+      "candidates": [
+        {
+          "external_category_id": "33902",
+          "external_category_name": "Сонцезахисні окуляри",
+          "path": "Аксесуари та прикраси / Аксесуари / Сонцезахисні окуляри",
+          "name_alignment": 0.857,
+          "confidence": "medium"
+        },
+        {
+          "external_category_id": "204008",
+          "external_category_name": "Захисні шорти",
+          "path": "Спорт і відпочинок / Екстремальні види спорту / Спортивний захист / Захисні шорти",
+          "name_alignment": 0.786,
+          "confidence": "medium"
+        },
+        {
+          "external_category_id": "181301",
+          "external_category_name": "Тактичні окуляри",
+          "path": "Воєнторг / Тактичний захист та екіпірування / Тактичні окуляри",
+          "name_alignment": 0.774,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 976,
+      "internal_slug": "stiyky-tumby-video-stiny-polytsi",
+      "internal_category_name": "Стійки тумби відео стіни полиці",
+      "exportable_products": 1,
+      "unverified_products": 1,
+      "tier_breakdown": {
+        "root_or_top_bucket": 1
+      },
+      "current_external_id": "1010",
+      "current_prom_name": "Аксесуари до телевізорів",
+      "map_source": "gapfill_alias",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 1,
+      "candidates": [
+        {
+          "external_category_id": "6371822",
+          "external_category_name": "Стійки для світлових приладів",
+          "path": "Обладнання та товари для надання послуг / Професійне аудіо-, відео-, фото обладнання / Стійки для світлових приладів",
+          "name_alignment": 0.533,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "37034001",
+          "external_category_name": "Книжкові шафи й полиці",
+          "path": "Товари для дому / Меблі / Шафи / Книжкові шафи й полиці",
+          "name_alignment": 0.475,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "15030416",
+          "external_category_name": "Підставки під системний блок",
+          "path": "Обладнання та товари для надання послуг / Комерційні меблі / Офісні меблі / Підставки під системний блок",
+          "name_alignment": 0.475,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 905,
+      "internal_slug": "mlynnytsi",
+      "internal_category_name": "Млинниці",
+      "exportable_products": 1,
+      "unverified_products": 1,
+      "tier_breakdown": {
+        "gapfill_fallback": 1
+      },
+      "current_external_id": "2035",
+      "current_prom_name": "Кухонна техніка",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 1,
+      "candidates": [
+        {
+          "external_category_id": "130121",
+          "external_category_name": "Мильниці",
+          "path": "Матеріали для ремонту / Сантехніка / Приналежності для ванної та туалету / Мильниці",
+          "name_alignment": 0.75,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "400903",
+          "external_category_name": "Милиці",
+          "path": "Медикаменти та медичні товари / Товари для людей з інвалідністю / Милиці",
+          "name_alignment": 0.714,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "283007",
+          "external_category_name": "Монетниці",
+          "path": "Обладнання та товари для надання послуг / Обладнання для торгівлі / Касове/прикасове обладнання / Монетниці",
+          "name_alignment": 0.706,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 1000,
+      "internal_slug": "ruletky",
+      "internal_category_name": "Рулетки",
+      "exportable_products": 1,
+      "unverified_products": 1,
+      "tier_breakdown": {
+        "gapfill_fallback": 1
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 1,
+      "candidates": [
+        {
+          "external_category_id": "153805",
+          "external_category_name": "Ролети",
+          "path": "Товари для дому / Оформлення вікон / Ролети",
+          "name_alignment": 0.769,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "120607",
+          "external_category_name": "Рейки",
+          "path": "Авіа-, ж/д-, водний транспорт / Залізничний транспорт і комплектуючі / Елементи й комплектуюча верхньої будови колії / Рейки",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "14200310",
+          "external_category_name": "Викрутки",
+          "path": "Інструменти / Ручний інструмент / Викрутки",
+          "name_alignment": 0.667,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 990,
+      "internal_slug": "sverdla",
+      "internal_category_name": "Свердла",
+      "exportable_products": 1,
+      "unverified_products": 1,
+      "tier_breakdown": {
+        "gapfill_fallback": 1
+      },
+      "current_external_id": "2037",
+      "current_prom_name": "Інструменти",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "gapfill_parent",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "gapfill_fallback",
+      "additional_coverage_if_fixed": 1,
+      "candidates": [
+        {
+          "external_category_id": "14201607",
+          "external_category_name": "Свердла, бури",
+          "path": "Інструменти / Оснащення для інструменту / Свердла, бури",
+          "name_alignment": 0.737,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "70302",
+          "external_category_name": "Сервери",
+          "path": "Телекомунікації та зв'язок / Серверне обладнання / Сервери",
+          "name_alignment": 0.571,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "40605",
+          "external_category_name": "Простирадла",
+          "path": "Товари для дому / Текстиль / Текстиль для спальні / Простирадла",
+          "name_alignment": 0.556,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    },
+    {
+      "internal_category_id": 966,
+      "internal_slug": "ihrovi-nabory",
+      "internal_category_name": "Ігрові набори",
+      "exportable_products": 1,
+      "unverified_products": 1,
+      "tier_breakdown": {
+        "root_or_top_bucket": 1
+      },
+      "current_external_id": "1011",
+      "current_prom_name": "Дозвілля, навчання, розвиток",
+      "map_source": "gapfill_parent",
+      "unverified_reason": "denylist_parent_bucket",
+      "current_id_in_cabinet_xls": false,
+      "legacy_or_non_cabinet_id": true,
+      "unverified_reason_tier": "root_or_top_bucket",
+      "additional_coverage_if_fixed": 1,
+      "candidates": [
+        {
+          "external_category_id": "2629",
+          "external_category_name": "Тематичні ігрові набори",
+          "path": "Товари для дітей / Іграшки / Тематичні ігрові набори",
+          "name_alignment": 0.722,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "152908",
+          "external_category_name": "Винні набори",
+          "path": "Товари для дому / Посуд / Аксесуари для бару / Винні набори",
+          "name_alignment": 0.72,
+          "confidence": "low"
+        },
+        {
+          "external_category_id": "180605",
+          "external_category_name": "Ігрові столи",
+          "path": "Подарунки, хобі, книги / Ігри / Ігрові столи",
+          "name_alignment": 0.72,
+          "confidence": "low"
+        }
+      ],
+      "constraints": "legacy_prom_id_not_in_cabinet_xls"
+    }
+  ]
+}

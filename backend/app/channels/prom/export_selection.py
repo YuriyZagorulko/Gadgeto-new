@@ -46,6 +46,7 @@ ELIGIBLE_JOINS = """
     JOIN channel_external_categories cec
       ON cec.channel_id = ccm.channel_id
      AND cec.external_id = ccm.external_category_id
+     AND COALESCE(cec.taxonomy_kind, 'marketplace') = 'marketplace'
 """
 
 # Canonical Prom export eligibility.
@@ -100,6 +101,7 @@ _DISTINCT_PRODUCTS = f"""
       JOIN channel_external_categories cec
         ON cec.channel_id = ccm.channel_id
        AND cec.external_id = ccm.external_category_id
+       AND COALESCE(cec.taxonomy_kind, 'marketplace') = 'marketplace'
       LEFT JOIN brands b ON b.id = p.brand_id
      WHERE p.is_active = TRUE
        AND p.is_visible = TRUE
@@ -464,6 +466,7 @@ def select_product_ids(cur, channel_id: int) -> List[int]:
                       JOIN channel_external_categories cec
                         ON cec.channel_id = ccm.channel_id
                        AND cec.external_id = ccm.external_category_id
+                       AND COALESCE(cec.taxonomy_kind, 'marketplace') = 'marketplace'
                      WHERE p.is_active = TRUE
                        AND p.is_visible = TRUE
                        AND p.price > 0

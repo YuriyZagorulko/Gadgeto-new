@@ -108,7 +108,8 @@ def _load_local_categories(cur, min_products: int) -> list[tuple[int, str]]:
 def _load_prom_categories(cur, channel_id: int) -> dict[str, str]:
     """Return {external_id: name} for the channel."""
     cur.execute(
-        "SELECT external_id, name FROM channel_external_categories WHERE channel_id = %s",
+        "SELECT external_id, name FROM channel_external_categories "
+        "WHERE channel_id = %s AND COALESCE(taxonomy_kind, 'marketplace') = 'marketplace'",
         (channel_id,),
     )
     return {r["external_id"]: r["name"].strip() for r in cur.fetchall()}

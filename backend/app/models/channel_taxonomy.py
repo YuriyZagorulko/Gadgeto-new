@@ -24,6 +24,8 @@ class ChannelExternalCategory(Base):
     parent_external_id = Column(String(255), nullable=True, index=True)
     name = Column(String(500), nullable=False)
     path = Column(Text, nullable=True)
+    # Prom: ``marketplace`` (YML categoryId) vs ``seller_group`` (cabinet API groups).
+    taxonomy_kind = Column(String(32), nullable=False, default="marketplace", server_default="marketplace")
     raw_json = Column(Text, nullable=True)
     fetched_at = Column(DateTime, nullable=True)
 

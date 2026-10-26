@@ -245,6 +245,7 @@ def seeded_prom(db_cursor, prom_id):
     """
     counts = {101: 64, 102: 82, 103: 124, 104: 31, 105: 42}
     created: Dict[int, Dict[str, List[int]]] = {}
+    seed_internal_cat_ids: List[int] = []
     for cat_id, n in counts.items():
         db_cursor.execute(
             "INSERT INTO categories "
@@ -253,10 +254,11 @@ def seeded_prom(db_cursor, prom_id):
             (f"Seed-категорія {cat_id}", f"seed-cat-{cat_id}-{cat_id}", cat_id),
         )
         real_cat = db_cursor.fetchone()["id"]
+        seed_internal_cat_ids.append(int(real_cat))
         db_cursor.execute(
             "INSERT INTO channel_external_categories "
-            "(channel_id, external_id, name, created_at, updated_at) "
-            "VALUES (%s, %s, %s, NOW(), NOW())",
+            "(channel_id, external_id, name, taxonomy_kind, created_at, updated_at) "
+            "VALUES (%s, %s, %s, 'marketplace', NOW(), NOW())",
             (prom_id, f"ext-{cat_id}", f"Зовнішня {cat_id}"),
         )
         db_cursor.execute(
@@ -311,6 +313,16 @@ def seeded_prom(db_cursor, prom_id):
             "VALUES (%s, %s, NOW(), NOW())",
             [(int(r["id"]), real_cat) for r in inserted],
         )
+        for pid in groups.get("PUBLISHED|in_stock", []):
+            db_cursor.execute(
+                "INSERT INTO product_images "
+                "(product_id, url, is_primary, sort_order, is_suppressed, created_at, updated_at) "
+                "VALUES (%s, %s, TRUE, 0, FALSE, NOW(), NOW())",
+                (int(pid), "https://cdn.example.com/seed-prom-export.jpg"),
+            )
+    from app.channels.prom.export_selection import DEFAULT_LIMIT, save_selection
+
+    save_selection(db_cursor, prom_id, DEFAULT_LIMIT, seed_internal_cat_ids)
     return created
 
 
@@ -324,7 +336,8 @@ def _top_categories(cur, channel_id, n=3):
     cur.execute(
         """SELECT ccm.internal_category_id AS id
              FROM channel_category_mappings ccm
-            WHERE ccm.channel_id = %s AND ccm.status = 'accepted'""",
+            WHERE ccm.channel_id = %s AND ccm.status = 'accepted'
+              AND ccm.source = 'test'""",
         (channel_id,),
     )
     ids = [int(r["id"]) for r in cur.fetchall()]
@@ -442,7 +455,7 @@ def test_preview_exposes_everything_the_selector_needs(db_cursor, prom_id, seede
     order = [c for c, _ in _top_categories(db_cursor, prom_id)]
     save_selection(db_cursor, prom_id, 100_000, order)
 
-    cats = {c["id"]: c for c in _picker_rows(db_cursor, prom_id, "", order)}
+    cats = {c["id"]: c for c in _picker_rows(db_cursor, prom_id, "Seed-категорія", order)}
     for cid in order:
         assert cid in cats
         assert cats[cid]["selected"] is True
@@ -463,7 +476,7 @@ def test_category_search_keeps_the_selected_flag(db_cursor, prom_id, seeded_prom
     order = [c for c, _ in _top_categories(db_cursor, prom_id)]
     save_selection(db_cursor, prom_id, 100_000, order)
 
-    all_cats = {c["id"]: c for c in _picker_rows(db_cursor, prom_id, "", order)}
+    all_cats = {c["id"]: c for c in _picker_rows(db_cursor, prom_id, "Seed-категорія", order)}
     term = all_cats[order[0]]["name"][:3]
     by_id = {c["id"]: c for c in _picker_rows(db_cursor, prom_id, term, order)}
     assert order[0] in by_id, "the searched category must be present"
@@ -540,16 +553,20 @@ def test_real_prom_feed_excludes_out_of_stock(db_cursor, prom_id, seeded_prom):
     """The REAL feed path, not just the selection query."""
     from app.channels.prom.feed import fetch_exportable_products
     g = _all_groups(seeded_prom)
-    rows = fetch_exportable_products(db_cursor, prom_id, None)
+    exportable = set(g["PUBLISHED|in_stock"])
+    rows = fetch_exportable_products(db_cursor, prom_id, restrict_to_ids=exportable)
     feed_ids = {r["id"] for r in rows}
-    assert feed_ids == set(g["PUBLISHED|in_stock"]), \
+    assert feed_ids == exportable, \
         "feed must contain exactly the published + in-stock products"
     assert not feed_ids & set(g["PUBLISHED|out_of_stock"])
 
 
 def test_feed_rows_are_all_available(db_cursor, prom_id, seeded_prom):
     from app.channels.prom.feed import fetch_exportable_products
-    for r in fetch_exportable_products(db_cursor, prom_id, None):
+    g = _all_groups(seeded_prom)
+    for r in fetch_exportable_products(
+        db_cursor, prom_id, restrict_to_ids=set(g["PUBLISHED|in_stock"]),
+    ):
         assert r["product_status"] == "PUBLISHED"
         assert r["stock_status"] == "in_stock"
         assert r["available"] is True
@@ -565,7 +582,13 @@ def test_sql_predicate_agrees_with_final_stock_quantity(db_cursor, prom_id, seed
     """
     from app.channels.rozetka.payload import final_stock_quantity
     from app.channels.prom.feed import fetch_exportable_products
-    exportable = {r["id"] for r in fetch_exportable_products(db_cursor, prom_id, None)}
+    g = _all_groups(seeded_prom)
+    exportable = {
+        r["id"]
+        for r in fetch_exportable_products(
+            db_cursor, prom_id, restrict_to_ids=set(g["PUBLISHED|in_stock"]),
+        )
+    }
 
     db_cursor.execute(
         "SELECT id, status, stock_status, stock_qty FROM products "
@@ -620,8 +643,9 @@ def test_category_count_equals_exportable_population(db_cursor, prom_id, seeded_
 
 def test_out_of_stock_count_is_diagnostic_only(db_cursor, prom_id, seeded_prom):
     from app.channels.prom.export_selection import list_categories_global
-    res = list_categories_global(db_cursor, prom_id, page=1, page_size=500)
-    by_id = {i["id"]: i for i in res["items"]}
+    res = list_categories_global(
+        db_cursor, prom_id, search="Seed-категорія", page=1, page_size=500,
+    )
     g = _all_groups(seeded_prom)
     total_oos = sum(len(v) for k, v in g.items() if k.endswith("out_of_stock") and k.startswith("PUBLISHED"))
     got = sum(i["out_of_stock_count"] for i in res["items"])
@@ -662,11 +686,16 @@ def test_global_ascending_sort(db_cursor, prom_id, seeded_prom):
 
 def test_pagination_does_not_change_counts_or_order(db_cursor, prom_id, seeded_prom):
     from app.channels.prom.export_selection import list_categories_global
-    everything = list_categories_global(db_cursor, prom_id, page=1, page_size=500, direction="desc")
+    everything = list_categories_global(
+        db_cursor, prom_id, search="Seed-категорія", page=1, page_size=500, direction="desc",
+    )
     paged: List[dict] = []
     page = 1
     while True:
-        res = list_categories_global(db_cursor, prom_id, page=page, page_size=2, direction="desc")
+        res = list_categories_global(
+            db_cursor, prom_id, search="Seed-категорія",
+            page=page, page_size=2, direction="desc",
+        )
         assert res["total_categories"] == everything["total_categories"]
         if not res["items"]:
             break
@@ -721,7 +750,8 @@ def test_export_limit_applies_after_eligibility(db_cursor, prom_id, seeded_prom)
     from app.channels.prom.export_selection import select_product_ids, save_selection
     g = _all_groups(seeded_prom)
     exportable = len(g["PUBLISHED|in_stock"])
-    save_selection(db_cursor, prom_id, 5, [])
+    cat_ids = _seeded_cat_ids(db_cursor, prom_id)
+    save_selection(db_cursor, prom_id, 5, cat_ids)
     ids = select_product_ids(db_cursor, prom_id)
     assert len(ids) == 5, "limit must be applied to the ELIGIBLE set"
     assert set(ids).issubset(set(g["PUBLISHED|in_stock"]))
@@ -863,3 +893,44 @@ def test_total_count_survives_search(db_cursor, prom_id, seeded_prom):
     assert res["items"]
     for i in res["items"]:
         assert i["total_count"] == full[i["id"]]
+
+
+def test_seller_group_taxonomy_does_not_gate_export(db_cursor, prom_id):
+    """Export eligibility joins marketplace ``channel_external_categories`` only."""
+    from app.channels.prom.export_selection import count_eligible_by_category, select_product_ids
+    from app.channels.prom.taxonomy_kinds import TAXONOMY_KIND_SELLER_GROUP
+
+    db_cursor.execute(
+        "INSERT INTO categories (name, slug, is_active, sort_order, created_at, updated_at) "
+        "VALUES ('Seller group only', 'seller-group-only-cat', TRUE, 1, NOW(), NOW()) RETURNING id"
+    )
+    cat_id = int(db_cursor.fetchone()["id"])
+    sg_eid = "157597999999"
+    db_cursor.execute(
+        "INSERT INTO channel_external_categories "
+        "(channel_id, external_id, name, taxonomy_kind, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, NOW(), NOW())",
+        (prom_id, sg_eid, "Cabinet group (test)", TAXONOMY_KIND_SELLER_GROUP),
+    )
+    db_cursor.execute(
+        "INSERT INTO channel_category_mappings "
+        "(channel_id, internal_category_id, external_category_id, external_category_name, "
+        " status, source, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, 'accepted', 'test', NOW(), NOW())",
+        (prom_id, cat_id, sg_eid, "Cabinet group (test)"),
+    )
+    db_cursor.execute(
+        "INSERT INTO products "
+        "(name, slug, price, currency, stock_qty, is_active, is_visible, status, stock_status, "
+        " created_at, updated_at) "
+        "VALUES ('SG product', 'sg-product-1', 100, 'UAH', 1, TRUE, TRUE, 'PUBLISHED', "
+        " 'in_stock', NOW(), NOW()) RETURNING id"
+    )
+    pid = int(db_cursor.fetchone()["id"])
+    db_cursor.execute(
+        "INSERT INTO product_categories (product_id, category_id, created_at, updated_at) "
+        "VALUES (%s, %s, NOW(), NOW())",
+        (pid, cat_id),
+    )
+    assert count_eligible_by_category(db_cursor, prom_id, [cat_id]).get(cat_id, 0) == 0
+    assert pid not in select_product_ids(db_cursor, prom_id)

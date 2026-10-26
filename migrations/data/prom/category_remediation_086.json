@@ -1,0 +1,37 @@
+{
+  "prom_category_mappings": [
+    {
+      "internal_category_id": 829,
+      "internal_slug": "skovorody-soteynyky",
+      "internal_name": "Сковороди сотейники",
+      "exportable_in_stock_products": 331,
+      "previous_external_category_id": "1012",
+      "external_category_id": "2035",
+      "external_category_name": "Кухонна техніка",
+      "confidence": 0.92,
+      "rationale": "Kitchen cookware must not use Prom root 1012; leaf 2035 exists in taxonomy."
+    },
+    {
+      "internal_category_id": 933,
+      "internal_slug": "akumulyatorni-batareyi",
+      "internal_name": "Акумуляторні батареї",
+      "exportable_in_stock_products": 12,
+      "previous_external_category_id": "144117055",
+      "external_category_id": "2017",
+      "external_category_name": "Батарейки та елементи живлення",
+      "confidence": 0.9,
+      "rationale": "Replace gapfill_root bucket with battery consumables leaf."
+    },
+    {
+      "internal_category_id": 147,
+      "internal_slug": "chokhly-dlya-telefoniv",
+      "internal_name": "Чохли для телефонів",
+      "exportable_in_stock_products": 203,
+      "previous_external_category_id": "2011",
+      "external_category_id": "2011",
+      "external_category_name": "Чохли для смартфонів",
+      "confidence": 0.93,
+      "rationale": "Confirm leaf mapping; upgrade source from low-confidence auto_matcher."
+    }
+  ]
+}

@@ -1,0 +1,940 @@
+{
+  "portal_categories": [
+    {
+      "external_id": "518",
+      "name": "Акустические системы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "601",
+      "name": "Кондиционеры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "609",
+      "name": "Утюги и гладильные системи",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "611",
+      "name": "Соковыжималки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "617",
+      "name": "Фены для волос",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "640",
+      "name": "Электрочайники",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "701",
+      "name": "Настольные компьютеры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "702",
+      "name": "Ноутбуки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "706",
+      "name": "Мониторы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "720",
+      "name": "Корпусы для компьютеров",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1001",
+      "name": "Комплектуючі для ПК",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1002",
+      "name": "Периферія та аксесуари",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1003",
+      "name": "Телефонія та гаджети",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1004",
+      "name": "Мережеве обладнання",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1005",
+      "name": "Кабелі та перехідники",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1006",
+      "name": "Аудіо, фото, відео",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1007",
+      "name": "Офісна техніка та витратні матеріали",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1008",
+      "name": "Техніка для дому",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1009",
+      "name": "Інструменти й автотовари",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1010",
+      "name": "Аксесуари до телевізорів",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1011",
+      "name": "Дозвілля, навчання, розвиток",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1012",
+      "name": "Дім, дача та сад",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1013",
+      "name": "Серверне та корпоративне обладнання",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1014",
+      "name": "Кабелі та з'єднувачі",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1015",
+      "name": "Книги та розваги",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1016",
+      "name": "Освітлення та електрика",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1017",
+      "name": "Системи безпеки та відеоспостереження",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1018",
+      "name": "Медична техніка",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1019",
+      "name": "Садово-паркова техніка",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1020",
+      "name": "Кліматична техніка",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1336",
+      "name": "Дверные звонки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1506",
+      "name": "Мангалы, грили и барбекю",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1507",
+      "name": "Батарейки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1768",
+      "name": "Адвент календари",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2001",
+      "name": "Корпуси",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2002",
+      "name": "Охолодження",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2003",
+      "name": "Блоки живлення",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2004",
+      "name": "Материнські плати",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2005",
+      "name": "Миші",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2006",
+      "name": "Клавіатури",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2007",
+      "name": "Крісла",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2008",
+      "name": "Сумки та рюкзаки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2009",
+      "name": "Смартфони",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2010",
+      "name": "Зарядні пристрої",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2011",
+      "name": "Чохли для смартфонів",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2012",
+      "name": "Чохли для планшетів",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2013",
+      "name": "Маршрутизатори",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2014",
+      "name": "Кабелі та адаптери",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2015",
+      "name": "Навушники",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2016",
+      "name": "Портативні колонки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2017",
+      "name": "Батарейки та елементи живлення",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2018",
+      "name": "Принтери та МФУ",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2019",
+      "name": "Картриджі для принтерів",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2020",
+      "name": "Книги",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2021",
+      "name": "Кабелі",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2022",
+      "name": "Кронштейни та кріплення",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2023",
+      "name": "USB-хаби",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2024",
+      "name": "Комутатори",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2025",
+      "name": "Кондиціонери",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2026",
+      "name": "Лампочки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2027",
+      "name": "Комп'ютерні колонки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2028",
+      "name": "Фотопапір",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2029",
+      "name": "Планшети",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2030",
+      "name": "Захисне скло для телефонів",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2031",
+      "name": "Точки доступу",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2032",
+      "name": "Термоінтерфейси",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2033",
+      "name": "Блоки живлення (Аксесуари)",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2034",
+      "name": "Відеореєстратори",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2035",
+      "name": "Кухонна техніка",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2036",
+      "name": "Пилососи",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2037",
+      "name": "Інструменти",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2038",
+      "name": "ДБЖ",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2039",
+      "name": "Графічні планшети",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2040",
+      "name": "Будівельне обладнання",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2112",
+      "name": "Офисная и полиграфическая бумага",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "2203",
+      "name": "Аудио/видео продукция",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "3504",
+      "name": "Календари и плакаты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "50904",
+      "name": "Щитовое оборудование",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "50928",
+      "name": "Оборудование для питания по ethernet",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "52802",
+      "name": "Тестеры для аккумуляторов",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "53004",
+      "name": "Электрические розетки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "53007",
+      "name": "Контроллеры для LED-лент",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "54002",
+      "name": "Низковольтные предохранители",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "54003",
+      "name": "Аксессуары для предохранителей",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "63022",
+      "name": "Пароочистители",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "63303",
+      "name": "Приборы для укладки волос",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "63705",
+      "name": "Карты памяти",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "63708",
+      "name": "Крепления и лифты для бытовой, цифровой техники",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "63715",
+      "name": "Наушники и гарнитуры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "63719",
+      "name": "Кабели для электроники",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "64416",
+      "name": "Запчасти для кухонных плит",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70105",
+      "name": "Планшеты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70304",
+      "name": "Контроллеры и комплектующие для SATA, SAS, SCSI RAID",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70306",
+      "name": "Монтажные шкафы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70501",
+      "name": "USB накопители",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70701",
+      "name": "Процессоры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70702",
+      "name": "Материнские платы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70703",
+      "name": "Видеокарты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70704",
+      "name": "Внутренние и внешние жесткие диски, HDD, SSD",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70705",
+      "name": "Оперативная память",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70706",
+      "name": "Оптические приводы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70708",
+      "name": "Кулеры и системы охлаждения",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70711",
+      "name": "Блоки питания для компьютеров",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70717",
+      "name": "Адаптеры и платы расширения портов",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70801",
+      "name": "Джойстики, геймпады и игровые контроллеры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70804",
+      "name": "Графические планшеты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70805",
+      "name": "Компьютерные мыши",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70809",
+      "name": "Кардридеры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70810",
+      "name": "Bluetooth-адаптеры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70811",
+      "name": "Веб камеры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "70812",
+      "name": "Принтеры, сканеры, мфу",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71001",
+      "name": "Картриджи, фотобарабаны",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71007",
+      "name": "Термопрокладки и термопаста",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71105",
+      "name": "Коврики для мыши",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71106",
+      "name": "USB хабы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71109",
+      "name": "Повербанки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71110",
+      "name": "Карманы для жестких дисков",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71113",
+      "name": "Компьютерные клавиатуры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71403",
+      "name": "Звуковые карты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71902",
+      "name": "Роутеры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71903",
+      "name": "Коммутаторы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71904",
+      "name": "Сетевые карты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "71907",
+      "name": "Оборудование PON",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "120218",
+      "name": "Радиаторы автомобильные",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "121226",
+      "name": "Подставки-держатели для портативных устройств",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "121243",
+      "name": "Автомобильные адаптеры питания",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "150402",
+      "name": "Лампочки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "152102",
+      "name": "Графины, кувшины, питьевые наборы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "152208",
+      "name": "Кофейники и заварочные чайники",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "154004",
+      "name": "Напольные весы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "180607",
+      "name": "Настольные игры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "211105",
+      "name": "Органайзеры, ежедневники, блокноты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "211120",
+      "name": "Пластилин и масса для лепки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "212002",
+      "name": "Доски и флипчарты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "212003",
+      "name": "Проекционные экраны",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "282942",
+      "name": "Учебные плакаты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "282970",
+      "name": "Интерактивное оборудование",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "283040",
+      "name": "Эзотерические товары",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "301101",
+      "name": "Стационарные видеорегистраторы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "301105",
+      "name": "Камеры видеонаблюдения",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "302306",
+      "name": "Охранные системы и сигнализации",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "340416",
+      "name": "Автомобильные видеорегистраторы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "380110",
+      "name": "Сумки и рюкзаки для ноутбуков",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "380201",
+      "name": "Чехлы для планшетов, электронных книг",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "380230",
+      "name": "Чехлы для телефонов",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "380601",
+      "name": "Городские и спортивные рюкзаки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "380650",
+      "name": "Поясные сумки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "410402",
+      "name": "Электрогенераторы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "410515",
+      "name": "Изоляторы, разрядники",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "410516",
+      "name": "Разъединители",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "420512",
+      "name": "Крепежные винты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "500901",
+      "name": "Зарядные станции",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "1250354",
+      "name": "Поливочные шланги",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "5090301",
+      "name": "Смартфоны и мобильные телефоны",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "5090318",
+      "name": "Защитные пленки и стекла для портативных устройств",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "5090319",
+      "name": "Зарядные устройства для смартфонов и планшетов",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "5090320",
+      "name": "Стилусы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "5090509",
+      "name": "Wi-fi адаптеры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "5092006",
+      "name": "Оптические конвертеры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "5092007",
+      "name": "Модули GBIC и SFP",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "5092905",
+      "name": "Элементы крепежа кабеля",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "5280501",
+      "name": "Аккумуляторы общего назначения",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "6370701",
+      "name": "Проекторы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "6370709",
+      "name": "Чистящие средства для цифровой техники",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "6370714",
+      "name": "Телевизоры",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "6371101",
+      "name": "Портативные колонки",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "6371204",
+      "name": "Микрофоны",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "6371205",
+      "name": "Док-станции",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "6371806",
+      "name": "Транскодеры и конвертеры сигнала",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "7070901",
+      "name": "Зарядные устройства для ноутбуков",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "7190601",
+      "name": "Сетевые коннекторы, модули и разъемы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "7190605",
+      "name": "Кабель для систем связи",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "8210510",
+      "name": "Средства для очистки бытовой техники",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "14190901",
+      "name": "Реле напряжения",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "14190906",
+      "name": "Автоматические выключатели, УЗО",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "14191106",
+      "name": "Источники бесперебойного питания (ИБП)",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "14191107",
+      "name": "Стабилизаторы напряжения",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "15011802",
+      "name": "Детская художественная литература",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "15011803",
+      "name": "Книги для самых маленьких",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "15011804",
+      "name": "Обучающая и развивающая детская литература",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "15030309",
+      "name": "Офисные и компьютерные кресла",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "15230303",
+      "name": "Наборы кухонной посуды",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "15230313",
+      "name": "Наборы и принадлежности для гриля и тандыра",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "28420310",
+      "name": "Операционные системы и утилиты",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "37013001",
+      "name": "Компьютерные столы",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "39050501",
+      "name": "Бра, настенные светильники",
+      "parent_external_id": null
+    },
+    {
+      "external_id": "39050509",
+      "name": "Настольные лампы и ночники",
+      "parent_external_id": null
+    }
+  ],
+  "source": "products_api_harvest_plus_legacy_short_ids"
+}

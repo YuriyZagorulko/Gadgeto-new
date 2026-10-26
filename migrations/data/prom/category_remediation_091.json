@@ -1,0 +1,224 @@
+{
+  "prom_category_mappings": [
+    {
+      "internal_category_id": 1354,
+      "internal_slug": "ihrashkovi-fihurky-ta-kolektsiyni-ihrashky",
+      "internal_name": "Іграшкові фігурки та колекційні іграшки",
+      "exportable_in_stock_products": 319,
+      "previous_external_category_id": "1011",
+      "external_category_id": "2638",
+      "external_category_name": "Ігрові фігурки, роботи трансформери",
+      "confidence": 0.93,
+      "rationale": "Legacy denylist 1011; product samples are figure sets; Rozetka accepted mapping 99253 Ігрові фігурки; cabinet leaf 2638 matches toy figures path."
+    },
+    {
+      "internal_category_id": 846,
+      "internal_slug": "formy-dlya-vypichky",
+      "internal_name": "Форми для випічки",
+      "exportable_in_stock_products": 163,
+      "previous_external_category_id": "1012",
+      "external_category_id": "15230414",
+      "external_category_name": "Форми для випічки та запікання",
+      "confidence": 0.95,
+      "rationale": "Legacy root 1012; export samples are baking molds/trays; cabinet leaf 15230414."
+    },
+    {
+      "internal_category_id": 840,
+      "internal_slug": "kukhonni-nabory-ta-pryladdya",
+      "internal_name": "Кухонні набори та приладдя",
+      "exportable_in_stock_products": 158,
+      "previous_external_category_id": "1012",
+      "external_category_id": "15230499",
+      "external_category_name": "Кухонне приладдя, загальне",
+      "confidence": 0.92,
+      "rationale": "Legacy root 1012; samples are kitchen utensils/tongs/sets (not cookware); cabinet general kitchen tools leaf 15230499."
+    },
+    {
+      "internal_category_id": 870,
+      "internal_slug": "chashky",
+      "internal_name": "Чашки",
+      "exportable_in_stock_products": 150,
+      "previous_external_category_id": "1012",
+      "external_category_id": "152103",
+      "external_category_name": "Чашки і кружки",
+      "confidence": 0.95,
+      "rationale": "Legacy root 1012; samples are mugs/cups; cabinet leaf 152103."
+    },
+    {
+      "internal_category_id": 829,
+      "internal_slug": "skovorody-soteynyky",
+      "internal_name": "Сковороди сотейники",
+      "exportable_in_stock_products": 323,
+      "previous_external_category_id": "2035",
+      "external_category_id": "15230304",
+      "external_category_name": "Сковорідки",
+      "confidence": 0.94,
+      "rationale": "Legacy short id 2035 (kitchen bucket, not in cabinet XLS); samples are frying pans; target official leaf 15230304."
+    },
+    {
+      "internal_category_id": 32,
+      "internal_slug": "okholodzhennya-dlya-protsesoriv",
+      "internal_name": "Охолодження для процесорів",
+      "exportable_in_stock_products": 198,
+      "previous_external_category_id": "2002",
+      "external_category_id": "70708",
+      "external_category_name": "Кулери та системи охолодження",
+      "confidence": 0.94,
+      "rationale": "Legacy PC component id 2002; samples are CPU AIO/air coolers; Rozetka mapping 80099 Системи охолодження; cabinet PC cooling leaf 70708."
+    },
+    {
+      "internal_category_id": 977,
+      "internal_slug": "usi-knyhy",
+      "internal_name": "Усі книги",
+      "exportable_in_stock_products": 182,
+      "previous_external_category_id": "2020",
+      "external_category_id": "220203",
+      "external_category_name": "Художня література",
+      "confidence": 0.88,
+      "rationale": "Legacy 2020; export sample titles are fiction novels; cabinet leaf 220203. Mixed internal shelf—non-fiction outliers may need future split."
+    },
+    {
+      "internal_category_id": 1484,
+      "internal_slug": "настільні-ігри",
+      "internal_name": "Настільні ігри",
+      "exportable_in_stock_products": 2,
+      "previous_external_category_id": "1011",
+      "external_category_id": "180607",
+      "external_category_name": "Настільні ігри",
+      "confidence": 0.95,
+      "rationale": "Legacy denylist 1011; Rozetka 98280 Настільні ігри; cabinet leaf 180607; samples include board games/cards."
+    },
+    {
+      "internal_category_id": 855,
+      "internal_slug": "kharchovi-konteynery",
+      "internal_name": "Харчові контейнери",
+      "exportable_in_stock_products": 141,
+      "previous_external_category_id": "1012",
+      "external_category_id": "232014",
+      "external_category_name": "Пластикові контейнери",
+      "confidence": 0.9,
+      "rationale": "Legacy root 1012; food storage containers; cabinet leaf 232014 under household storage."
+    },
+    {
+      "internal_category_id": 898,
+      "internal_slug": "susharky-dlya-fruktiv-i-ovochiv",
+      "internal_name": "Сушарки для фруктів і овочів",
+      "exportable_in_stock_products": 115,
+      "previous_external_category_id": "2035",
+      "external_category_id": "6300403",
+      "external_category_name": "Сушарки для овочів і фруктів",
+      "confidence": 0.95,
+      "rationale": "Legacy kitchen bucket 2035; category name and appliances match cabinet dehydrator leaf 6300403."
+    },
+    {
+      "internal_category_id": 909,
+      "internal_slug": "varylni-poverkhni",
+      "internal_name": "Варильні поверхні",
+      "exportable_in_stock_products": 107,
+      "previous_external_category_id": "2035",
+      "external_category_id": "61911",
+      "external_category_name": "Вбудовані варильні поверхні",
+      "confidence": 0.93,
+      "rationale": "Legacy 2035; built-in cooktops; cabinet leaf 61911."
+    },
+    {
+      "internal_category_id": 903,
+      "internal_slug": "dukhovi-shafy",
+      "internal_name": "Духові шафи",
+      "exportable_in_stock_products": 77,
+      "previous_external_category_id": "2035",
+      "external_category_id": "61903",
+      "external_category_name": "Вбудовані духові шафи",
+      "confidence": 0.93,
+      "rationale": "Legacy 2035; oven products; cabinet built-in oven leaf 61903."
+    },
+    {
+      "internal_category_id": 889,
+      "internal_slug": "multyvarky",
+      "internal_name": "Мультиварки",
+      "exportable_in_stock_products": 76,
+      "previous_external_category_id": "2035",
+      "external_category_id": "606",
+      "external_category_name": "Мультиварки, рисоварки",
+      "confidence": 0.95,
+      "rationale": "Legacy 2035; cabinet small-appliance leaf 606."
+    },
+    {
+      "internal_category_id": 877,
+      "internal_slug": "kavovarky",
+      "internal_name": "Кавоварки",
+      "exportable_in_stock_products": 64,
+      "previous_external_category_id": "2035",
+      "external_category_id": "638",
+      "external_category_name": "Кавоварки та кавомашини",
+      "confidence": 0.95,
+      "rationale": "Legacy 2035; coffee makers; cabinet leaf 638."
+    },
+    {
+      "internal_category_id": 882,
+      "internal_slug": "kukhonni-kombayny",
+      "internal_name": "Кухонні комбайни",
+      "exportable_in_stock_products": 24,
+      "previous_external_category_id": "2035",
+      "external_category_id": "64302",
+      "external_category_name": "Кухонні комбайни та подрібнювачі",
+      "confidence": 0.95,
+      "rationale": "Legacy 2035; samples are kitchen machines/food processors; cabinet leaf 64302."
+    },
+    {
+      "internal_category_id": 895,
+      "internal_slug": "plyty",
+      "internal_name": "Плити",
+      "exportable_in_stock_products": 88,
+      "previous_external_category_id": "2035",
+      "external_category_id": "641",
+      "external_category_name": "Кухонні плити",
+      "confidence": 0.94,
+      "rationale": "Legacy 2035; freestanding stoves/cookers in samples; cabinet leaf 641."
+    },
+    {
+      "internal_category_id": 869,
+      "internal_slug": "stolovi-prybory",
+      "internal_name": "Столові прибори",
+      "exportable_in_stock_products": 108,
+      "previous_external_category_id": "1012",
+      "external_category_id": "152206",
+      "external_category_name": "Набори столових приладів",
+      "confidence": 0.93,
+      "rationale": "Legacy root 1012; cutlery sets in samples; cabinet leaf 152206."
+    },
+    {
+      "internal_category_id": 868,
+      "internal_slug": "kelykhy-sklyanky-charky",
+      "internal_name": "Келихи склянки чарки",
+      "exportable_in_stock_products": 86,
+      "previous_external_category_id": "1012",
+      "external_category_id": "152108",
+      "external_category_name": "Келихи і фужери",
+      "confidence": 0.9,
+      "rationale": "Legacy root 1012; glassware category; cabinet stemware leaf 152108 (also covers glasses/charky shelf)."
+    },
+    {
+      "internal_category_id": 854,
+      "internal_slug": "nabory-posudu",
+      "internal_name": "Набори посуду",
+      "exportable_in_stock_products": 41,
+      "previous_external_category_id": "1012",
+      "external_category_id": "15230303",
+      "external_category_name": "Набори кухонного посуду",
+      "confidence": 0.92,
+      "rationale": "Legacy root 1012; dish/cookware sets; cabinet leaf 15230303."
+    },
+    {
+      "internal_category_id": 886,
+      "internal_slug": "hryli-barbekyu-elektroshashlychnytsi",
+      "internal_name": "Грилі барбекю електрошашличниці",
+      "exportable_in_stock_products": 40,
+      "previous_external_category_id": "2035",
+      "external_category_id": "63009",
+      "external_category_name": "Електричні грилі та барбекю",
+      "confidence": 0.94,
+      "rationale": "Legacy 2035; electric grills/BBQ appliances; cabinet leaf 63009."
+    }
+  ]
+}
