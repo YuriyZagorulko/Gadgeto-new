@@ -18,11 +18,11 @@ def _load() -> dict[str, Any]:
 
 
 def _external_exists(conn, external_id: str) -> bool:
+    """086 runs before revision 087 adds ``taxonomy_kind`` — do not reference it."""
     row = conn.execute(
         sa.text(
             "SELECT 1 FROM channel_external_categories "
-            "WHERE channel_id = :ch AND external_id = :e "
-            "AND COALESCE(taxonomy_kind, 'marketplace') = 'marketplace'"
+            "WHERE channel_id = :ch AND external_id = :e"
         ),
         {"ch": PROM_CHANNEL_ID, "e": external_id},
     ).fetchone()

@@ -50,8 +50,11 @@ Prefer a **new migration** for new schema changes.
 **Exception (explicit user approval only):** A data migration that **failed
 before applying** on production (DB still at `down_revision`) may receive a
 **targeted precondition fix** when the intended DML is unchanged and the fix
-replaces brittle audit snapshots with correct invariant checks. Never edit a
-revision already stamped on production without a documented recovery plan.
+replaces brittle audit snapshots with correct invariant checks. This includes
+**helper modules** imported by a revision (e.g. `migrations/prom/apply_*.py`)
+when the revision file itself is unchanged but runtime SQL referenced schema
+objects not yet created at that point in the graph. Never edit a revision
+already stamped on production without a documented recovery plan.
 
 ### Project-specific historical notes
 
@@ -263,6 +266,98 @@ Then compare the database's stamped revision against the repository graph.
   is correct.
 - Both must be verified.
 
+## Schema order, helpers, and cross-revision dependencies
+
+Alembic `down_revision` order alone does **not** prove a migration is safe.
+A revision can be graph-correct while its SQL (or imported helpers) references
+tables, columns, indexes, constraints, enums, or views that appear only in
+**later** revisions.
+
+**Reference incident:** `086_prom_category_remediation` called
+`migrations/prom/apply_086.py`, whose `_external_exists()` filtered on
+`taxonomy_kind` before `087_prom_external_category_kind` added that column —
+production upgrade failed with `UndefinedColumnError`.
+
+### G. Order and dependency verification (mandatory before create/change)
+
+Before creating or modifying any migration, the agent MUST:
+
+1. Read adjacent revisions and their `revision` / `down_revision` chain.
+2. Run graph inspection: `alembic heads`, `alembic branches`,
+   `alembic history --verbose` — confirm a single head, no cycles, no
+   unintended branchpoints.
+3. Build a **schema timeline**: for every object touched, record the **first**
+   revision that creates or alters it (DDL in `upgrade()`, raw SQL, or helpers).
+4. Audit **all** code paths: `upgrade()` / `downgrade()`, `op.*`, raw SQL,
+   SQLAlchemy `sa.text()`, ORM usage, and **imported helpers** under
+   `migrations/` (not only `migrations/versions/*.py`).
+5. Confirm each object exists **before** the first read/write that depends on
+   it at runtime when traversing the graph from base to that revision.
+6. Confirm the migration does **not** depend on schema state introduced only
+   in its descendants (child revisions).
+7. Account for `COALESCE`, defaults, nullable columns, conditional branches,
+   and databases that may already have manual or partial schema drift.
+
+Searching `down_revision` is necessary but **insufficient** — always trace
+actual operations and execution order.
+
+When copying helper logic between waves (e.g. `apply_086` → `apply_090`),
+re-validate schema assumptions for the **target** revision’s position in the
+graph; do not copy SQL filters for columns that do not exist yet.
+
+### H. Compatibility with existing databases
+
+For schema-affecting or data migrations, analyze **all** supported paths:
+
+1. **Clean DB:** `alembic upgrade head` from empty / baseline through head.
+2. **Incremental:** upgrade from the relevant `down_revision` (e.g. production
+   stuck one revision behind after a failed deploy).
+3. **Idempotent reuse:** if an object might already exist (manual fix, partial
+   deploy, restored snapshot), ensure DDL/DML does not fail or duplicate
+   constraints without a documented guard.
+4. **History vs schema:** local DB revision, production revision, and actual
+   `information_schema` may disagree — determine why before changing migrations.
+
+Never mask migration failures by:
+
+- manual `alembic_version` updates;
+- stamping without verified schema;
+- creating columns/tables outside Alembic to “unblock” deploy;
+- skipping revisions.
+
+### I. Completion checklist (before declaring migration work done)
+
+The agent MUST complete or explicitly disclaim each item:
+
+1. Verified `revision` / `down_revision` and full Alembic graph.
+2. Verified exactly one canonical head (unless actively merging branches).
+3. Clean-path upgrade on an **isolated** test database (not production).
+4. Upgrade from the previous relevant revision(s), especially when fixing a
+   failed production revision.
+5. Confirmed every referenced schema object exists at the moment of use.
+6. Inspected resulting schema and data impact (no unintended loss or duplicate
+   mappings).
+7. Ran regression tests tied to the change; reported pass/fail counts honestly.
+8. Ran `downgrade` when the project provides it and it is safe for this change.
+9. Listed checks that could **not** be run (permissions, missing disposable DB,
+   no production snapshot) and remaining risks.
+
+If any mandatory check fails, do **not** call the migration production-ready.
+
+Use project tools when present (e.g. migration topology scripts in CI). Extend
+them minimally if they would have caught the defect (grep helpers for column
+names vs DDL timeline).
+
+### J. Change discipline
+
+- Prefer **minimal** diffs; fix helpers in place when the revision failed before
+  apply and DML intent is unchanged.
+- Do not rewrite published revision IDs or `down_revision` without install-base
+  analysis; do not add a new revision when a targeted helper fix suffices.
+- Do not remove safeguards or weaken tests only to pass CI.
+- No production `alembic upgrade`, deploy, commit, or push without explicit user
+  approval.
+
 ## Execution Safety
 
 Before executing an approved migration, report:
@@ -365,13 +460,16 @@ Before requesting production execution:
 
 1. Inspect: `git status`, migration graph (`alembic heads`, `history`), adjacent
    revisions, models, domain skills, concurrent writers.
-2. Identify exact rows and invariants the migration changes.
-3. Search for brittle exact counts and environment-specific assumptions.
-4. Assess concurrency, transaction boundaries, failure/retry safety.
-5. Add regression tests for realistic data variation.
-6. Run tests; report results honestly.
-7. Document staging/deploy prerequisites (gates, backups, idle workers).
-8. **Explicit user approval** before: production `alembic upgrade`, production
+2. Complete **§G** (order/helpers) and **§H** (compatibility paths) for the
+   affected revision range.
+3. Identify exact rows and invariants the migration changes.
+4. Search for brittle exact counts and environment-specific assumptions.
+5. Assess concurrency, transaction boundaries, failure/retry safety.
+6. Add regression tests for realistic data variation (including helper-module
+   invariants when schema order matters).
+7. Complete **§I** completion checklist; run tests; report results honestly.
+8. Document staging/deploy prerequisites (gates, backups, idle workers).
+9. **Explicit user approval** before: production `alembic upgrade`, production
    data changes, deploy, commit, or push.
 
 ## Deployment / CI Migration Gate
