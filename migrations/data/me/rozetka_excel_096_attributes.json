@@ -1,0 +1,175 @@
+{
+  "source": "me_rozetka_attrs_v096",
+  "note": "Excel Sheet1 has no spec columns; attributes from column 'Стан' and explicit tokens in 'Назва товару'.",
+  "products": [
+    {
+      "supplier_sku": "ID_4",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 179, "value_text": "1 м", "source": "title:1 м"},
+        {"attribute_id": 607, "value_text": "USB / USB-C", "source": "title:USB USB-C"},
+        {"attribute_id": 649, "value_text": "USB, USB Type-C", "source": "title"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_666",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 179, "value_text": "1.5 м", "source": "title:1.5м"},
+        {"attribute_id": 615, "attribute_value_id": 10564, "source": "title:HDMI 2.0"},
+        {"attribute_id": 646, "value_text": "4K", "source": "title:4K"},
+        {"attribute_id": 199, "value_text": "30 Hz", "source": "title:30HZ"},
+        {"attribute_id": 607, "value_text": "HDMI", "source": "title:HDMI"},
+        {"attribute_id": 524, "value_text": "HDMI 19+1", "source": "title:19+1"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_667",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 179, "value_text": "3 м", "source": "title:3м"},
+        {"attribute_id": 615, "attribute_value_id": 10564, "source": "title:HDMI 2.0"},
+        {"attribute_id": 646, "value_text": "4K", "source": "title:4K"},
+        {"attribute_id": 199, "value_text": "30 Hz", "source": "title:30HZ"},
+        {"attribute_id": 607, "value_text": "HDMI", "source": "title:HDMI"},
+        {"attribute_id": 524, "value_text": "HDMI 19+1", "source": "title:19+1"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_668",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 179, "value_text": "5 м", "source": "title:5м"},
+        {"attribute_id": 615, "attribute_value_id": 10564, "source": "title:HDMI 2.0"},
+        {"attribute_id": 646, "value_text": "4K", "source": "title:4K"},
+        {"attribute_id": 199, "value_text": "30 Hz", "source": "title:30HZ"},
+        {"attribute_id": 607, "value_text": "HDMI", "source": "title:HDMI"},
+        {"attribute_id": 524, "value_text": "HDMI 19+1", "source": "title:19+1"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_678",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 179, "value_text": "1.5 м", "source": "title:1.5м"},
+        {"attribute_id": 607, "value_text": "HDMI", "source": "title:HDMI"},
+        {"attribute_id": 646, "value_text": "1080p", "source": "title:1080"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_679",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 179, "value_text": "3 м", "source": "title:3м"},
+        {"attribute_id": 607, "value_text": "HDMI", "source": "title:HDMI"},
+        {"attribute_id": 646, "value_text": "1080p", "source": "title:1080"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_669",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 577, "value_text": "4", "source": "title:USB 3.0 на 4 порти"},
+        {"attribute_id": 336, "value_text": "4", "source": "title:4 порти"},
+        {"attribute_id": 649, "value_text": "USB 3.0", "source": "title:USB Hub 3.0"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_670",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 546, "value_text": "1", "source": "title:Type C Hub"},
+        {"attribute_id": 587, "value_text": "1", "source": "title:HDMI"},
+        {"attribute_id": 173, "value_text": "HDMI, USB, Ethernet, USB Type-C", "source": "title"},
+        {"attribute_id": 649, "value_text": "USB Type-C, HDMI, Ethernet", "source": "title"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_671",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 576, "value_text": "4", "source": "title:USB 2.0 на 4 порти"},
+        {"attribute_id": 336, "value_text": "4", "source": "title:4 порти"},
+        {"attribute_id": 649, "value_text": "USB 2.0", "source": "title:USB Hub 2.0"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_675",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 546, "value_text": "1", "source": "title:USB Type C Hub"},
+        {"attribute_id": 649, "value_text": "USB Type-C, USB 3.0", "source": "title"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_680",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 546, "value_text": "1", "source": "title:Type-C хаб"},
+        {"attribute_id": 649, "value_text": "USB Type-C, USB", "source": "title"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_681",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 546, "value_text": "1", "source": "title:Type C Hub"},
+        {"attribute_id": 587, "value_text": "1", "source": "title:HDMI"},
+        {"attribute_id": 649, "value_text": "USB Type-C, HDMI, USB 3.0", "source": "title"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_682",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 546, "value_text": "1", "source": "title:Type C адаптер"},
+        {"attribute_id": 587, "value_text": "1", "source": "title:HDMI"},
+        {"attribute_id": 649, "value_text": "USB Type-C, HDMI, USB, зарядка", "source": "title:3 в 1 HDMI USB зарядка"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_672",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 495, "value_text": "G1", "source": "title:G1"},
+        {"attribute_id": 493, "value_text": "USB", "source": "title:USB"},
+        {"attribute_id": 649, "value_text": "USB", "source": "title"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_673",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 495, "value_text": "X801", "source": "title:X801"},
+        {"attribute_id": 494, "value_text": "2.4 ГГц", "source": "title:2.4GHz"},
+        {"attribute_id": 493, "value_text": "бездротове 2.4 ГГц", "source": "title:бездротова 2.4GHz"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_676",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 495, "value_text": "M500", "source": "title:M500"},
+        {"attribute_id": 493, "value_text": "бездротове", "source": "title:бездротова"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_683",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 495, "value_text": "MS121", "source": "title:MS121"},
+        {"attribute_id": 493, "value_text": "USB", "source": "title:USB"},
+        {"attribute_id": 649, "value_text": "USB", "source": "title"}
+      ]
+    },
+    {
+      "supplier_sku": "ID_674",
+      "attributes": [
+        {"attribute_id": 642, "attribute_value_id": 13872, "source": "column:Стан"},
+        {"attribute_id": 493, "value_text": "USB", "source": "title:USB"},
+        {"attribute_id": 495, "value_text": "K1800", "source": "title:K1800"},
+        {"attribute_id": 649, "value_text": "USB, повнорозмірна з цифроблоком", "source": "title"}
+      ]
+    }
+  ]
+}

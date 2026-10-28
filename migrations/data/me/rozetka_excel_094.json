@@ -1,0 +1,235 @@
+{
+  "source": "me_rozetka_excel_094",
+  "products": [
+    {
+      "seller_price_id": "ID_670",
+      "supplier_sku": "ID_670",
+      "rozetka_id": 603334789,
+      "name": "Хаб Type C Hub 8 в 1 з HDMI USB Ethernet для ноутбука MacBook",
+      "brand": "Без бренда",
+      "rozetka_category_id": "4670696",
+      "rozetka_group_id": null,
+      "price": 489,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_675",
+      "supplier_sku": "ID_675",
+      "rozetka_id": 603334780,
+      "name": "Хаб USB Type C Hub 3.0 розгалужувач для ноутбука MacBook",
+      "brand": "Без бренда",
+      "rozetka_category_id": "4670696",
+      "rozetka_group_id": null,
+      "price": 149,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_671",
+      "supplier_sku": "ID_671",
+      "rozetka_id": 603334774,
+      "name": "Розгалужувач USB Hub 2.0 на 4 порти з кнопками",
+      "brand": "Без бренда",
+      "rozetka_category_id": "4670696",
+      "rozetka_group_id": null,
+      "price": 119,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_681",
+      "supplier_sku": "ID_681",
+      "rozetka_id": 603334765,
+      "name": "USB Type C Hub 5 в 1 для ноутбука MacBook HDMI USB 3.0",
+      "brand": "Без бренда",
+      "rozetka_category_id": "4670696",
+      "rozetka_group_id": null,
+      "price": 389,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_680",
+      "supplier_sku": "ID_680",
+      "rozetka_id": 603334759,
+      "name": "Універсальний Type-C хаб 7 в 1 для підключення USB пристроїв. Для ноутбуків і MacBook.",
+      "brand": "Без бренда",
+      "rozetka_category_id": "4670696",
+      "rozetka_group_id": null,
+      "price": 249,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_682",
+      "supplier_sku": "ID_682",
+      "rozetka_id": 603334756,
+      "name": "USB Type C адаптер 3 в 1 для ноутбука HDMI USB зарядка",
+      "brand": "Без бренда",
+      "rozetka_category_id": "4670696",
+      "rozetka_group_id": null,
+      "price": 248,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_669",
+      "supplier_sku": "ID_669",
+      "rozetka_id": 603334753,
+      "name": "Хаб USB Hub 3.0 на 4 порти алюмінієвий, високошвидкісний",
+      "brand": "Без бренда",
+      "rozetka_category_id": "4670696",
+      "rozetka_group_id": null,
+      "price": 149,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_674",
+      "supplier_sku": "ID_674",
+      "rozetka_id": 603334786,
+      "name": "Клавіатура BIOJEE K1800 USB повнорозмірна з цифроблоком",
+      "brand": "BIOJEE",
+      "rozetka_category_id": "80171",
+      "rozetka_group_id": null,
+      "price": 240,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_673",
+      "supplier_sku": "ID_673",
+      "rozetka_id": 603334783,
+      "name": "Мишка X801 бездротова для ноутбука та ПК 2.4GHz",
+      "brand": "Bajeal",
+      "rozetka_category_id": "4673278",
+      "rozetka_group_id": null,
+      "price": 680,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_683",
+      "supplier_sku": "ID_683",
+      "rozetka_id": 603334777,
+      "name": "Провідна мишка AOC MS121 USB чорна для ПК ноутбука",
+      "brand": "Без бренда",
+      "rozetka_category_id": "80172",
+      "rozetka_group_id": null,
+      "price": 148,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_672",
+      "supplier_sku": "ID_672",
+      "rozetka_id": 603334771,
+      "name": "Мишка G1 ігрова USB, для ПК ноутбука",
+      "brand": "Bajeal",
+      "rozetka_category_id": "4673278",
+      "rozetka_group_id": null,
+      "price": 589,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_676",
+      "supplier_sku": "ID_676",
+      "rozetka_id": 603334768,
+      "name": "Мишка BAJEAL M500 бездротова для ноутбука та ПК",
+      "brand": "Bajeal",
+      "rozetka_category_id": "4673278",
+      "rozetka_group_id": null,
+      "price": 395,
+      "stock_qty": 100,
+      "cable_length": null
+    },
+    {
+      "seller_price_id": "ID_4",
+      "supplier_sku": "ID_4",
+      "rozetka_id": 603124825,
+      "name": "USB USB-C кабель 1 м зарядка та передача даних",
+      "brand": "Без бренда",
+      "rozetka_category_id": "80073",
+      "rozetka_group_id": null,
+      "price": 79,
+      "stock_qty": 100,
+      "cable_length": "1 м"
+    },
+    {
+      "seller_price_id": "ID_666",
+      "supplier_sku": "ID_666",
+      "rozetka_id": 602999413,
+      "name": "Кабель HDMI 2.0 4K 30HZ 19+1 для ТВ ПК PlayStation 1.5м",
+      "brand": "Без бренда",
+      "rozetka_category_id": "80073",
+      "rozetka_group_id": 76134640,
+      "price": 110,
+      "stock_qty": 100,
+      "cable_length": "1.5 м"
+    },
+    {
+      "seller_price_id": "ID_667",
+      "supplier_sku": "ID_667",
+      "rozetka_id": 602999410,
+      "name": "Кабель HDMI 2.0 4K 30HZ 19+1 для ТВ ПК PlayStation 3м",
+      "brand": "Без бренда",
+      "rozetka_category_id": "80073",
+      "rozetka_group_id": 76134640,
+      "price": 140,
+      "stock_qty": 100,
+      "cable_length": "3 м"
+    },
+    {
+      "seller_price_id": "ID_668",
+      "supplier_sku": "ID_668",
+      "rozetka_id": 602999401,
+      "name": "Кабель HDMI 2.0 4K 30HZ 19+1 для ТВ ПК PlayStation 5м",
+      "brand": "Без бренда",
+      "rozetka_category_id": "80073",
+      "rozetka_group_id": 76134640,
+      "price": 180,
+      "stock_qty": 100,
+      "cable_length": "5 м"
+    },
+    {
+      "seller_price_id": "ID_678",
+      "supplier_sku": "ID_678",
+      "rozetka_id": 602999407,
+      "name": "Кабель HDMI 1080 для ТВ ПК приставок 1.5м",
+      "brand": "Без бренда",
+      "rozetka_category_id": "80073",
+      "rozetka_group_id": 76134646,
+      "price": 98,
+      "stock_qty": 100,
+      "cable_length": "1.5 м"
+    },
+    {
+      "seller_price_id": "ID_679",
+      "supplier_sku": "ID_679",
+      "rozetka_id": 602999404,
+      "name": "Кабель HDMI 1080 для ТВ ПК приставок 3м",
+      "brand": "Без бренда",
+      "rozetka_category_id": "80073",
+      "rozetka_group_id": 76134646,
+      "price": 139,
+      "stock_qty": 100,
+      "cable_length": "3 м"
+    }
+  ],
+  "variation_groups": [
+    {
+      "key": "hdmi_20_rozetka_76134640",
+      "group_name": "Кабель HDMI 2.0 4K 30HZ 19+1 для ТВ ПК PlayStation",
+      "main_seller_price_id": "ID_666",
+      "member_seller_price_ids": ["ID_666", "ID_667", "ID_668"]
+    },
+    {
+      "key": "hdmi_1080_rozetka_76134646",
+      "group_name": "Кабель HDMI 1080 для ТВ ПК приставок",
+      "main_seller_price_id": "ID_678",
+      "member_seller_price_ids": ["ID_678", "ID_679"]
+    }
+  ]
+}

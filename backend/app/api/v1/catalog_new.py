@@ -626,12 +626,12 @@ def get_product(slug: str, cur=Depends(get_cursor_dep)):
         cur.connection.close()
         raise HTTPException(status_code=404, detail="Product not found")
     
-    # Attributes
+    # Attributes (enum values and free-text, e.g. cable length).
     cur.execute("""
-        SELECT a.id, a.name, av.value
+        SELECT a.id, a.name, COALESCE(av.value, pa.value_text) AS value
         FROM product_attributes pa
         JOIN attributes a ON a.id = pa.attribute_id
-        JOIN attribute_values av ON av.id = pa.attribute_value_id
+        LEFT JOIN attribute_values av ON av.id = pa.attribute_value_id
         WHERE pa.product_id = %s
         ORDER BY a.name
     """, (p["id"],))
@@ -689,8 +689,12 @@ def get_product(slug: str, cur=Depends(get_cursor_dep)):
             else:
                 break
     
+    from app.services.product_variations import load_variation_group_for_product
+
+    variation_group = load_variation_group_for_product(cur, p["id"])
+
     cur.connection.close()
-    
+
     # Serve exactly what is stored. This used to fall back to the retired
     # WooCommerce-era title template when a product had no seo_title, which
     # could re-emit legacy-format metadata for a newly created product.
@@ -719,6 +723,7 @@ def get_product(slug: str, cur=Depends(get_cursor_dep)):
         "attributes": [{"id": a["id"], "name": a["name"], "value": a["value"]} for a in attrs],
         "seo_title": seo_title,
         "seo_description": p.get("seo_description") or "",
+        "variation_group": variation_group,
     }
 
 

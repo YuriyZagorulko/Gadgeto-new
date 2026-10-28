@@ -3,6 +3,7 @@ import { Link } from '@/i18n/navigation';
 import ProductCard from '@/components/ProductCard';
 import PriceDisplay from '@/components/PriceDisplay';
 import AddToCartButton from '@/components/AddToCartButton';
+import ProductVariantLengthPicker from '@/components/ProductVariantLengthPicker';
 import TrackViewedProduct from '@/components/TrackViewedProduct';
 import ProductGallery from '@/components/ProductGallery';
 import ProductReviews from '@/components/ProductReviews';
@@ -267,6 +268,13 @@ function ProductView({
           <h1 className="text-2xl font-bold mb-2">{product.name}</h1>
           {product.sku && <div className="text-sm text-gray-500 mb-2">{t('sku', { sku: product.sku })}</div>}
           {product.brand && <div className="text-sm text-gray-500 mb-2">{t('brand', { brand: product.brand })}</div>}
+
+          {product.variation_group && (
+            <ProductVariantLengthPicker
+              currentSlug={product.slug}
+              group={product.variation_group}
+            />
+          )}
 
           <div className="my-4">
             <PriceDisplay price={product.price} oldPrice={product.old_price} variant="detail" />

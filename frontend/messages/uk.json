@@ -149,6 +149,7 @@
     "notifyError": "Помилка при збереженні запиту. Спробуйте пізніше.",
     "similarInStock": "Схожі товари",
     "loading": "Завантаження...",
+    "variantLength": "Довжина",
     "specifications": "Характеристики",
     "description": "Опис",
     "gallery": {
