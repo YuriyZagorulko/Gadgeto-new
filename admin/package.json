@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test tests/productFilters.test.cjs tests/productSlugEdit.test.cjs tests/googleAdminApiPaths.test.cjs tests/googleSettingsMerchantCenter.test.cjs tests/promExportCategoryOrder.test.cjs tests/analyticsDashboard.test.cjs tests/backfillPanel.test.cjs tests/importProgress.test.cjs tests/importJobStatus.test.cjs tests/minOrderAmount.test.cjs tests/orderPaymentMethod.test.cjs tests/notificationSettings.test.cjs"
+    "test": "node --test tests/productFilters.test.cjs tests/productSlugEdit.test.cjs tests/googleAdminApiPaths.test.cjs tests/googleSettingsMerchantCenter.test.cjs tests/promExportCategoryOrder.test.cjs tests/analyticsDashboard.test.cjs tests/backfillPanel.test.cjs tests/importProgress.test.cjs tests/importJobStatus.test.cjs tests/minOrderAmount.test.cjs tests/orderPaymentMethod.test.cjs tests/notificationSettings.test.cjs tests/productImageUpload.test.cjs"
   },
   "dependencies": {
     "next": "^15.0.0",
