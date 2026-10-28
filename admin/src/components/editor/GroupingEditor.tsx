@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Input, Spinner, ErrorState, Badge, ConfirmDialog } from '@/components/ui';
+import { EntitySingleSelect } from '@/components/mapping/EntityMultiSelect';
 
 /**
  * Product variation group editor (tab «Групування»).
@@ -21,12 +22,23 @@ type Member = {
   product_id: number;
   sort_order: number;
   is_main: boolean;
+  variant_label?: string | null;
   name?: string;
   sku?: string | null;
   price?: number | null;
 };
 
-type GroupState = { id: number; name: string; main_variant_id: number | null };
+type GroupState = {
+  id: number;
+  name: string;
+  main_variant_id: number | null;
+  option_attribute_id: number | null;
+};
+
+type OptionValidation = {
+  missing_values: { product_id: number; message: string }[];
+  duplicate_labels: { label: string; product_ids: number[] }[];
+};
 
 type SearchRow = { id: number; name: string; sku?: string | null; price?: number | null };
 
@@ -71,6 +83,11 @@ export default function GroupingEditor({ productId }: { productId: number }) {
   const [newName, setNewName] = useState('');
   const [picked, setPicked] = useState<SearchRow[]>([]);
   const [newMainId, setNewMainId] = useState<number | null>(null);
+  const [createOptionAttrId, setCreateOptionAttrId] = useState<number | null>(null);
+
+  const [optionAttributeId, setOptionAttributeId] = useState<number | null>(null);
+  const [pendingOptionAttrId, setPendingOptionAttrId] = useState<number | null>(null);
+  const [optionValidation, setOptionValidation] = useState<OptionValidation | null>(null);
 
   // Shared product search (create mode and "add to group" mode).
   const [query, setQuery] = useState('');
@@ -113,17 +130,28 @@ export default function GroupingEditor({ productId }: { productId: number }) {
         group_id: number | null;
         group_name: string | null;
         main_variant_id: number | null;
+        option_attribute_id: number | null;
       }>('GET', `/products/${productId}/grouping/status`);
       if (!st.group_id) {
         setGroup(null);
         setMembers([]);
         setRenameValue('');
+        setOptionAttributeId(null);
+        setOptionValidation(null);
         return;
       }
       const d = await req<any>('GET', `/products/${productId}/grouping/groups/${st.group_id}`);
       const g = d.group;
-      setGroup({ id: g.id, name: g.group_name, main_variant_id: g.main_variant_id });
+      setGroup({
+        id: g.id,
+        name: g.group_name,
+        main_variant_id: g.main_variant_id,
+        option_attribute_id: g.option_attribute_id ?? null,
+      });
       setRenameValue(g.group_name);
+      setOptionAttributeId(g.option_attribute_id ?? null);
+      setPendingOptionAttrId(g.option_attribute_id ?? null);
+      setOptionValidation(d.option_validation ?? null);
       const raw: any[] = d.members ?? [];
       const info = await loadMemberInfo(raw.map((m) => m.product_id));
       setMembers(
@@ -132,6 +160,7 @@ export default function GroupingEditor({ productId }: { productId: number }) {
             product_id: m.product_id as number,
             sort_order: (m.sort_order ?? 0) as number,
             is_main: !!m.is_main,
+            variant_label: m.variant_label as string | null | undefined,
             name: info[m.product_id]?.name,
             sku: info[m.product_id]?.sku,
             price: info[m.product_id]?.price,
@@ -168,8 +197,6 @@ export default function GroupingEditor({ productId }: { productId: number }) {
         'GET',
         `/products?search=${encodeURIComponent(q)}&per_page=8`,
       );
-      // Hide the current product, current members and already-picked rows —
-      // they cannot be (re-)added.
       const exclude = new Set<number>([
         productId,
         ...members.map((m) => m.product_id),
@@ -182,6 +209,87 @@ export default function GroupingEditor({ productId }: { productId: number }) {
       setSearching(false);
     }
   }, [query, members, picked, productId]);
+
+  const saveOptionAttribute = async (attributeId: number | null) => {
+    if (!group) return;
+    setBusy(true);
+    setActionErr('');
+    try {
+      const d = await req<{ option_validation: OptionValidation }>(
+        'PUT',
+        `/products/${productId}/grouping/groups/${group.id}/option-attribute`,
+        { attribute_id: attributeId },
+      );
+      setOptionAttributeId(attributeId);
+      setPendingOptionAttrId(attributeId);
+      setOptionValidation(d.option_validation ?? null);
+      flash('Характеристику вибору варіанта збережено.');
+      await load();
+    } catch (e: any) {
+      setActionErr(e.message || 'Помилка збереження характеристики');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const optionAttributeBlock = (value: number | null, onPick: (v: number | null) => void, showSave: boolean) => (
+    <div className="space-y-2 rounded-md border border-gray-200 bg-gray-50 p-3">
+      <EntitySingleSelect
+        endpoint="/attributes"
+        extraParams={{ sort_by: 'name', sort_order: 'asc' }}
+        perPage={200}
+        label="Характеристика для вибору варіанта"
+        value={value}
+        onChange={onPick}
+        disabled={busy}
+        emptyOptionLabel="За замовчуванням (довжина)"
+        placeholder="Оберіть характеристику…"
+      />
+      {showSave && group && (
+        <Button
+          variant="secondary"
+          loading={busy}
+          disabled={pendingOptionAttrId === (group?.option_attribute_id ?? null)}
+          onClick={() => saveOptionAttribute(pendingOptionAttrId)}
+        >
+          Зберегти характеристику
+        </Button>
+      )}
+      <p className="text-xs text-gray-500">
+        Якщо не обрано — підписи варіантів беруться з «Довжина», як раніше.
+      </p>
+    </div>
+  );
+
+  const validationWarnings =
+    optionValidation &&
+    (optionValidation.missing_values.length > 0 ||
+      optionValidation.duplicate_labels.length > 0) ? (
+      <div
+        role="status"
+        className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+      >
+        <p className="font-medium">Перевірка характеристики варіанта</p>
+        {optionValidation.missing_values.length > 0 && (
+          <ul className="mt-1 list-disc pl-5 text-xs">
+            {optionValidation.missing_values.map((m) => (
+              <li key={m.product_id}>
+                Товар #{m.product_id}: {m.message}
+              </li>
+            ))}
+          </ul>
+        )}
+        {optionValidation.duplicate_labels.length > 0 && (
+          <ul className="mt-1 list-disc pl-5 text-xs">
+            {optionValidation.duplicate_labels.map((d) => (
+              <li key={d.label}>
+                Однакова підпис «{d.label}» у товарів: {d.product_ids.join(', ')}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    ) : null;
 
   /* ── Group actions ────────────────────────────────────────────────── */
 
@@ -204,6 +312,7 @@ export default function GroupingEditor({ productId }: { productId: number }) {
         group_name: name,
         member_ids: memberIds,
         main_variant_id: mainId,
+        option_attribute_id: createOptionAttrId,
       });
       setNewName('');
       setPicked([]);
@@ -467,6 +576,8 @@ export default function GroupingEditor({ productId }: { productId: number }) {
             </label>
           )}
 
+          {optionAttributeBlock(createOptionAttrId, setCreateOptionAttrId, false)}
+
           <Button onClick={createGroup} loading={busy}>
             Створити групу
           </Button>
@@ -491,6 +602,9 @@ export default function GroupingEditor({ productId }: { productId: number }) {
             </Button>
           </div>
 
+          {optionAttributeBlock(pendingOptionAttrId, setPendingOptionAttrId, true)}
+          {validationWarnings}
+
           <div>
             <h3 className="mb-2 text-sm font-medium text-gray-700">
               Учасники групи ({members.length})
@@ -508,6 +622,9 @@ export default function GroupingEditor({ productId }: { productId: number }) {
                       </span>
                       <span className="text-xs text-gray-500">
                         {m.sku ? `Арт.: ${m.sku}` : `#${m.product_id}`} · {fmtPrice(m.price)}
+                        {m.variant_label != null && m.variant_label !== '' && (
+                          <> · Варіант: {m.variant_label}</>
+                        )}
                       </span>
                     </span>
                     {m.is_main ? (

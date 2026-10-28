@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import SearchableSelect from '@/components/SearchableSelect';
 import SearchableMultiSelect from '@/components/SearchableMultiSelect';
 import { api, qs } from '@/lib/api';
 
@@ -121,6 +122,101 @@ export default function EntityMultiSelect({
       label={label}
       loading={loading}
       placeholder={placeholder ?? 'Введіть для пошуку...'}
+      onSearch={search}
+    />
+  );
+}
+
+interface EntitySingleSelectProps {
+  endpoint: string;
+  label: string;
+  value: number | null;
+  onChange: (id: number | null) => void;
+  extraParams?: Record<string, string | number | undefined>;
+  idKey?: string;
+  nameKey?: string;
+  perPage?: number;
+  placeholder?: string;
+  emptyOptionLabel?: string;
+  disabled?: boolean;
+}
+
+/** Async searchable single-select (server-side `q` search on `endpoint`). */
+export function EntitySingleSelect({
+  endpoint,
+  label,
+  value,
+  onChange,
+  extraParams = {},
+  idKey = 'id',
+  nameKey = 'name',
+  perPage = 200,
+  placeholder,
+  emptyOptionLabel,
+  disabled = false,
+}: EntitySingleSelectProps) {
+  const [options, setOptions] = useState<EntityOption[]>([]);
+  const [loading, setLoading] = useState(false);
+  const knownRef = useRef<Map<string, EntityOption>>(new Map());
+  const seqRef = useRef(0);
+
+  const toOption = useCallback(
+    (item: Record<string, unknown>): EntityOption => ({
+      id: item[idKey] as string | number,
+      name:
+        (item[nameKey] as string | undefined) ??
+        (item.value as string | undefined) ??
+        `#${item[idKey]}`,
+    }),
+    [idKey, nameKey],
+  );
+
+  const search = useCallback(
+    (q: string) => {
+      const seq = ++seqRef.current;
+      setLoading(true);
+      api
+        .get<{ items: Record<string, unknown>[] }>(
+          endpoint + qs({ ...extraParams, q: q || undefined, per_page: perPage }),
+        )
+        .then((d) => {
+          if (seq !== seqRef.current) return;
+          const opts = (d.items || []).map(toOption);
+          opts.forEach((o) => knownRef.current.set(String(o.id), o));
+          setOptions(opts);
+        })
+        .catch(() => {
+          if (seq === seqRef.current) setOptions([]);
+        })
+        .finally(() => {
+          if (seq === seqRef.current) setLoading(false);
+        });
+    },
+    [endpoint, JSON.stringify(extraParams), perPage, toOption],
+  );
+
+  useEffect(() => {
+    search('');
+  }, [search]);
+
+  const pageIds = new Set(options.map((o) => String(o.id)));
+  const known =
+    value != null ? knownRef.current.get(String(value)) : undefined;
+  const merged =
+    value != null && known && !pageIds.has(String(value))
+      ? [known, ...options]
+      : options;
+
+  return (
+    <SearchableSelect
+      options={merged}
+      value={value}
+      onChange={(id) => onChange(id === null ? null : Number(id))}
+      label={label}
+      loading={loading}
+      disabled={disabled}
+      placeholder={placeholder ?? 'Оберіть характеристику…'}
+      emptyOptionLabel={emptyOptionLabel}
       onSearch={search}
     />
   );

@@ -15,7 +15,7 @@ require.extensions['.ts'] = (module, filename) => {
   module._compile(outputText, filename);
 };
 
-const { buildGeneralPayload } = require('../src/lib/productEditor.ts');
+const { buildGeneralPayload, formatAdminApiDetail } = require('../src/lib/productEditor.ts');
 
 const BASE = {
   name: 'Телефон Samsung',
@@ -84,4 +84,13 @@ test('an empty product object still yields a usable body', () => {
   const body = buildGeneralPayload({});
   assert.equal('slug' in body, false);
   assert.equal(body.brand_id, null);
+});
+
+test('formatAdminApiDetail renders string and validation arrays', () => {
+  assert.equal(formatAdminApiDetail('Slug зайнятий', 'x'), 'Slug зайнятий');
+  assert.equal(
+    formatAdminApiDetail([{ loc: ['body', 'slug'], msg: 'empty' }], 'x'),
+    'body.slug: empty',
+  );
+  assert.equal(formatAdminApiDetail(undefined, 'HTTP 400'), 'HTTP 400');
 });

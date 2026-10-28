@@ -442,3 +442,30 @@ def test_endpoint_normalizes_via_central_slugify(ed_client, ed_products):
     import app.api.admin.product_editor as pe
     pe.ed_general(pid, {"slug": "Телефон Samsung Galaxy!"}, _u=None)
     assert _read(ed_client, pid, "slug") == "telefon-samsung-galaxy"
+
+
+def test_tcols_works_with_real_dict_cursor(ed_client, ed_products):
+    """Regression: a duplicate _tcols helper used r[0] and broke ed_general (500)."""
+    import app.api.admin.product_editor as pe
+
+    pid = ed_products(f"{P}-tcols")
+    con = pe._ed_conn()
+    cur = pe._ed_cursor(con)
+    try:
+        cols = pe._tcols(cur, "products")
+        assert "name" in cols
+        assert "slug" in cols
+    finally:
+        cur.close()
+        con.close()
+    assert pe.ed_general(
+        pid,
+        {
+            "name": "Renamed",
+            "sku": "SKU-1",
+            "slug": f"{P}-tcols",
+            "status": "PUBLISHED",
+        },
+        _u=None,
+    ) == {"ok": True}
+    assert _read(ed_client, pid, "name") == "Renamed"

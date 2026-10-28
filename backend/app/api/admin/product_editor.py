@@ -461,6 +461,14 @@ def ed_general(product_id: int, payload: dict = _Body(...), _u=Depends(require_a
             status_code=400,
             detail="Slug вже використовується іншим товаром. Оберіть інший slug.",
         ) from exc
+    except _pg.errors.ForeignKeyViolation as exc:
+        con.rollback()
+        cname = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
+        if "brand" in cname:
+            detail = "Обраний бренд не існує. Оновіть поле «Бренд»."
+        else:
+            detail = "Некоректне посилання на пов'язаний запис (перевірте бренд та інші поля)."
+        raise HTTPException(status_code=400, detail=detail) from exc
     except HTTPException:
         con.rollback()
         raise
@@ -949,14 +957,6 @@ _GROUP_ROUTER = APIRouter(prefix="/products/{product_id}/grouping", tags=["Produ
 router.include_router(_GROUP_ROUTER)
 
 
-def _tcols(cur, table):
-    cur.execute(
-        "SELECT column_name FROM information_schema.columns WHERE table_name=%s",
-        (table,),
-    )
-    return {r[0] for r in cur.fetchall()}
-
-
 def _admin_cursor():
     conn, cur = admin_cursor()
     try:
@@ -1064,7 +1064,7 @@ def get_group_status(product_id: int, _u=Depends(require_admin)):
     conn, cur = admin_cursor()
     try:
         cur.execute(
-            "SELECT id, group_name, main_variant_id, created_at, updated_at "
+            "SELECT id, group_name, main_variant_id, option_attribute_id, created_at, updated_at "
             "FROM product_variation_groups WHERE id=("
             "  SELECT group_id FROM product_variation_group_members "
             "  WHERE product_id=%s LIMIT 1"
@@ -1077,14 +1077,27 @@ def get_group_status(product_id: int, _u=Depends(require_admin)):
                 "group_id": None,
                 "group_name": None,
                 "main_variant_id": None,
+                "option_attribute_id": None,
             }
         return {
             "group_id": row["id"],
             "group_name": row["group_name"],
             "main_variant_id": row["main_variant_id"],
+            "option_attribute_id": row.get("option_attribute_id"),
         }
     finally:
         conn.close()
+
+
+def _validate_option_attribute_id(cur, raw) -> int | None:
+    """Return attribute id to store on group, or None for legacy default."""
+    if raw is None or raw == "":
+        return None
+    aid = int(raw)
+    cur.execute("SELECT id FROM attributes WHERE id=%s", (aid,))
+    if not cur.fetchone():
+        raise HTTPException(status_code=404, detail="Характеристику не знайдено")
+    return aid
 
 
 @_GROUP_ROUTER.post("/groups")
@@ -1092,6 +1105,7 @@ def create_group(product_id: int, payload: dict, _u=Depends(require_admin)):
     group_name = str(payload.get("group_name") or "").strip()
     member_ids = [int(x) for x in payload.get("member_ids") or []]
     main_variant_id = payload.get("main_variant_id")
+    option_attribute_id_raw = payload.get("option_attribute_id")
 
     if not group_name:
         raise HTTPException(status_code=400, detail="Не задана назва групи")
@@ -1126,9 +1140,9 @@ def create_group(product_id: int, payload: dict, _u=Depends(require_admin)):
                 )
 
         cur.execute(
-            "INSERT INTO product_variation_groups (group_name, main_variant_id) "
-            "VALUES (%s,%s) RETURNING id",
-            (group_name, main_variant_id),
+            "INSERT INTO product_variation_groups (group_name, main_variant_id, option_attribute_id) "
+            "VALUES (%s,%s,%s) RETURNING id",
+            (group_name, main_variant_id, _validate_option_attribute_id(cur, option_attribute_id_raw)),
         )
         group_id = cur.fetchone()["id"]
         ordered = [main_variant_id] + [p for p in member_ids if p != main_variant_id]
@@ -1182,10 +1196,17 @@ def list_groups(product_id: int, _u=Depends(require_admin)):
 
 @_GROUP_ROUTER.get("/groups/{group_id}")
 def get_group(product_id: int, group_id: int, _u=Depends(require_admin)):
+    from app.services.product_variations import (
+        effective_option_attribute_id,
+        get_attribute_label,
+        get_attribute_name,
+        validate_group_option_attribute,
+    )
+
     conn, cur = admin_cursor()
     try:
         cur.execute(
-            "SELECT id, group_name, main_variant_id, created_at, updated_at "
+            "SELECT id, group_name, main_variant_id, option_attribute_id, created_at, updated_at "
             "FROM product_variation_groups WHERE id=%s",
             (group_id,),
         )
@@ -1198,15 +1219,66 @@ def get_group(product_id: int, group_id: int, _u=Depends(require_admin)):
             (group_id,),
         )
         main_variant_id = row["main_variant_id"]
-        members = [
-            {
-                "product_id": r["product_id"],
-                "sort_order": r["sort_order"],
-                "is_main": r["product_id"] == main_variant_id,
+        effective_attr = effective_option_attribute_id(row.get("option_attribute_id"))
+        members = []
+        for r in cur.fetchall():
+            pid = r["product_id"]
+            members.append(
+                {
+                    "product_id": pid,
+                    "sort_order": r["sort_order"],
+                    "is_main": pid == main_variant_id,
+                    "variant_label": get_attribute_label(cur, pid, effective_attr),
+                }
+            )
+        option_attribute = None
+        if row.get("option_attribute_id") is not None:
+            option_attribute = {
+                "id": row["option_attribute_id"],
+                "name": get_attribute_name(cur, row["option_attribute_id"]),
             }
-            for r in cur.fetchall()
-        ]
-        return {"group": row, "members": members}
+        return {
+            "group": row,
+            "members": members,
+            "option_attribute": option_attribute,
+            "effective_option_attribute_id": effective_attr,
+            "effective_option_attribute_name": get_attribute_name(cur, effective_attr),
+            "option_validation": validate_group_option_attribute(cur, group_id, effective_attr),
+        }
+    finally:
+        conn.close()
+
+
+@_GROUP_ROUTER.put("/groups/{group_id}/option-attribute")
+def set_group_option_attribute(
+    product_id: int, group_id: int, payload: dict, _u=Depends(require_admin)
+):
+    from app.services.product_variations import (
+        effective_option_attribute_id,
+        validate_group_option_attribute,
+    )
+
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id FROM product_variation_groups WHERE id=%s",
+            (group_id,),
+        )
+        if not cur.fetchone():
+            raise HTTPException(status_code=404, detail="Група не знайдено")
+        stored = _validate_option_attribute_id(cur, payload.get("attribute_id"))
+        cur.execute(
+            "UPDATE product_variation_groups SET option_attribute_id=%s, updated_at=NOW() "
+            "WHERE id=%s",
+            (stored, group_id),
+        )
+        conn.commit()
+        effective = effective_option_attribute_id(stored)
+        return {
+            "ok": True,
+            "option_attribute_id": stored,
+            "option_validation": validate_group_option_attribute(cur, group_id, effective),
+        }
     finally:
         conn.close()
 

@@ -9,7 +9,7 @@ import AttributesEditor from '@/components/editor/AttributesEditor';
 import GroupingEditor from '@/components/editor/GroupingEditor';
 import ReviewsEditor from '@/components/editor/ReviewsEditor';
 import SeoFields from '@/components/editor/SeoFields';
-import { buildGeneralPayload } from '@/lib/productEditor';
+import { buildGeneralPayload, formatAdminApiDetail } from '@/lib/productEditor';
 import type { CustomField } from '@/components/editor/CustomFieldsEditor';
 import type { AttrRow } from '@/components/editor/AttributesEditor';
 import type { ReviewRow } from '@/components/editor/ReviewsEditor';
@@ -147,7 +147,7 @@ export default function ProductEditorPage() {
     });
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
-      throw new Error(d.detail || `HTTP ${res.status}`);
+      throw new Error(formatAdminApiDetail(d.detail, `HTTP ${res.status}`));
     }
     clearDirty(section);
   }, [apiBase, clearDirty]);

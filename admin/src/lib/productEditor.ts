@@ -51,3 +51,25 @@ export function buildGeneralPayload(p: GeneralProductFields): Record<string, unk
     brand_id: p.brand_id === null || p.brand_id === undefined ? null : p.brand_id,
   };
 }
+
+/** Turn FastAPI ``detail`` (string, object, or validation list) into one line for toasts. */
+export function formatAdminApiDetail(detail: unknown, fallback: string): string {
+  if (typeof detail === 'string' && detail.trim()) return detail;
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object' && 'msg' in item) {
+          const loc = 'loc' in item && Array.isArray(item.loc) ? item.loc.join('.') : '';
+          return loc ? `${loc}: ${String((item as { msg: unknown }).msg)}` : String((item as { msg: unknown }).msg);
+        }
+        return '';
+      })
+      .filter(Boolean);
+    if (parts.length) return parts.join('; ');
+  }
+  if (detail && typeof detail === 'object' && 'message' in detail) {
+    return String((detail as { message: unknown }).message);
+  }
+  return fallback;
+}
