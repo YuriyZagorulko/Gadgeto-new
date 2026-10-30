@@ -369,6 +369,7 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
     conn = psycopg2.connect(DB)
     heartbeat_stop = None
     cancelled = False
+    importer = None
     try:
         entry = SUPPLIERS.get(supplier_code)
         if not entry:
@@ -433,7 +434,7 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         try:
             stats = importer.run(import_type)
         finally:
-            _cleanup_supplier_temp_files(supplier_code, job_id=job_id)
+            pass  # temp feed cleanup runs in outer ``finally``
 
         if _cancelled(job_id):
             raise ImportCancelled()

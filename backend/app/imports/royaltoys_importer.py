@@ -26,6 +26,7 @@ from app.suppliers.royaltoys.exceptions import (
     DownloadError,
     GenerationFailed,
     GenerationTimeout,
+    NetworkError,
 )
 from app.suppliers.royaltoys.lock import royal_toys_import_lock, RoyalToysImportBusyError
 
@@ -86,6 +87,10 @@ class RoyalToysImporter(ITLinkImporter):
         except AuthenticationError as exc:
             raise RuntimeError(
                 f"Помилка аутентифікації Royal Toys: {exc.message}"
+            ) from exc
+        except NetworkError as exc:
+            raise RuntimeError(
+                f"Помилка мережі Royal Toys: {exc.message}"
             ) from exc
         except ConfigurationError as exc:
             raise RuntimeError(

@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.models.base import Base
 
@@ -65,6 +65,14 @@ class SupplierProduct(Base):
     seo_description = Column(Text, nullable=True)
     focus_keyphrase = Column(Text, nullable=True)
     last_import_job_id = Column(Integer, nullable=True)
+    purchase_cost_usd = Column(Numeric(14, 4), nullable=True)
+    source_purchase_amount = Column(Numeric(14, 4), nullable=True)
+    source_purchase_currency = Column(String(3), nullable=True)
+    purchase_usd_rate = Column(Numeric(14, 6), nullable=True)
+    purchase_cost_recorded_at = Column(DateTime, nullable=True)
+    purchase_cost_status = Column(String(20), nullable=True)
+    purchase_cost_source = Column(String(64), nullable=True)
+    purchase_cost_unconfirmed_reason = Column(String(64), nullable=True)
     supplier = relationship("Supplier")
     product = relationship("Product")
     __table_args__ = (UniqueConstraint('supplier_id', 'supplier_sku'),)

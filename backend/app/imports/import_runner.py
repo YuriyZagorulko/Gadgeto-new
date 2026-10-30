@@ -179,6 +179,104 @@ def _snapshot_payload(prod) -> dict:
     return out
 
 
+PURCHASE_COST_COLUMN_NAMES = (
+    "purchase_cost_usd",
+    "source_purchase_amount",
+    "source_purchase_currency",
+    "purchase_usd_rate",
+    "purchase_cost_recorded_at",
+    "purchase_cost_status",
+    "purchase_cost_source",
+    "purchase_cost_unconfirmed_reason",
+)
+
+
+def _purchase_cost_columns(cur) -> set:
+    return _snapshot_columns(cur) & set(PURCHASE_COST_COLUMN_NAMES)
+
+
+def _persist_supplier_purchase_cost(
+    cur,
+    supplier_id: int,
+    supplier_sku: str,
+    prod,
+    job_id: Optional[int],
+) -> None:
+    """Update supplier_products purchase fields and append history when changed."""
+    draft = getattr(prod, "purchase_cost_draft", None)
+    if draft is None:
+        return
+    pc_cols = _purchase_cost_columns(cur)
+    if not pc_cols:
+        return
+
+    cur.execute(
+        """
+        SELECT id, source_purchase_amount, source_purchase_currency,
+               purchase_cost_usd, purchase_usd_rate, purchase_cost_status
+        FROM supplier_products
+        WHERE supplier_id = %s AND supplier_sku = %s
+        """,
+        (supplier_id, supplier_sku),
+    )
+    row = cur.fetchone()
+    if not row:
+        return
+    sp_id = _row_get(row, "id")
+    if sp_id is None:
+        return
+
+    from app.imports.supplier_purchase_cost import (
+        infer_change_reason,
+        purchase_cost_payload,
+        should_write_history,
+    )
+
+    old_map = dict(row) if isinstance(row, dict) else None
+    payload = purchase_cost_payload(draft)
+    set_parts = []
+    params: list = []
+    for key, val in payload.items():
+        if key in pc_cols:
+            set_parts.append(f"{key} = %s")
+            params.append(val)
+    if not set_parts:
+        return
+    params.extend([supplier_id, supplier_sku])
+    cur.execute(
+        f"UPDATE supplier_products SET {', '.join(set_parts)}, updated_at = NOW() "
+        f"WHERE supplier_id = %s AND supplier_sku = %s",
+        params,
+    )
+
+    if not should_write_history(old_map, draft):
+        return
+
+    reason = infer_change_reason(old_map, draft)
+    if reason == "unchanged":
+        return
+
+    cur.execute(
+        """
+        INSERT INTO supplier_product_purchase_cost_history (
+            supplier_product_id, import_job_id, purchase_cost_usd,
+            source_purchase_amount, source_purchase_currency, purchase_usd_rate,
+            purchase_cost_status, change_reason, recorded_at
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())
+        """,
+        (
+            sp_id,
+            job_id,
+            draft.purchase_cost_usd,
+            draft.source_purchase_amount,
+            draft.source_purchase_currency,
+            draft.purchase_usd_rate,
+            draft.purchase_cost_status,
+            reason,
+        ),
+    )
+
+
 def _upsert_supplier_snapshot(cur, supplier_id: int, product_id: int,
                               prod, job_id: Optional[int] = None) -> None:
     """UPSERT the supplier snapshot row (always refreshed from the feed)."""
@@ -214,6 +312,9 @@ def _upsert_supplier_snapshot(cur, supplier_id: int, product_id: int,
         f"VALUES ({value_sql}) "
         f"ON CONFLICT (supplier_id, supplier_sku) DO UPDATE SET {set_clause}",
         params,
+    )
+    _persist_supplier_purchase_cost(
+        cur, supplier_id, prod.supplier_sku, prod, job_id,
     )
 
 

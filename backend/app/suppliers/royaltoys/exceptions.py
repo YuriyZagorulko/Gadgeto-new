@@ -19,6 +19,14 @@ class AuthenticationError(Exception):
         super().__init__(self.message)
 
 
+class NetworkError(Exception):
+    """Raised when transient DNS/network errors block the export flow."""
+
+    def __init__(self, message: str) -> None:
+        self.message = message
+        super().__init__(self.message)
+
+
 class DownloadError(Exception):
     """Raised when downloading the price list fails.
 

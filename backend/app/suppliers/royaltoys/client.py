@@ -22,6 +22,7 @@ from app.suppliers.royaltoys.exceptions import (
     DownloadError,
     GenerationFailed,
     GenerationTimeout,
+    NetworkError,
 )
 from app.core.config import settings as core_settings
 
@@ -32,6 +33,20 @@ _AUTH_URL = "https://royaltoys.com.ua/ua/auth/email/"
 _LOGIN_EMAIL_URL = "https://royaltoys.com.ua/ua/auth/login/email/"
 _EXPORT_URL = "https://royaltoys.com.ua/my/export/v2/"
 _EXPORT_BUTTON_VALUE = "Сохранить и Экспортировать"
+
+# Transient DNS failures from Chromium/Playwright (retry AUTH page open only).
+_TRANSIENT_DNS_MARKERS = (
+    "net::ERR_NAME_NOT_RESOLVED",
+    "net::ERR_NAME_RESOLUTION_FAILED",
+    "net::ERR_DNS_TIMED_OUT",
+)
+_AUTH_GOTO_MAX_ATTEMPTS = 3
+_AUTH_GOTO_RETRY_DELAYS_SECONDS = (2, 4)
+
+_NETWORK_ERROR_USER_MESSAGE = (
+    "Тимчасова помилка DNS або мережі під час з'єднання з royaltoys.com.ua. "
+    "Спробуйте імпорт ще раз через кілька хвилин."
+)
 
 # Maximum wall-clock time (seconds) for the whole flow: login + generation
 # + download-link discovery.
@@ -56,6 +71,60 @@ def _redact_password(value: Optional[str]) -> str:
     if len(value) <= 4:
         return "****"
     return value[0] + "*" * (len(value) - 2) + value[-1]
+
+
+def _is_transient_dns_error(exc: BaseException) -> bool:
+    text = str(exc)
+    return any(marker in text for marker in _TRANSIENT_DNS_MARKERS)
+
+
+def _goto_auth_page(page) -> None:
+    """Open the email auth page, retrying only on transient DNS resolution errors."""
+    last_exc: Optional[Exception] = None
+    for attempt in range(1, _AUTH_GOTO_MAX_ATTEMPTS + 1):
+        try:
+            page.goto(
+                _AUTH_URL,
+                wait_until="domcontentloaded",
+                timeout=45_000,
+            )
+            if attempt > 1:
+                logger.info(
+                    "Royal Toys AUTH page opened on attempt %s/%s",
+                    attempt,
+                    _AUTH_GOTO_MAX_ATTEMPTS,
+                )
+            return
+        except Exception as exc:
+            last_exc = exc
+            if not _is_transient_dns_error(exc):
+                logger.error(
+                    "Royal Toys AUTH goto failed (non-retryable): %s",
+                    exc,
+                    exc_info=True,
+                )
+                raise
+            if attempt >= _AUTH_GOTO_MAX_ATTEMPTS:
+                logger.error(
+                    "Royal Toys AUTH goto failed after %s attempts: %s",
+                    _AUTH_GOTO_MAX_ATTEMPTS,
+                    exc,
+                    exc_info=True,
+                )
+                raise NetworkError(_NETWORK_ERROR_USER_MESSAGE) from exc
+            delay = _AUTH_GOTO_RETRY_DELAYS_SECONDS[attempt - 1]
+            logger.warning(
+                "Royal Toys AUTH goto attempt %s/%s failed (transient DNS): %s; "
+                "retrying in %ss",
+                attempt,
+                _AUTH_GOTO_MAX_ATTEMPTS,
+                exc,
+                delay,
+                exc_info=True,
+            )
+            time.sleep(delay)
+    if last_exc is not None:
+        raise NetworkError(_NETWORK_ERROR_USER_MESSAGE) from last_exc
 
 
 def _fancybox_open(page) -> bool:
@@ -222,7 +291,7 @@ def _click_export_button(page) -> None:
 def _perform_email_login(page, login: str, password: str) -> None:
     """Log in via the same JSON endpoint as auth.js (Playwright click is unreliable)."""
     # Seed session cookies; fancybox on the login page is irrelevant to API login.
-    page.goto(_AUTH_URL, wait_until="domcontentloaded", timeout=45_000)
+    _goto_auth_page(page)
 
     response = page.context.request.post(
         _LOGIN_EMAIL_URL,
@@ -517,6 +586,8 @@ def generate_export() -> str:
             return _normalize_href(page, href)
 
         except AuthenticationError:
+            raise
+        except NetworkError:
             raise
         except GenerationTimeout:
             raise

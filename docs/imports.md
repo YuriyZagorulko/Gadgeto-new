@@ -40,7 +40,9 @@ Other fixed system suppliers (BRAIN, ERC, YUGCONTRACT) use their own importers; 
 5. Enable `Royal Toys` in Admin → Automation (staging only).
 6. Run one controlled full import; inspect `import_jobs`, `import_logs`, sample SKUs `RTOY-*`.
 
-**Remote export cleanup:** the supplier site may retain generated XML exports. This integration **does not** delete remote exports — no confirmed delete API is implemented. Local temp files `royaltoys_{job_id}.xml` are removed after import completes or fails.
+**Remote export cleanup:** the supplier site may retain generated XML exports. This integration **does not** delete remote exports. Local temp files `royaltoys_{job_id}.xml` / `itlink_*.yml` are **deleted after import** once products and supplier snapshots are persisted (feeds are not kept on disk permanently).
+
+**Supplier purchase cost (IT-Link + Royal Toys):** YML ``<price>`` (UAH) is stored per `supplier_products` row as normalized **USD** plus source amount/currency and the **import USD rate** snapshot (`settings.import_usd_rate`, UAH per 1 USD). Append-only history lives in `supplier_product_purchase_cost_history` (no duplicate rows when nothing changed). See `docs/SUPPLIER_PURCHASE_COST.md`. **`products.purchase_cost` is not auto-filled** from imports.
 
 **Concurrency:** a process-wide `flock` on `{SUPPLIER_FEEDS_DIR}/royaltoys/import.lock` serialises browser export; scheduled + manual runs must not overlap.
 
@@ -65,7 +67,7 @@ Royal Toys uses the shared orchestrator (`importer_service.run_full_import`):
 2. `sync_dictionaries()` → download once, cache `_cached_xml_path`, sync `supplier_categories` (IT-Link YML logic, scoped to `supplier_code=royaltoys`).
 3. `run()` → reuses cached XML (no second download).
 4. Parse via `ITLinkImporter.parse_offers` with `SUPPLIER_CODE=royaltoys`.
-5. `_cleanup_supplier_temp_files` after `run()` (XML already loaded into memory via `ElementTree`).
+5. `_cleanup_supplier_temp_files` after `run()` (feed bytes discarded; purchase cost already in DB).
 
 ## Key Source Files
 
@@ -73,6 +75,7 @@ Royal Toys uses the shared orchestrator (`importer_service.run_full_import`):
 |------|---------|
 | `backend/app/imports/tasks.py` | Celery task definitions |
 | `backend/app/imports/importer_service.py` | Main import orchestration |
+| `backend/app/imports/supplier_purchase_cost.py` | Feed purchase cost → USD + history helpers |
 | `backend/app/imports/import_runner.py` | Per-supplier import runner |
 | `backend/app/imports/import_stats.py` | Import statistics tracking |
 | `backend/app/imports/itlink.py` | IT-Link parser (Royal Toys reuses YML parsing) |

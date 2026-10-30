@@ -18,6 +18,7 @@ from app.imports.attribute_processor import (
 )
 from app.imports.import_stats import ImportStats as SharedImportStats
 from app.imports.pricing_service import calculate_price, calculate_old_price, find_markup_multiplier
+from app.imports.supplier_purchase_cost import draft_from_uah_feed_price
 from app.core.config import settings
 from app.services.seo import generate_product_seo
 
@@ -72,6 +73,7 @@ class NormalizedProduct:
     seo_title: str = ""
     seo_description: str = ""
     focus_keyphrase: str = ""
+    purchase_cost_draft: Any = field(default=None, repr=False)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -280,6 +282,7 @@ class ITLinkImporter:
                 seo_title=seo.get("seo_title", ""),
                 seo_description=seo.get("meta_description", ""),
                 focus_keyphrase=seo.get("focus_keyphrase", ""),
+                purchase_cost_draft=draft_from_uah_feed_price(price_uah),
             )
             yield product
 
@@ -303,6 +306,7 @@ class ITLinkImporter:
         try:
             xml_path = self.feed_path or self.download_feed()
             self._cached_xml_path = xml_path
+            self._last_import_feed_path = xml_path
             tree = self.parse_feed(xml_path)
         except Exception:
             # Credentials missing or feed unavailable — dict sync is best-effort.
@@ -329,6 +333,7 @@ class ITLinkImporter:
             self._cached_xml_path = None  # consume once
         else:
             xml_path = self.feed_path or self.download_feed()
+        self._last_import_feed_path = xml_path
         tree = self.parse_feed(xml_path)
         # Store the generator — the caller (importer_service) will iterate it
         # product-by-product, so only one NormalizedProduct is in memory at a time.
