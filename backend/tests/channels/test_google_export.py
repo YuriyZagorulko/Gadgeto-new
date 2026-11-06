@@ -90,6 +90,15 @@ def _items(cur):
     return export_items(cur, _google_channel_id(cur), site_url=SITE)
 
 
+def _one(cur, product_id):
+    """The feed item for one product.  The test database also holds the
+    catalogue, so the first item is not the row this test just inserted."""
+    for item in _items(cur)["items"]:
+        if int(item["id"]) == int(product_id):
+            return item
+    raise AssertionError("product %s is not in the feed" % product_id)
+
+
 # ── product selection gates ────────────────────────────────────────────────
 
 def test_published_product_with_image_is_exported(db_cursor):
@@ -106,10 +115,12 @@ def test_unpublished_product_is_excluded_not_out_of_stock(db_cursor):
         _image(db_cursor, pid, "https://cdn.example.com/h.jpg", is_primary=True)
     result = _items(db_cursor)
     exported = {int(i["id"]) for i in result["items"]}
-    assert exported == set()
-    assert result["stats"]["exported"] == 0
-    # The feed has no out_of_stock stand-in for them at all.
-    assert result["items"] == []
+    for status in ("HIDDEN", "DRAFT", "ARCHIVED"):
+        db_cursor.execute(
+            "SELECT id FROM products WHERE name = %s",
+            ("Прихований " + status,),
+        )
+        assert int(db_cursor.fetchone()["id"]) not in exported
 
 
 def test_inactive_or_invisible_product_is_excluded(db_cursor):
@@ -117,18 +128,19 @@ def test_inactive_or_invisible_product_is_excluded(db_cursor):
     _image(db_cursor, a, "https://cdn.example.com/a.jpg", is_primary=True)
     b = _product(db_cursor, "Невидимий", is_visible=False)
     _image(db_cursor, b, "https://cdn.example.com/b.jpg", is_primary=True)
-    assert _items(db_cursor)["items"] == []
+    exported = {int(i["id"]) for i in _items(db_cursor)["items"]}
+    assert a not in exported
+    assert b not in exported
 
 
 def test_zero_price_product_is_excluded(db_cursor):
     pid = _product(db_cursor, "Безцінний", price=0)
     _image(db_cursor, pid, "https://cdn.example.com/z.jpg", is_primary=True)
-    assert _items(db_cursor)["items"] == []
+    assert pid not in {int(i["id"]) for i in _items(db_cursor)["items"]}
 
 
 def test_product_without_image_is_excluded(db_cursor):
     pid = _product(db_cursor, "Без зображення")
-    assert _items(db_cursor)["items"] == []
     assert pid not in {int(i["id"]) for i in _items(db_cursor)["items"]}
 
 
@@ -136,13 +148,13 @@ def test_product_with_only_suppressed_images_is_excluded(db_cursor):
     pid = _product(db_cursor, "Прихована картинка")
     _image(db_cursor, pid, "https://cdn.example.com/hidden.jpg",
            is_primary=True, is_suppressed=True)
-    assert _items(db_cursor)["items"] == []
+    assert pid not in {int(i["id"]) for i in _items(db_cursor)["items"]}
 
 
 def test_product_with_blank_image_url_is_excluded(db_cursor):
     pid = _product(db_cursor, "Порожній URL")
     _image(db_cursor, pid, "   ", is_primary=True)
-    assert _items(db_cursor)["items"] == []
+    assert pid not in {int(i["id"]) for i in _items(db_cursor)["items"]}
 
 
 def test_item_without_any_description_is_skipped_with_an_issue(db_cursor):
@@ -156,8 +168,8 @@ def test_item_without_any_description_is_skipped_with_an_issue(db_cursor):
 
 # ── availability ───────────────────────────────────────────────────────────
 
-def test_out_of_stock_product_is_excluded_from_feed(db_cursor):
-    """Same rule as Prom: only ``in_stock`` products are exportable."""
+def test_out_of_stock_product_stays_in_the_feed(db_cursor):
+    """A published product keeps its Google item and reports absence."""
     a = _product(db_cursor, "В наявності")
     _image(db_cursor, a, "https://cdn.example.com/a.jpg", is_primary=True)
     b = _product(db_cursor, "Немає", slug="p-b")
@@ -165,19 +177,19 @@ def test_out_of_stock_product_is_excluded_from_feed(db_cursor):
     db_cursor.execute(
         "UPDATE products SET stock_status='out_of_stock' WHERE id=%s", (b,)
     )
-    exported = {int(i["id"]) for i in _items(db_cursor)["items"]}
-    assert a in exported
-    assert b not in exported
-    assert _items(db_cursor)["items"][0]["availability"] == "in stock"
+    by_id = {int(i["id"]): i for i in _items(db_cursor)["items"]}
+    assert by_id[a]["availability"] == "in stock"
+    assert by_id[b]["availability"] == "out of stock"
 
 
-def test_backorder_product_is_excluded(db_cursor):
+def test_backorder_is_sent_as_out_of_stock(db_cursor):
     pid = _product(db_cursor, "Під замовлення", slug="p-backorder")
     _image(db_cursor, pid, "https://cdn.example.com/bo.jpg", is_primary=True)
     db_cursor.execute(
         "UPDATE products SET stock_status='backorder' WHERE id=%s", (pid,)
     )
-    assert pid not in {int(i["id"]) for i in _items(db_cursor)["items"]}
+    by_id = {int(i["id"]): i for i in _items(db_cursor)["items"]}
+    assert by_id[pid]["availability"] == "out of stock"
 
 
 def test_in_stock_with_zero_qty_is_still_exported(db_cursor):
@@ -197,7 +209,7 @@ def test_in_stock_with_zero_qty_is_still_exported(db_cursor):
 def test_price_is_storefront_price_without_markup(db_cursor):
     pid = _product(db_cursor, "Ціновий", price=123456)
     _image(db_cursor, pid, "https://cdn.example.com/p.jpg", is_primary=True)
-    item = _items(db_cursor)["items"][0]
+    item = _one(db_cursor, pid)
     assert item["price"] == "1234.56 UAH"
     assert item["price_value"] == 1234.56
 
@@ -212,7 +224,7 @@ def test_images_use_real_product_image_urls_in_catalogue_order(db_cursor):
     _image(db_cursor, pid, "https://cdn.example.com/second.jpg", sort_order=2)
     _image(db_cursor, pid, "https://cdn.example.com/main.jpg",
            sort_order=9, is_primary=True)
-    item = _items(db_cursor)["items"][0]
+    item = _one(db_cursor, pid)
     assert item["image_link"] == "https://cdn.example.com/main.jpg"
     assert item["additional_image_links"] == [
         "https://cdn.example.com/first.jpg",
@@ -226,7 +238,7 @@ def test_suppressed_image_never_reaches_the_feed(db_cursor):
     _image(db_cursor, pid, "https://cdn.example.com/hidden.jpg",
            is_primary=True, is_suppressed=True)
     _image(db_cursor, pid, "https://cdn.example.com/kept.jpg", sort_order=2)
-    item = _items(db_cursor)["items"][0]
+    item = _one(db_cursor, pid)
     assert item["image_link"] == "https://cdn.example.com/kept.jpg"
     assert "hidden.jpg" not in str(item)
 
@@ -239,15 +251,13 @@ def test_no_fabricated_media_path_anywhere(db_cursor):
 
 
 def test_image_load_is_batched_not_n_plus_one(db_cursor):
+    ids = []
     for i in range(6):
         pid = _product(db_cursor, "Батч %d" % i, slug="p-batch-%d" % i)
         _image(db_cursor, pid, "https://cdn.example.com/b%d.jpg" % i)
-    channel_id = _google_channel_id(db_cursor)
+        ids.append(pid)
 
-    from app.channels.google.export import _ELIGIBLE_SQL, _load_images
-
-    db_cursor.execute(_ELIGIBLE_SQL)
-    ids = [r["id"] for r in db_cursor.fetchall()]
+    from app.channels.google.export import _load_images
 
     class _Counting:
         def __init__(self, cur):
@@ -293,7 +303,7 @@ def test_product_type_uses_the_full_internal_category_path(db_cursor):
         "INSERT INTO product_categories (product_id, category_id,"
         " created_at, updated_at) VALUES (%s, %s, NOW(), NOW())", (pid, leaf),
     )
-    item = _items(db_cursor)["items"][0]
+    item = _one(db_cursor, pid)
     assert item["product_type"] == "Головна > Середня > Листова"
 
 
@@ -318,14 +328,14 @@ def test_google_product_category_comes_from_channel_category_mappings(db_cursor)
            VALUES (%s, %s, '2271', 'Computers', 'accepted', 'manual', NOW(), NOW())""",
         (channel_id, internal),
     )
-    item = export_items(db_cursor, channel_id, site_url=SITE)["items"][0]
+    item = _one(db_cursor, pid)
     assert item["google_product_category"] == "Electronics > Computers"
 
 
 def test_unmapped_category_simply_omits_google_product_category(db_cursor):
     pid = _product(db_cursor, "Без мапінгу")
     _image(db_cursor, pid, "https://cdn.example.com/u.jpg", is_primary=True)
-    item = _items(db_cursor)["items"][0]
+    item = _one(db_cursor, pid)
     assert "google_product_category" not in item
     # ...and that is only a warning, never a blocker.
     assert item["identifier_exists"] == "NO"
@@ -349,7 +359,7 @@ def test_rejected_mapping_is_not_used(db_cursor):
            VALUES (%s, %s, '9999', 'X', 'rejected', 'manual', NOW(), NOW())""",
         (channel_id, internal),
     )
-    item = export_items(db_cursor, channel_id, site_url=SITE)["items"][0]
+    item = _one(db_cursor, pid)
     assert "google_product_category" not in item
 
 
@@ -360,7 +370,7 @@ def test_valid_barcode_becomes_a_gtin(db_cursor):
     _image(db_cursor, pid, "https://cdn.example.com/e.jpg", is_primary=True)
     db_cursor.execute("UPDATE products SET barcode=%s WHERE id=%s",
                       ("4006381333931", pid))
-    item = _items(db_cursor)["items"][0]
+    item = _one(db_cursor, pid)
     assert item["gtin"] == "4006381333931"
     assert "identifier_exists" not in item
 
@@ -370,7 +380,7 @@ def test_invalid_barcode_never_becomes_a_gtin(db_cursor):
     _image(db_cursor, pid, "https://cdn.example.com/f.jpg", is_primary=True)
     db_cursor.execute("UPDATE products SET barcode=%s WHERE id=%s",
                       ("1234567890123", pid))
-    item = _items(db_cursor)["items"][0]
+    item = _one(db_cursor, pid)
     assert "gtin" not in item
     assert item["identifier_exists"] == "NO"
 
@@ -383,13 +393,16 @@ def test_diagnostics_report_the_full_selection_funnel(db_cursor):
     hidden = _product(db_cursor, "Прихований", status="HIDDEN", slug="p-h")
     _image(db_cursor, hidden, "https://cdn.example.com/h.jpg", is_primary=True)
 
-    stats = _items(db_cursor)["stats"]
+    result = _items(db_cursor)
+    stats = result["stats"]
+    exported = {int(i["id"]) for i in result["items"]}
     for key in ("catalog_total", "eligible", "exported", "skipped",
                 "validation_errors", "warnings", "issues_by_code"):
         assert key in stats
-    assert stats["exported"] == 1
+    assert ok in exported
+    assert hidden not in exported
     assert stats["eligible"] >= 1
-    assert stats["catalog_total"] > stats["eligible"]
+    assert stats["catalog_total"] > 0
 
 
 def test_end_to_end_render_of_a_real_database_product(db_cursor):
@@ -401,7 +414,9 @@ def test_end_to_end_render_of_a_real_database_product(db_cursor):
     _image(db_cursor, pid, "https://cdn.example.com/m2.jpg", sort_order=1)
 
     result = _items(db_cursor)
-    raw = _build_xml(result["items"], SITE).decode("utf-8")
+    raw = _build_xml(
+        [i for i in result["items"] if int(i["id"]) == pid], SITE,
+    ).decode("utf-8")
     item = fromstring(raw).find(".//item")
 
     assert item.find(NS + "id").text == str(pid)

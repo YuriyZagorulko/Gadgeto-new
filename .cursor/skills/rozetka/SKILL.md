@@ -86,9 +86,20 @@ process validates products against Rozetka-specific requirements before sending.
 
 ### Common export availability criteria
 
-A product must NOT be exported to **Prom.ua** or **Google Merchant Center** when:
+Publication and availability are different decisions.  `products.stock_status`
+is the only availability source.  Only `in_stock` may be sent as available.
+Every other status, including an empty or unknown one, is absence.
 
-- the product is out of stock on Gadgeto; or
+A content-eligible out-of-stock product stays in the **Prom.ua** and
+**Google Merchant Center** feeds with `available="false"` or
+`g:availability=out of stock`.  Leaving the file is not a confirmed
+delisting.  Prom `import_url` sends only the file URL.  Google's URL fetch
+keeps the last accepted item until that fetch succeeds, and an item that
+cannot be a valid offer (no image, no price, unpublished) cannot carry
+`out of stock` inside the file.
+
+A product must NOT be exported when:
+
 - the product has no usable image.
 
 Image usability comes from the shared helper

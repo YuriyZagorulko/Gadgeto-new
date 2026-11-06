@@ -14,14 +14,13 @@ An item is eligible when ALL of these hold:
 * ``products.is_visible``           - visible on the storefront
 * ``products.status = 'PUBLISHED'`` - it is a real published product
 * ``products.price > 0``            - a zero price is a Google disapproval
-* ``products.stock_status = 'in_stock'`` - same availability signal as the
-  Prom feed and ``rozetka.payload.final_stock_quantity`` (DC-Link may keep
-  ``stock_qty = 0`` while still ``in_stock``; that product remains eligible)
 * it has at least one usable image  - ``is_suppressed = FALSE``, non-blank URL
 
-Products failing any gate are EXCLUDED FROM THE FEED — not exported as
-``out of stock``.  Unpublished or unavailable products must not appear in
-the Merchant Center feed at all.
+``products.stock_status`` is not a selection gate.  A published product that
+goes out of stock stays in the feed with ``g:availability=out of stock``.
+Dropping it would leave Google on the last ``in stock`` value.  Only
+``in_stock`` is sent as ``in stock``.  Products that were never admitted
+(inactive, hidden, unpublished, no price, no usable image) stay out.
 
 Unlike Prom.ua a category mapping is NOT a gate.  ``google_product_category``
 is an optional Google field; requiring a mapping would produce an empty feed
@@ -39,7 +38,6 @@ import logging
 from typing import Optional
 from urllib.parse import urlparse
 
-from app.channels.prom.export_selection import IN_STOCK_STATUS
 from app.channels.google.model import build_item
 from app.channels.google.text import clean_xml_text
 from app.channels.image_eligibility import usable_image_urls
@@ -159,7 +157,6 @@ _ELIGIBLE_SQL = f"""
        AND p.is_visible = TRUE
        AND p.status = 'PUBLISHED'
        AND p.price > 0
-       AND p.stock_status = '{IN_STOCK_STATUS}'
        AND EXISTS (
              SELECT 1 FROM product_images pi
               WHERE pi.product_id = p.id

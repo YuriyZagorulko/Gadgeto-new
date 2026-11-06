@@ -85,6 +85,10 @@ def finish_listing_ok(cur, listing: dict, external_id, content_hash: str,
     price/stock update is enqueued for later), the existing stored
     commercial_hash is preserved so the next export retries the update
     if the batch later fails.
+
+    ``last_synced_at`` is intentionally not written here.  Stock is
+    confirmed only by ``confirm_listing_stock`` after the marketplace
+    accepts that quantity for the same product version.
     """
     new_rz = rz_item_id if rz_item_id is not None else listing.get("rz_item_id")
     # Normalize rz_item_id: empty string, "None", whitespace-only, and
@@ -115,7 +119,7 @@ def finish_listing_ok(cur, listing: dict, external_id, content_hash: str,
                 external_id=%s, rz_item_id=%s,
                 content_hash=%s, {set_ch},
                 remote_status=%s, last_error_type=NULL,
-                last_error_message=NULL, last_synced_at=NOW(), updated_at=NOW()
+                last_error_message=NULL, updated_at=NOW()
             WHERE id=%s""",
         params,
     )

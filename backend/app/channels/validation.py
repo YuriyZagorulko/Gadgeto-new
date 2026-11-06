@@ -56,7 +56,7 @@ def _load_product_data(cur, product_id: int) -> dict | None:
     cur.execute(
         """SELECT id, name, description, short_description, slug, price, currency,
                   stock_qty, stock_status, is_active, is_visible, status,
-                  brand_id, sku, supplier_sku
+                  brand_id, sku, supplier_sku, updated_at
            FROM products WHERE id = %s""",
         (product_id,),
     )

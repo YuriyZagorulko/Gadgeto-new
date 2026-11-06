@@ -179,13 +179,12 @@ def test_stock_status_maps_to_google_availability():
 
 
 @pytest.mark.unit
-def test_eligible_sql_requires_published_and_in_stock():
-    """Selection gate matches Prom availability (``in_stock`` only)."""
+def test_eligible_sql_requires_publication_not_stock():
+    """Stock is availability, not permission to stay in the feed."""
     from app.channels.google.export import _ELIGIBLE_SQL
-    from app.channels.prom.export_selection import IN_STOCK_STATUS
 
     assert "status = 'PUBLISHED'" in _ELIGIBLE_SQL
-    assert f"stock_status = '{IN_STOCK_STATUS}'" in _ELIGIBLE_SQL
+    assert "stock_status =" not in _ELIGIBLE_SQL
 
 
 @pytest.mark.unit

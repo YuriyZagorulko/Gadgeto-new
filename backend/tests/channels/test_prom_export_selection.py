@@ -185,11 +185,13 @@ def test_load_empty_selection_means_no_category_restriction():
 # ───────────── integration: preview vs feed selection ─────────────
 
 def test_preview_and_selection_agree(db_cursor, prom_id, seeded_prom):
-    """The preview number must equal what select_product_ids returns."""
+    """The preview quota counts purchasable products.  The feed also keeps
+    published out-of-stock products, and those do not consume the quota."""
     from app.channels.prom.export_selection import build_preview, select_product_ids
     preview = build_preview(db_cursor, prom_id)
     ids = select_product_ids(db_cursor, prom_id)
-    assert preview["total_selected"] == len(ids)
+    in_stock = set(_all_groups(seeded_prom)["PUBLISHED|in_stock"])
+    assert preview["total_selected"] == len(set(ids) & in_stock)
     assert len(set(ids)) == len(ids)
     assert ids == sorted(ids), "selection must be in canonical product order"
 
@@ -525,12 +527,12 @@ def test_published_and_in_stock_is_exportable(db_cursor, prom_id, seeded_prom):
     assert set(g["PUBLISHED|in_stock"]).issubset(ids)
 
 
-def test_published_but_out_of_stock_is_not_exportable(db_cursor, prom_id, seeded_prom):
+def test_published_out_of_stock_stays_in_the_feed_selection(db_cursor, prom_id, seeded_prom):
     g = _all_groups(seeded_prom)
     from app.channels.prom.export_selection import select_product_ids
     ids = set(select_product_ids(db_cursor, prom_id))
     assert g["PUBLISHED|out_of_stock"], "fixture must contain unavailable products"
-    assert not (set(g["PUBLISHED|out_of_stock"]) & ids)
+    assert set(g["PUBLISHED|out_of_stock"]).issubset(ids)
 
 
 def test_unpublished_in_stock_is_not_exportable(db_cursor, prom_id, seeded_prom):
@@ -749,12 +751,14 @@ def test_search_filters_but_keeps_correct_counts(db_cursor, prom_id, seeded_prom
 def test_export_limit_applies_after_eligibility(db_cursor, prom_id, seeded_prom):
     from app.channels.prom.export_selection import select_product_ids, save_selection
     g = _all_groups(seeded_prom)
-    exportable = len(g["PUBLISHED|in_stock"])
     cat_ids = _seeded_cat_ids(db_cursor, prom_id)
     save_selection(db_cursor, prom_id, 5, cat_ids)
-    ids = select_product_ids(db_cursor, prom_id)
-    assert len(ids) == 5, "limit must be applied to the ELIGIBLE set"
-    assert set(ids).issubset(set(g["PUBLISHED|in_stock"]))
+    ids = set(select_product_ids(db_cursor, prom_id))
+    in_stock = set(g["PUBLISHED|in_stock"])
+    unavailable = set(g["PUBLISHED|out_of_stock"])
+    assert len(ids & in_stock) == 5, "limit applies to purchasable products"
+    assert unavailable.issubset(ids), "published OOS products are not dropped by the quota"
+    assert not (ids - in_stock - unavailable)
 
 
 def test_no_product_ids_are_persisted_as_selection(db_cursor, prom_id, seeded_prom):

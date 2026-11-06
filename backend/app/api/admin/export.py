@@ -1462,7 +1462,8 @@ def _resolve_export_product_ids(cur, cid: int, selection: PreviewSelection) -> l
             raise HTTPException(
                 status_code=422, detail="Виберіть товари для експорту")
         # De-duplicate without trusting the client beyond internal ids.
-        return list(dict.fromkeys(int(x) for x in selection.product_ids))
+        selected = list(dict.fromkeys(int(x) for x in selection.product_ids))
+        return _with_published_oos(cur, cid, selected)
 
     sf = selection.filters or PreviewSelectionFilters()
     filters = ["1 = 1"]
@@ -1514,7 +1515,21 @@ def _resolve_export_product_ids(cur, cid: int, selection: PreviewSelection) -> l
         f"WHERE {where} {exclude_sql} ORDER BY p.id",
         [cid] + params,
     )
-    return [r["id"] for r in cur.fetchall()]
+    selected = [r["id"] for r in cur.fetchall()]
+    return _with_published_oos(cur, cid, selected)
+
+
+def _with_published_oos(cur, cid: int, selected: list[int]) -> list[int]:
+    """A manual selection must not leave a published out-of-stock listing
+    on the marketplace with the previous quantity.  exclude_ids does not
+    drop this obligation."""
+    from app.channels.availability_sync import (
+        pending_published_oos_ids,
+        prepend_stock_obligations,
+    )
+    return prepend_stock_obligations(
+        selected, pending_published_oos_ids(cur, cid),
+    )
 
 
 class ExportRequest(BaseModel):

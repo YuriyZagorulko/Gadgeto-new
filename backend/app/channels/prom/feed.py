@@ -333,13 +333,15 @@ def fetch_exportable_products(cur, channel_id: int,
     # therefore expressed through ``final_stock_quantity`` (in_stock →
     # quantity, otherwise 0) exactly like the Rozetka export path.
     #
-    # The gates are NOT restated here: ``ELIGIBLE_JOINS`` / ``ELIGIBLE_PREDICATE``
-    # are the single canonical rule shared with ``export_selection`` (category
-    # counts, preview and ``select_product_ids``), so the feed, the admin preview
-    # and the category table can never disagree about what is exportable.  Prom
-    # publishes only purchasable offers, so a published-but-out-of-stock product
-    # is excluded here too.
-    from app.channels.prom.export_selection import ELIGIBLE_JOINS, ELIGIBLE_PREDICATE
+    # Content eligibility (published, visible, priced, mapped) is separate
+    # from availability.  An out-of-stock product that already qualifies
+    # stays in the feed; ``available`` below becomes false.  The purchasable
+    # limit still lives in ``select_product_ids`` and is applied by
+    # ``restrict_to_ids``.
+    from app.channels.prom.export_selection import (
+        ELIGIBLE_JOINS,
+        ELIGIBLE_PUBLISHED_PREDICATE,
+    )
     cur.execute(
         f"""SELECT DISTINCT ON (p.id)
                   p.id, p.sku, p.name, p.price, p.stock_qty, p.stock_status,
@@ -348,7 +350,7 @@ def fetch_exportable_products(cur, channel_id: int,
                   ccm.external_category_id, cec.name AS category_name
            {ELIGIBLE_JOINS}
            LEFT JOIN brands b ON b.id = p.brand_id
-           WHERE{ELIGIBLE_PREDICATE}
+           WHERE{ELIGIBLE_PUBLISHED_PREDICATE}
            ORDER BY p.id""",
         {"channel_id": channel_id},
     )

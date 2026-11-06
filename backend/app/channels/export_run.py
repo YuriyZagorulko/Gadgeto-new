@@ -32,6 +32,14 @@ from typing import Optional
 import psycopg2
 import psycopg2.extras
 
+from app.channels.availability_sync import (
+    confirm_listing_stock,
+    confirm_listing_stock_if_possible,
+    pending_published_oos_ids,
+    prepend_stock_obligations,
+    release_stale_syncing,
+    release_unconfirmed_if_possible,
+)
 from app.channels.base import RozetkaAdapter
 from app.channels.export_listings import (
     finish_listing_error,
@@ -185,6 +193,12 @@ def _flush_commercial_updates(ctx: dict) -> None:
     for e in pending:
         st = track[e["listing_id"]]
         fully_done = st["stock_ok"] and st["price_ok"] and not st["error"]
+        if st["stock_ok"] and e.get("need_stock"):
+            # Stock was accepted on its own request.  Record that even when
+            # the separate price request failed, and do not record it when
+            # the stock request itself was rejected.  A product row that
+            # changed after this quantity was captured is left unconfirmed.
+            confirm_listing_stock(cur, e["listing_id"], e.get("stock_as_of"))
         if fully_done:
             cur.execute(
                 "UPDATE channel_listings SET commercial_hash=%s, updated_at=NOW() WHERE id=%s",
@@ -207,7 +221,8 @@ def _enqueue_commercial(ctx: dict, listing_id: int, rz_item_id: int,
                         sku: str, price: float, stock_qty: int,
                         commercial_hash: str, *,
                         need_stock: bool = True,
-                        need_price: bool = True) -> None:
+                        need_price: bool = True,
+                        stock_as_of=None) -> None:
     """Record one price/stock update for later batch dispatch.
 
     ``need_stock`` / ``need_price`` decide whether the flush sends this
@@ -248,6 +263,7 @@ def _enqueue_commercial(ctx: dict, listing_id: int, rz_item_id: int,
         "commercial_hash": commercial_hash,
         "need_stock": need_stock,
         "need_price": need_price,
+        "stock_as_of": stock_as_of,
     }
     for idx, existing in enumerate(pending):
         if existing.get("listing_id") != listing_id:
@@ -341,7 +357,13 @@ def _reconcile_stock_only(ctx: dict, listing: dict, product: dict,
     if remote_stock is None:
         return False
     if int(remote_stock) == int(desired):
-        return False  # already reconciled — no unnecessary request
+        # The marketplace already has the desired quantity.  That is a
+        # confirmed sync: record it so the listing is not selected again,
+        # and do not send another request.  The product version is the one
+        # this desired quantity was computed from.
+        confirm_listing_stock_if_possible(
+            ctx, listing.get("id"), product.get("updated_at"))
+        return False
     _enqueue_commercial(
         ctx, listing["id"], int(rz_str),
         product.get("sku") or "",
@@ -349,6 +371,7 @@ def _reconcile_stock_only(ctx: dict, listing: dict, product: dict,
         desired, listing.get("commercial_hash"),
         need_stock=True,
         need_price=False,
+        stock_as_of=product.get("updated_at"),
     )
     return True
 
@@ -574,7 +597,11 @@ def reconcile_stale_runs(cur) -> int:
                    OR heartbeat_at < NOW()
                       - interval '{STALE_RUN_MINUTES} minutes')
             RETURNING id""")
-    return len(cur.fetchall())
+    marked = len(cur.fetchall())
+    # Listing rows are not updated here.  This function is also called from
+    # history and status reads; opening those pages must not change SYNCING
+    # listings.  The export worker releases them when a run actually starts.
+    return marked
 
 # Freshness predicate for a RUNNING export run — the SINGLE definition shared
 # by the cancel endpoint and the stale-run reconciler.  The comparison is done
@@ -983,10 +1010,15 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
             # be loaded (PRODUCT_NOT_FOUND / incomplete data) — that is NOT a
             # confirmed absence, so no update is enqueued in that case.
             block_product = validation.get("product_data")
+            enqueued = False
             if block_product is not None:
-                _reconcile_stock_only(
+                enqueued = _reconcile_stock_only(
                     ctx, listing, block_product,
                     ready=validation.get("ready", False))
+            if not enqueued:
+                # Nothing was queued and the remote was not confirmed.
+                # Leave the attempt observable and keep the obligation.
+                release_unconfirmed_if_possible(ctx, listing.get("id"))
             return {"product_id": product_id, "sku": v_sku, "name": v_name,
                     "status": "skipped", "reason": reason,
                     "issues": _summarize_validation_issues(error_issues, v_cat)}
@@ -1016,6 +1048,7 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
     ext_cat_id = _get_external_category_id(ctx["resolver"], product)
     transformed = _build_transform_payload(product, ctx["resolver"],
                                            ext_cat_id, ctx["public_base_url"])
+    transformed["stock_as_of"] = product.get("updated_at")
 
     # Store ext_cat_id in transformed for pricing function
     if ext_cat_id:
@@ -1070,6 +1103,7 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
         # field available from the bulk snapshot without per-product GETs.
         # Non-comparable fields (description, params) remain hash-only.
         remote_drift_fields: set = set()
+        remote_stock_matches = False
         if listing_has_rz and listing.get("rz_item_id"):
             remote_rz_map: dict = ctx.get("remote_rz_map", {})
             remote_info = remote_rz_map.get(listing["rz_item_id"])
@@ -1077,6 +1111,7 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
                 desired_state = _build_desired_state(product, transformed)
                 remote_drift_fields = _reconcile_remote_drift(
                     remote_info, desired_state)
+                remote_stock_matches = "stock" not in remote_drift_fields
 
         needs_commercial = bool(
             {"stock", "price"} & remote_drift_fields)
@@ -1131,10 +1166,14 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
                             commercial_hash,
                             need_stock=("stock" in remote_drift_fields),
                             need_price=("price" in remote_drift_fields),
+                            stock_as_of=product.get("updated_at"),
                         )
                         return {"product_id": product_id, "sku": sku,
                                 "status": "updated",
                                 "operation": "reconcile_commercial"}
+                    if remote_stock_matches:
+                        confirm_listing_stock_if_possible(
+                            ctx, listing.get("id"), product.get("updated_at"))
                     return {"product_id": product_id, "sku": sku,
                             "status": "unchanged",
                             "operation": "none",
@@ -1166,10 +1205,14 @@ def _process_product_inner(ctx: dict, product_id: int) -> dict:
                     commercial_hash,
                     need_stock=("stock" in remote_drift_fields),
                     need_price=("price" in remote_drift_fields),
+                    stock_as_of=product.get("updated_at"),
                 )
                 return {"product_id": product_id, "sku": sku,
                         "status": "updated",
                         "operation": "reconcile_commercial"}
+        if remote_stock_matches:
+            confirm_listing_stock_if_possible(
+                ctx, listing.get("id"), product.get("updated_at"))
         return {"product_id": product_id, "sku": sku, "status": "unchanged",
                 "operation": "none"}
         return {"product_id": product_id, "sku": sku, "status": "unchanged",
@@ -1466,6 +1509,7 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
                     float(price or 0), stock_qty, commercial_hash,
                     need_stock=True,
                     need_price=need_price,
+                    stock_as_of=transformed.get("stock_as_of"),
                 )
 
     final_external = (str(refs.get("rz_item_id"))
@@ -1493,6 +1537,11 @@ def _push_product_ops(ctx: dict, adapter: RozetkaAdapter, operation: str,
     finish_listing_ok(cur, listing, final_external, content_hash,
                       ch_to_write, remote_status,
                       rz_item_id=listing.get("rz_item_id"))
+    if created_now:
+        # CREATE accepted a body that already contained stock_quantity.
+        # A product change during that request leaves the obligation.
+        confirm_listing_stock(
+            cur, listing["id"], transformed.get("stock_as_of"))
     result.update({
         "status": "created" if created_now else "updated",
         "operation": operation,
@@ -1594,6 +1643,14 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
                 f"Lock conflict for channel {channel_id}: "
                 f"another export is already running here")
 
+        # A dead worker's SYNCING listings become ERROR here, on the export
+        # that will actually retry them.  History and status reads do not
+        # do this.  last_synced_at is left untouched.
+        try:
+            release_stale_syncing(cur, STALE_RUN_MINUTES)
+        except Exception:
+            logger.warning("Could not recover SYNCING listings", exc_info=True)
+
         # B03: Supplier selection
         cur.execute(
             "SELECT value FROM channel_settings WHERE channel_id = %s AND key = %s",
@@ -1625,7 +1682,8 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
                 product_id = row["product_id"]
                 supplier_id = row["supplier_id"]
                 cur.execute(
-                    "UPDATE products SET stock_qty = 0, stock_status = 'out_of_stock' WHERE id = %s",
+                    "UPDATE products SET stock_qty = 0, stock_status = 'out_of_stock',"
+                    " updated_at = NOW() WHERE id = %s",
                     (product_id,)
                 )
 
@@ -1660,7 +1718,8 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
                         supplier_id = supplier_products[pid]
                         if supplier_id not in enabled_supplier_ids:
                             cur.execute(
-                                "UPDATE products SET stock_qty = 0, stock_status = 'out_of_stock' WHERE id = %s",
+                                "UPDATE products SET stock_qty = 0, stock_status = 'out_of_stock',"
+                                " updated_at = NOW() WHERE id = %s",
                                 (pid,)
                             )
 
@@ -1669,6 +1728,18 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
             len(selected_suppliers),
             len(product_ids) if product_ids else 0,
         )
+        # Published out-of-stock listings are an obligation, not a filter.
+        # They are placed first so a run that stops early still delivers
+        # absence, including when the caller did not select them.
+        try:
+            owed = pending_published_oos_ids(cur, channel_id)
+        except Exception:
+            logger.warning(
+                "Could not load published out-of-stock listings", exc_info=True)
+            owed = []
+        product_ids = prepend_stock_obligations(product_ids or [], owed)
+        progress["stock_obligation_ids"] = owed
+        progress["stock_obligation_count"] = len(owed)
 
         # B05: Set RUNNING status
         progress["total"] = len(product_ids)

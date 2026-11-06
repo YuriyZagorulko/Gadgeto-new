@@ -742,7 +742,14 @@ def resolve_auto_export_product_ids(channel_id: int) -> list[int]:
             " WHERE 1 = 1 ORDER BY p.id",
             (channel_id,),
         )
-        return [r["id"] for r in cur.fetchall()]
+        selected = [r["id"] for r in cur.fetchall()]
+        from app.channels.availability_sync import (
+            pending_published_oos_ids,
+            prepend_stock_obligations,
+        )
+        return prepend_stock_obligations(
+            selected, pending_published_oos_ids(cur, channel_id),
+        )
     finally:
         conn.close()
 

@@ -7,12 +7,13 @@ Storage: ``channel_settings`` (per-channel key/value, already used for
 ``price_markup_*``, ``export_suppliers``, ``prom_commission_mode``).  No
 migration is required and no new table is introduced.
 
-Eligibility is NOT redefined here: ``ELIGIBLE_PREDICATE`` is the single
-canonical rule reused by the feed, the category counts, the preview and
-``select_product_ids`` — active, visible, price > 0, **published**,
-**in stock**, and the product must sit in a category with an ``accepted`` Prom
-category mapping.  Prom publishes only purchasable offers, so a published but
-out-of-stock product is excluded from the feed, never merely counted as 0.
+Content eligibility (active, visible, price > 0, published, accepted Prom
+category mapping) decides whether an offer belongs in the catalogue.
+``ELIGIBLE_PREDICATE`` adds ``in_stock`` and is what the export limit and the
+admin «Товарів» count use, so unavailable cards do not consume that quota.
+``select_product_ids`` then also keeps every content-eligible product that is
+not ``in_stock``: the feed sends it with ``available="false"`` instead of
+deleting an offer Prom already has.
 
 Deterministic ordering is the existing canonical one: ``DISTINCT ON (p.id) ...
 ORDER BY p.id`` (one row per product, lowest product id first).  Categories are
@@ -73,8 +74,8 @@ ELIGIBLE_BASE_PREDICATE = f"""
 # Availability, expressed the same way ``final_stock_quantity`` does.
 _IN_STOCK_CLAUSE = f"    AND p.stock_status = '{IN_STOCK_STATUS}'\n"
 
-# THE canonical Prom export eligibility. Used by the feed, the category counts,
-# the allocation preview and ``select_product_ids``.
+# Purchasable offers.  The export LIMIT and the admin "Товарів" count use
+# this set, so out-of-stock cards do not push in-stock cards out of the quota.
 ELIGIBLE_PREDICATE = f"{ELIGIBLE_BASE_PREDICATE}{_IN_STOCK_CLAUSE}"
 
 # Diagnostic only: published but NOT necessarily available. Used solely to tell
@@ -415,6 +416,40 @@ def build_preview(cur, channel_id: int) -> Dict[str, Any]:
     }
 
 
+def published_unavailable_ids(cur, channel_id: int,
+                             category_ids: Optional[Sequence[int]] = None,
+                             ) -> List[int]:
+    """Content-eligible products that are not ``in_stock``.
+
+    They stay in the feed with ``available="false"``.  Products that fail
+    publication, price, visibility or the accepted category mapping are not
+    returned: absence of stock is not a reason to invent a new offer, and it
+    is not a reason to drop one that already qualifies.
+    """
+    extra = ""
+    params: Dict[str, Any] = {"channel_id": channel_id}
+    if category_ids:
+        extra = " AND pc.category_id = ANY(%(ids)s)"
+        params["ids"] = [int(c) for c in dict.fromkeys(category_ids)]
+    cur.execute(
+        f"""SELECT DISTINCT p.id
+            {ELIGIBLE_JOINS}
+            WHERE{ELIGIBLE_PUBLISHED_PREDICATE}
+              AND p.stock_status <> '{IN_STOCK_STATUS}'
+              {extra}
+            ORDER BY p.id""",
+        params,
+    )
+    return [int(r["id"]) for r in cur.fetchall()]
+
+
+def _with_published_unavailable(cur, channel_id: int, selected: List[int],
+                                category_ids: Optional[Sequence[int]],
+                                ) -> List[int]:
+    extra = published_unavailable_ids(cur, channel_id, category_ids)
+    return sorted(set(selected) | set(extra))
+
+
 def select_product_ids(cur, channel_id: int) -> List[int]:
     """The exact product ids the feed will export, in canonical order.
 
@@ -436,12 +471,13 @@ def select_product_ids(cur, channel_id: int) -> List[int]:
                  LIMIT %(limit)s""",
             {"channel_id": channel_id, "limit": limit},
         )
-        return [int(r["id"]) for r in cur.fetchall()]
+        selected = [int(r["id"]) for r in cur.fetchall()]
+        return _with_published_unavailable(cur, channel_id, selected, None)
 
     available = count_eligible_by_category(cur, channel_id, category_ids)
     quotas = allocate(available, category_ids, limit)
     if not quotas:
-        return []
+        return _with_published_unavailable(cur, channel_id, [], category_ids)
 
     quota_rows = ", ".join(["(%s::int, %s::int)"] * len(quotas))
     values: List[Any] = []
@@ -470,10 +506,15 @@ def select_product_ids(cur, channel_id: int) -> List[int]:
                      WHERE p.is_active = TRUE
                        AND p.is_visible = TRUE
                        AND p.price > 0
+                       AND p.status = 'PUBLISHED'
+                       AND p.stock_status = 'in_stock'
                      ORDER BY p.id) t
               JOIN quota q ON q.category_id = t.category_id
              WHERE t.rn <= q.quota
              ORDER BY t.id""",
         params,
     )
-    return [int(r["id"]) for r in cur.fetchall()]
+    selected = [int(r["id"]) for r in cur.fetchall()]
+    return _with_published_unavailable(
+        cur, channel_id, selected, category_ids,
+    )
