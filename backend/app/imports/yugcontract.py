@@ -785,6 +785,9 @@ class YUGContractImporter:
             request_interval=request_interval, timeout=timeout,
         )
         self.stats = ImportStats()
+        # Price is one request per top-level category.  A failed page raises
+        # out of download_feed, so a partial category set never reaches finalize.
+        self.feed_is_complete = True
         self.resolver = None  # Set by importer_service
         self._seen_skus: set = set()
         self._categories: List[dict] = []

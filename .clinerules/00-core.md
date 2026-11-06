@@ -109,6 +109,13 @@ Domain skills are the source of truth for domain-specific:
 5. If the required behavior is not defined by the relevant skill and cannot be established safely from the existing implementation, **stop and ask for clarification instead of guessing**.
 6. When modifying a domain covered by a skill, verify the final implementation against that skill before reporting completion.
 
+### Database migrations (Alembic)
+
+Any work that **creates, modifies, or executes** Alembic revisions MUST read
+`.cursor/skills/database-migrations/SKILL.md` first (Cline:
+`.cline/skills/database-migrations/SKILL.md`), including production
+precondition, concurrency, and testing rules.
+
 ### Mapping
 
 Any work involving:
@@ -125,3 +132,17 @@ Any work involving:
 MUST use the `mapping-domain` skill before making changes.
 
 The `mapping-domain` skill is the source of truth for Mapping-specific rules and must be consulted before modifying Mapping code.
+
+### Supplier availability
+
+Any work on supplier import, stock status, or `ImportRunner.finalize` MUST follow
+`.cursor/skills/supplier-import/SKILL.md` (Cline: `.cline/skills/supplier-import/SKILL.md`).
+
+Architectural invariant, for every current and future supplier: after a
+successful import, every product of that supplier which is absent from the
+price list just processed becomes `out_of_stock`. The successfully processed
+price list is the source of truth at any size. Do not use fill ratios, minimum
+counts, or a comparison with a previous import to skip that update. A download,
+parse, or unfinished price list is a failed import and must not mass-clear
+availability. Do not delete products that disappeared from a feed. One
+supplier's absence must not hide a product another supplier still has in stock.

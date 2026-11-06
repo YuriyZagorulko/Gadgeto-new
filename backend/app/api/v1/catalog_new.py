@@ -29,6 +29,84 @@ from app.services.product_url_alias import resolve_product_alias
 # describe the same available-only dataset.
 IN_STOCK_SQL = "p.stock_status = 'in_stock'"
 
+# Shared storefront listing eligibility (must match ``list_products``).
+_LISTING_PRODUCT_PREDICATES = (
+    "p.is_active = true",
+    "p.is_visible = true",
+    IN_STOCK_SQL,
+)
+
+_CATEGORY_SUBTREE_SQL = """
+(pc.category_id IN (
+    WITH RECURSIVE cat_tree AS (
+        SELECT id FROM categories WHERE id = %s
+        UNION ALL
+        SELECT k.id FROM categories k JOIN cat_tree ct ON k.parent_id = ct.id
+    )
+    SELECT id FROM cat_tree
+))
+"""
+
+_ATTRIBUTE_FILTER_EXISTS_SQL = (
+    "EXISTS (SELECT 1 FROM product_attributes paf "
+    "WHERE paf.product_id = p.id AND paf.attribute_id = %s "
+    "AND COALESCE((SELECT av.value FROM attribute_values av "
+    "WHERE av.id = paf.attribute_value_id), paf.value_text) = ANY(%s))"
+)
+
+
+def _parse_attribute_filters(request: Request) -> list[tuple[int, list[str]]]:
+    """Read ``f<attribute_id>`` params (same semantics as ``list_products``)."""
+    attr_filters: list[tuple[int, list[str]]] = []
+    for key in request.query_params.keys():
+        if not key.startswith("f") or len(key) < 2 or not key[1:].isdigit():
+            continue
+        raw_values = request.query_params.getlist(key)
+        values = [
+            part.strip()
+            for v in raw_values
+            for part in v.split(",")
+            if part.strip()
+        ]
+        if values and len(attr_filters) < 20:
+            attr_filters.append((int(key[1:]), values[:50]))
+    return attr_filters
+
+
+def _listing_scope_conditions(
+    *,
+    category_id: int | None,
+    attr_filters: list[tuple[int, list[str]]],
+    exclude_attribute_id: int | None = None,
+    brand: Optional[str] = None,
+    price_min: Optional[int] = None,
+    price_max: Optional[int] = None,
+) -> tuple[list[str], list]:
+    """WHERE fragments for in-stock storefront listings (products alias ``p``)."""
+    conditions = list(_LISTING_PRODUCT_PREDICATES)
+    params: list = []
+    if category_id is not None:
+        conditions.append(_CATEGORY_SUBTREE_SQL)
+        params.append(category_id)
+    for attr_id, values in attr_filters:
+        if exclude_attribute_id is not None and attr_id == exclude_attribute_id:
+            continue
+        conditions.append(_ATTRIBUTE_FILTER_EXISTS_SQL)
+        params.extend([attr_id, values])
+    if brand:
+        conditions.append(
+            "EXISTS (SELECT 1 FROM brands b WHERE lower(b.name) = lower(%s) "
+            "AND b.id = p.brand_id)"
+        )
+        params.append(brand)
+    if price_min is not None:
+        conditions.append("p.price >= %s")
+        params.append(price_min)
+    if price_max is not None:
+        conditions.append("p.price <= %s")
+        params.append(price_max)
+    return conditions, params
+
 # In-stock-first rank. Now a sort tiebreaker only — every storefront listing
 # is already availability-filtered (see IN_STOCK_SQL). It is kept so the order
 # is unchanged and so out-of-stock rows that still reach this query through
@@ -311,13 +389,29 @@ def get_category(slug: str, cur=Depends(get_cursor_dep)):
 
 
 @router.get("/categories/{slug}/filters")
-def get_category_filters(slug: str, cur=Depends(get_cursor_dep)):
-    """Get filter configuration for a category."""
+def get_category_filters(
+    slug: str,
+    request: Request,
+    brand: Optional[str] = None,
+    price_min: Optional[int] = None,
+    price_max: Optional[int] = None,
+    cur=Depends(get_cursor_dep),
+):
+    """Get filter configuration for a category.
+
+    Value counts match ``GET /products`` for the same category subtree and query
+    params (brand, price bounds, other ``f*`` attribute filters). For each
+    attribute, counts exclude that attribute's own ``f*`` param so options
+    reflect what a shopper would see after applying the rest of the filters.
+    Only in-stock, active, visible products are counted.
+    """
     cur.execute("SELECT id, name FROM categories WHERE slug = %s", (slug,))
     cat = cur.fetchone()
     if not cat:
         cur.connection.close()
         raise HTTPException(status_code=404, detail="Category not found")
+
+    attr_filters = _parse_attribute_filters(request)
     
     # Primary: use category_attributes (new architecture)
     # Fallback: use category_filters (legacy, kept for compatibility)
@@ -347,19 +441,33 @@ def get_category_filters(slug: str, cur=Depends(get_cursor_dep)):
     
     result = []
     for f in filters:
-        # Get available values with counts for this category
-        cur.execute("""
+        scope_conditions, scope_params = _listing_scope_conditions(
+            category_id=cat["id"],
+            attr_filters=attr_filters,
+            exclude_attribute_id=f["id"],
+            brand=brand,
+            price_min=price_min,
+            price_max=price_max,
+        )
+        scope_where = " AND ".join(scope_conditions)
+        cur.execute(
+            f"""
             SELECT COALESCE(av.value, pa.value_text, '') AS value,
-                   count(*) as cnt
+                   count(DISTINCT p.id) AS cnt
             FROM product_attributes pa
             LEFT JOIN attribute_values av ON av.id = pa.attribute_value_id
-            JOIN product_categories pc ON pc.product_id = pa.product_id
-            WHERE pa.attribute_id = %s AND pc.category_id = %s
-               AND COALESCE(av.value, pa.value_text, '') <> ''
+            JOIN products p ON p.id = pa.product_id
+            JOIN product_categories pc ON pc.product_id = p.id
+            WHERE pa.attribute_id = %s
+              AND COALESCE(av.value, pa.value_text, '') <> ''
+              AND {scope_where}
             GROUP BY COALESCE(av.value, pa.value_text, '')
+            HAVING count(DISTINCT p.id) > 0
             ORDER BY cnt DESC
             LIMIT 50
-        """, (f["id"], cat["id"]))
+            """,
+            [f["id"], *scope_params],
+        )
         values = cur.fetchall()
         
         result.append({
@@ -459,40 +567,16 @@ def list_products(
     # Category-specific attribute filters: f<attribute_id>=value[,value...]
     # (repeated params are also accepted). Invalid keys are ignored; values
     # are always parameterized.
-    attr_filters = []
-    for key in request.query_params.keys():
-        if not key.startswith("f") or len(key) < 2 or not key[1:].isdigit():
-            continue
-        raw_values = request.query_params.getlist(key)
-        values = [part.strip() for v in raw_values for part in v.split(",") if part.strip()]
-        if values and len(attr_filters) < 20:
-            attr_filters.append((int(key[1:]), values[:50]))
+    attr_filters = _parse_attribute_filters(request)
     for attr_id, values in attr_filters:
-        conditions.append(
-            "EXISTS (SELECT 1 FROM product_attributes paf "
-            "WHERE paf.product_id = p.id AND paf.attribute_id = %s "
-            "AND COALESCE((SELECT av.value FROM attribute_values av "
-            "WHERE av.id = paf.attribute_value_id), paf.value_text) = ANY(%s))"
-        )
+        conditions.append(_ATTRIBUTE_FILTER_EXISTS_SQL)
         params.extend([attr_id, values])
 
     if category:
         cur.execute("SELECT id FROM categories WHERE slug = %s", (category,))
         c = cur.fetchone()
         if c:
-            # Include the whole subtree: recursive walk over categories.parent_id.
-            # (category_closure exists but is not populated in this database,
-            # so the subtree is computed at query time instead.)
-            conditions.append("""
-                (pc.category_id IN (
-                    WITH RECURSIVE cat_tree AS (
-                        SELECT id FROM categories WHERE id = %s
-                        UNION ALL
-                        SELECT k.id FROM categories k JOIN cat_tree ct ON k.parent_id = ct.id
-                    )
-                    SELECT id FROM cat_tree
-                ))
-            """)
+            conditions.append(_CATEGORY_SUBTREE_SQL)
             params.append(c["id"])
         else:
             cur.connection.close()

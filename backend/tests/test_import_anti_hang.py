@@ -206,7 +206,10 @@ class TestAvailabilityNeverRunsOnBadFeed:
         from app.imports.importer_service import run_full_import
         import inspect
         src = inspect.getsource(run_full_import)
-        assert "feed_complete = not _cancelled(job_id) and not runner.failed" in src
+        assert "not _cancelled(job_id)" in src
+        assert "not runner.failed" in src
+        assert "price_failed == 0" in src
+        assert "отримано не повністю" in src
         assert "runner.finalize(feed_complete=feed_complete)" in src
 
     def test_finalize_respects_feed_complete_false(self):
@@ -227,8 +230,9 @@ class TestAvailabilityNeverRunsOnBadFeed:
         import inspect
         from app.imports import import_runner as ir
         src = inspect.getsource(ir.ImportRunner.finalize)
-        # The guard must be evaluated BEFORE any UPDATE is issued.
-        assert src.index("if not feed_complete:") < src.index("UPDATE products")
+        # The guard must be evaluated BEFORE the absence UPDATE is issued.
+        assert src.index("if not feed_complete:") < src.index("PRODUCT_ABSENCE_SQL")
+        assert "UPDATE products" in ir.PRODUCT_ABSENCE_SQL
 
 
 # --------------------------------------------------------------------------

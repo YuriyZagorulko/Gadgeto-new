@@ -203,6 +203,9 @@ class DCLinkImporter:
         self.categories_path = categories_path
         self.stats = ImportStats()
         self.resolver = resolver
+        # False when a category or page was skipped.  A successful job is not
+        # a complete price list in that case, so absence sync must not run.
+        self.feed_is_complete = True
 
     def _login(self) -> str:
         """Authenticate with DC-Link API and return session ID."""
@@ -273,12 +276,12 @@ class DCLinkImporter:
                 raise
             if "result" not in data or not isinstance(data["result"], dict):
                 if data.get("status") == 0:
-                    # API returned an error — log and skip this category
-                    self.stats.warnings.append(
+                    # A skipped category would be a partial price list.  Fail
+                    # the import instead of returning success without those SKUs.
+                    raise RuntimeError(
                         f"DC-Link products API повернув помилку для категорії {category_id}: "
                         f"error_code={data.get('error_code')}, {data.get('error_message', '')}"
                     )
-                    break
                 if not reauthed:
                     sid = self._reauthenticate()
                     reauthed = True

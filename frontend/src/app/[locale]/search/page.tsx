@@ -8,6 +8,7 @@ import FiltersSidebar from '@/components/FiltersSidebar';
 import SortSelect from '@/components/SortSelect';
 import CatalogPagination from '@/components/CatalogPagination';
 import {
+  buildCategoryFiltersApiUrl,
   buildProductsApiUrl,
   parseCatalogParams,
   rawParamsRecord,
@@ -25,9 +26,9 @@ const API_BASE = (
 const PAGE_SIZE = 24;
 
 /** Admin-configured category filters for the selected category (may be null). */
-async function getFilters(slug: string) {
+async function getFilters(slug: string, query: CatalogQuery) {
   try {
-    const url = new URL(`/api/v1/categories/${encodeURIComponent(slug)}/filters`, API_BASE).toString();
+    const url = buildCategoryFiltersApiUrl(API_BASE, slug, query);
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return null;
     return res.json();
@@ -92,7 +93,7 @@ export default async function SearchPage({
   const query = parseCatalogParams(sp);
   const [products, filters, categories] = await Promise.all([
     getProducts(query),
-    query.category ? getFilters(query.category) : Promise.resolve(null),
+    query.category ? getFilters(query.category, query) : Promise.resolve(null),
     getCategoriesTree(),
   ]);
 

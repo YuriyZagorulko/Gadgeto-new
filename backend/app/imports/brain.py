@@ -539,6 +539,9 @@ class BrainImporter:
         self.stats = ImportStats()
         self.client = client
         self.resolver = resolver
+        # False when a category page could not be retrieved.  Products that
+        # did arrive are still persisted; absence sync must not run.
+        self.feed_is_complete = True
         # categoryID -> category name
         self._cat_name_by_id: Dict[int, str] = {}
         # categoryID -> realcat reference (0 for real categories)
@@ -775,8 +778,8 @@ class BrainImporter:
         """Stream the whole BRAIN catalog as normalized products.
 
         Yields one NormalizedProduct at a time — no full product list is
-        retained in memory.  A failure on one category or one product is
-        logged and does not abort the import.
+        retained in memory.  A category that cannot be fetched aborts the
+        import: a partial price list must not finish as a success.
         """
         client = self._get_client()
         try:
@@ -784,15 +787,14 @@ class BrainImporter:
                 try:
                     yield from self._import_root(client, root_id)
                 except (BrainError, requests.RequestException) as exc:
-                    # One failing category must not lose the whole import.
+                    self.feed_is_complete = False
                     self.stats.errors.append({
                         "root_category": root_id,
                         "error": str(exc),
                     })
-                    self.stats.warnings.append(
-                        f"Категорію {root_id} пропущено через помилку API: {exc}"
-                    )
-                    continue
+                    raise BrainAPIError(
+                        f"Категорію {root_id} не отримано, прайс неповний: {exc}"
+                    ) from exc
         finally:
             try:
                 client.logout()
@@ -813,13 +815,16 @@ class BrainImporter:
                 try:
                     product = self._normalize_item(self._merge_item(base, enriched))
                 except Exception as exc:
-                    # One malformed product never stops the import.
+                    # A row that cannot be read means this price list was not
+                    # fully processed.  The import must fail, not succeed
+                    # without that SKU.
+                    self.feed_is_complete = False
                     self.stats.failed += 1
-                    self.stats.errors.append({
-                        "sku": str(base.get("product_code") or base.get("productID") or ""),
-                        "error": str(exc),
-                    })
-                    continue
+                    sku = str(base.get("product_code") or base.get("productID") or "")
+                    self.stats.errors.append({"sku": sku, "error": str(exc)})
+                    raise BrainAPIError(
+                        f"BRAIN SKU {sku}: прайс не оброблено повністю: {exc}"
+                    ) from exc
                 if product is not None:
                     yield product
             offset += len(items)

@@ -94,6 +94,9 @@ class ITLinkImporter:
         self.feed_path = feed_path
         self.stats = ImportStats()
         self.resolver = resolver
+        # One price file.  A download or parse failure raises, so finalize
+        # is not reached.  The flag stays true only for a file that parsed.
+        self.feed_is_complete = True
 
     def download_feed(self) -> str:
         """Download the current IT-Link price list via OAuth2."""

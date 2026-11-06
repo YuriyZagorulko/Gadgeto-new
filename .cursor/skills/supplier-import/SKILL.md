@@ -205,15 +205,34 @@ the previous state untouched. No new transaction abstraction was introduced.
 
 ### Availability synchronization invariant
 
-A **successful, complete** supplier price feed is the authoritative source of
-availability — the source of truth for which supplier products exist.
+This is an architectural invariant for every current and future Gadgeto
+supplier, regardless of API, XML, CSV, XLSX or any other source. It is not a
+per-supplier option.
 
-> existing supplier products **MINUS** products present in the successful
-> complete current feed **=** products that must be OUT_OF_STOCK
+A **successful import that is confirmed complete** is the authoritative source
+of that supplier's availability.
 
-That absence set is as important as the presence set. After a complete,
-successful import, every product of supplier `S` whose `supplier_sku` is not in
-that feed is set to the canonical out-of-stock state:
+- The product is in the price list and the supplier reports it available → `in_stock`.
+- The product is in the price list and the supplier reports it unavailable → `out_of_stock`.
+- The product was available and is absent from the new confirmed-complete price list → `out_of_stock`.
+- The product stays absent on later complete imports → remains `out_of_stock`.
+- The product appears again → availability follows the supplier's current data.
+
+> previously available products of supplier S **MINUS** products present in the
+> confirmed-complete current feed **=** products that must be OUT_OF_STOCK
+
+A price list that was downloaded and processed to the end is the source of
+truth, whatever its size. Do not compare it with a previous import, the
+published catalog, or a fill ratio. There is no `MINIMUM_FEED_RATIO` and no
+`SUPPLIER_FEED_RATIOS`.
+
+`feed_complete` is true only when the download finished, every API page and
+every file part was processed, and persistence of the feed did not fail.
+A skipped page or category is an error: the job is `FAILED` and absence sync
+does not run.
+
+After a confirmed-complete import, every product of supplier `S` whose
+`supplier_sku` is not in that feed is set to the canonical out-of-stock state:
 
 | field | value |
 |---|---|
@@ -223,9 +242,42 @@ that feed is set to the canonical out-of-stock state:
 | `is_visible` | `TRUE` |
 | `status` | `'PUBLISHED'` |
 
+The matching `supplier_products` row of **this** supplier is updated in a
+separate statement: `is_removed_from_feed = TRUE`, `updated_at = NOW()`.
+`last_seen_at` stays the last time the SKU was present. The product row is
+never deleted. Other suppliers' rows are not written.
+
 **The previous state does not matter.** `PUBLISHED`, `HIDDEN`, inactive or
 invisible all converge to the same canonical state. A missing product is never
-hidden and never deleted — it stays in the catalog as "Нет в наявності".
+hidden and never deleted — it stays in the catalog as "Немає в наявності".
+
+`stock_qty = 0` is not a universal signal that the supplier has no stock.
+DC-Link availability is a boolean star on warehouse 67; `products.stock_qty`
+stays 0 even while `stock_status` is `in_stock`. Each importer maps its own
+source fields onto `NormalizedProduct.in_stock`. The absence UPDATE writes
+`stock_qty = 0` only because the SKU is no longer in a complete feed.
+
+### Mandatory rules for every supplier import
+
+1. Do not ship a supplier importer that cannot account for products missing from a complete price list.
+2. Every confirmed-complete import must synchronize availability through `ImportRunner.finalize`.
+3. Products of that supplier that were available and are absent from the new price list become `out_of_stock`.
+4. A failed or unfinished import must not mass-clear availability. An unfinished price list is `FAILED`, not a success.
+5. Changes to this path must be checked in `finalize()`. Do not add a size threshold.
+6. Add regression tests for the shared runner and for the supplier adapter.
+7. A new supplier is not done until it obeys this invariant.
+8. A change to the shared import mechanism must be checked against every registered supplier (`itlink`, `dclink`, `brain`, `erc`, `yugcontract`, `royaltoys`).
+
+### Several suppliers and manual data
+
+A live offer from another supplier (`supplier_products` of a different
+`supplier_id`, `is_removed_from_feed` not true, `last_stock > 0`) keeps the
+product card in stock. The absent supplier's own offer is still marked
+`is_removed_from_feed = true`.
+
+Manual content flags are not columns of the absence UPDATE. A product that
+does not belong to this supplier is not updated. There is no separate manual
+stock column; do not invent one to bypass this rule.
 
 ### The absence set must come from the FEED, not from our writes
 
@@ -247,17 +299,25 @@ feed never affects another supplier's products.
 Absence is authoritative **only** for a complete, successful feed.
 `ImportRunner.finalize(feed_complete=...)` refuses to act when:
 
-- `feed_complete` is False (cancellation or per-product persist failures);
-- the feed is empty;
-- the feed shrank below `MINIMUM_FEED_RATIO` of the previously published
-  catalogue (truncation / partial-feed guard).
+- `feed_complete` is False (cancellation, per-product persist failures, or
+  rows the importer itself failed to read);
+- the adapter did not finish the price list — that raises, and the job is
+  `FAILED`, before `finalize()` runs.
 
 API errors, timeouts, auth failures and parse errors propagate out of
 `importer.run()` and abort the job **before** `finalize()` is reached. So none
 of the following can ever zero out the catalogue: HTTP/API failure,
 authentication failure, timeout, malformed response, parser failure, pagination
-failure, cancellation, importer exception, truncated feed, or an empty feed that
-fails the completeness check.
+failure, cancellation, or an importer exception. A price list that did finish,
+including one that is empty or much smaller than the previous one, does update
+absence.
+
+Stock, supplier offers and `is_removed_from_feed` written while products are
+processed share one catalog transaction with the absence update. That
+transaction commits only after the price list is fully processed. A failure
+rolls it back, so a `FAILED` import does not leave a partial stock change.
+Job status and import logs use a separate connection and are not part of
+that rollback. Do not commit each product batch on its own.
 
 ### Relist
 
@@ -280,9 +340,11 @@ failed API request must **not** make a product out of stock.
 
 ### Product data preservation
 
-Only the availability/status fields above change. The product row, its price,
-categories, images, attributes, supplier relationship, SKU and URL are all
-preserved.
+The product row's price, categories, images, attributes, SKU and URL stay as
+they were. Manual content flags are not written. `supplier_products` changes
+only `is_removed_from_feed` and `updated_at` for the supplier whose feed just
+completed. A content pass uses `mark_removed_products=False` and must not
+clear availability.
 
 ### Checklist
 
@@ -299,6 +361,11 @@ preserved.
 - [ ] New and existing products use the same content resolution path.
 - [ ] Supplier scope resolves through `supplier_id`, never external ID alone.
 - [ ] Regression tests cover existing-product enrichment.
+- [ ] A confirmed-complete import marks this supplier's absent SKUs `out_of_stock`.
+- [ ] A failed, partial or untrusted import does not mass-clear availability.
+- [ ] `finalize()` was checked. A successful import clears absences with no size threshold.
+- [ ] The new or changed supplier has an absence regression test.
+- [ ] Shared import changes were checked against every registered supplier.
 
 Regression contract: `backend/tests/test_content_reprocessing_invariant.py`
 (37 tests, incl. three that drive the real `import_content` orchestrator).
@@ -322,6 +389,8 @@ Regression tests are in `backend/tests/`:
 cd backend
 pytest tests/test_import_stats.py
 pytest tests/test_itlink_regression.py
+pytest tests/test_import_runner_finalize.py
+pytest tests/test_supplier_feed_completeness.py
 ```
 
 Key test areas:

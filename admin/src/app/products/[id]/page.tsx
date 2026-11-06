@@ -58,11 +58,17 @@ function OverrideField({ label, field, value, supplierValue, isManual, onReset, 
           {`Значення постачальника: ${supplierValue === '' ? '—' : supplierValue}`}
         </span>
       )}
-      {isManual && (
+      {isManual && supplierValue != null && supplierValue !== '' && (
         <button type="button" onClick={() => onReset(field)}
           className="mt-1 text-xs font-medium text-blue-600 hover:text-blue-800 underline">
           Використати значення постачальника
         </button>
+      )}
+      {isManual && (supplierValue == null || supplierValue === '') && (
+        <span className="mt-1 block text-xs text-amber-700">
+          Знімок постачальника порожній — скинути до значення постачальника неможливо.
+          Запустіть імпорт постачальника або змініть назву вручну.
+        </span>
       )}
     </div>
   );

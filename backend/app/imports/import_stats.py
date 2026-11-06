@@ -287,6 +287,10 @@ class ImportStats:
         brand_stats = getattr(runner, "get_brand_stats", None)
         if callable(brand_stats):
             summary["brands"] = brand_stats()
+        seen = getattr(runner, "seen_feed_count", 0) or 0
+        if not seen:
+            seen = len(getattr(runner, "seen_feed_skus", ()) or ())
+        summary["seen_feed_count"] = int(seen)
         # Recompute status after merging persistence errors. Only importer or
         # infrastructure failures produce FAILED; supplier-data skips and
         # unmapped data yield COMPLETED_WITH_WARNINGS.

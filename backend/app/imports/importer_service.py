@@ -370,6 +370,7 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
     heartbeat_stop = None
     cancelled = False
     importer = None
+    runner = None
     try:
         entry = SUPPLIERS.get(supplier_code)
         if not entry:
@@ -484,34 +485,8 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
                 cur.close()
             except Exception:
                 pass
-            # Also update ALL existing products of this supplier that were NOT in
-            # the current feed (they will be marked is_active=False by
-            # mark_removed_products later, but their stock_status stays stale).
-            # This ensures every product from a disabled supplier is out-of-stock.
-            try:
-                cur = conn.cursor()
-                cur.execute(
-                    "UPDATE products SET stock_status = 'out_of_stock', updated_at = NOW()"
-                    " WHERE supplier_id = %s AND is_active = true AND stock_status = 'in_stock'",
-                    (supplier_id,),
-                )
-                affected = cur.rowcount
-                conn.commit()
-                cur.close()
-                if affected:
-                    try:
-                        cur = conn.cursor()
-                        cur.execute(
-                            "INSERT INTO import_logs (job_id, level, message, created_at, updated_at)"
-                            " VALUES (%s, 'INFO', %s, NOW(), NOW())",
-                            (job_id, f"Оновлено товарів, позначених як немає в наявності: {affected}"),
-                        )
-                        conn.commit()
-                        cur.close()
-                    except Exception:
-                        pass
-            except Exception:
-                pass
+            # The stock write itself joins the catalog transaction below, so a
+            # failed import does not leave this supplier half-cleared.
             _orig = normalized_products
 
             def _force_out_of_stock(gen):
@@ -532,11 +507,22 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         # expose len()).  The final processed count will be at most stats.total.
         runner.total = stats.total or stats.processed or 0
         runner.initialize()
+        # One transaction for every stock and offer write of this run.
+        # Committed only after the price list is fully processed.  The job
+        # connection above is separate, so rolling this back does not undo
+        # the job status or the import log.
+        runner.begin_catalog_transaction()
+        if not supplier_enabled and normalized_products is not None:
+            dcur = runner._catalog_conn.cursor()
+            dcur.execute(
+                "UPDATE products SET stock_status = 'out_of_stock', updated_at = NOW()"
+                " WHERE supplier_id = %s AND is_active = true AND stock_status = 'in_stock'",
+                (supplier_id,),
+            )
+            dcur.close()
 
-        # Batch persist: one DB connection/transaction per batch, SAVEPOINT
-        # per product (see ImportRunner.persist_batch).  Progress cadence
-        # intentionally stays PROGRESS_EVERY-based UI observability below —
-        # it is NOT the DB batch size.
+        # Batches share the catalog transaction: a savepoint per product, no
+        # commit until the price list has been processed to the end.
         _pending: list = []
 
         def _drain_pending(force: bool = False):
@@ -583,34 +569,54 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
             raise ImportCancelled()
 
         # ── Availability synchronization ────────────────────────────────────
-        # ``feed_complete`` is the authoritative-feed signal.  It is True only
-        # when we reached this point without a cancellation or an exception in
-        # ``importer.run()`` / the persist loop, i.e. the whole feed was
-        # retrieved and every page processed.  A truncated or failed feed never
-        # gets here (the exception propagates and the job fails), and an
-        # explicit False keeps the availability UPDATE from running at all.
-        feed_complete = not _cancelled(job_id) and not runner.failed
+        # A price list that skipped a page or a category is not a successful
+        # import.  Raise before finalize so the job is FAILED and previous
+        # stock is left as it was.  No size threshold is consulted.
+        if getattr(importer, "feed_is_complete", True) is False:
+            runner.rollback_catalog_transaction()
+            raise RuntimeError(
+                "Прайс постачальника отримано не повністю. "
+                "Імпорт зупинено, наявність не змінювалась."
+            )
+        price_failed = int(getattr(stats, "failed", 0) or 0)
+        feed_complete = (
+            not _cancelled(job_id)
+            and not runner.failed
+            and price_failed == 0
+        )
         if not feed_complete:
-            _log(conn, job_id, "WARNING",
-                 "Фід неповний або містить помилки обробки — наявність "
-                 "товарів, яких немає у фіді, не змінювалася")
+            _log(conn, job_id, "ERROR",
+                 "Імпорт прайса не завершено — наявність товарів, "
+                 "яких немає у фіді, не змінювалася")
         runner.finalize(feed_complete=feed_complete)
+        if feed_complete:
+            runner.commit_catalog_transaction()
+        else:
+            runner.rollback_catalog_transaction()
+            runner.errors.append(
+                "Зміни наявності цього імпорту скасовано. "
+                "Каталог залишився у стані до початку імпорту."
+            )
 
         # ── Content pass: technical characteristics ─────────────────────────
-        # Runs AFTER the price products are persisted, because the content feed
-        # joins to them through supplier_products.product_id.  Best-effort: a
-        # failure here must never discard the price data already written.
-        content_stats = _run_content_import(
-            supplier_code, conn, job_id, progress=progress,
-            price_counters={
-                "total": runner.total,
-                "processed": runner.processed,
-                "created": runner.created,
-                "updated": runner.updated,
-                "skipped": runner.skipped,
-                "failed": runner.failed,
-            },
-        )
+        # Runs AFTER the price transaction has committed, because the content
+        # feed joins to products through supplier_products.product_id.
+        # Best-effort: a failure here must never discard the price data already
+        # written.  A price import that rolled back has nothing committed for
+        # this pass to update, so it does not run.
+        content_stats = None
+        if feed_complete:
+            content_stats = _run_content_import(
+                supplier_code, conn, job_id, progress=progress,
+                price_counters={
+                    "total": runner.total,
+                    "processed": runner.processed,
+                    "created": runner.created,
+                    "updated": runner.updated,
+                    "skipped": runner.skipped,
+                    "failed": runner.failed,
+                },
+            )
         if content_stats:
             _unmapped = content_stats.get("params_unmapped")
             if _unmapped is None:
@@ -721,6 +727,11 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
 
     except ImportCancelled:
         cancelled = True
+        if runner is not None:
+            try:
+                runner.rollback_catalog_transaction()
+            except Exception:
+                pass
         from app.imports.job_health import CANCEL_DONE_MSG
         try:
             _log(conn, job_id, "INFO", CANCEL_DONE_MSG)
@@ -738,6 +749,11 @@ def run_full_import(supplier_code, job_id, supplier_id, import_type="full",
         return {"success": False, "cancelled": True}
 
     except Exception as exc:
+        if runner is not None:
+            try:
+                runner.rollback_catalog_transaction()
+            except Exception:
+                pass
         try:
             _log(conn, job_id, "ERROR", f"Помилка імпорту: {exc}")
             cur = conn.cursor()

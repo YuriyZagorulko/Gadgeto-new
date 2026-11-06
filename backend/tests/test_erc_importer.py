@@ -260,6 +260,14 @@ def _run_job(monkeypatch, importer_cls, job_id=1, persist=None, resolver=None):
     monkeypatch.setattr(service, "is_cancelled", lambda *a, **k: False)
     monkeypatch.setattr(service, "_cleanup_supplier_temp_files", lambda *a, **k: None)
     monkeypatch.setattr(service.psycopg2, "connect", lambda *a, **k: recorder)
+    # The catalog transaction is a separate connection.  This helper's
+    # contract is "no database", so it must not open one.
+    monkeypatch.setattr(runner_module.ImportRunner, "begin_catalog_transaction",
+                        lambda self, conn=None: None)
+    monkeypatch.setattr(runner_module.ImportRunner, "commit_catalog_transaction",
+                        lambda self: None)
+    monkeypatch.setattr(runner_module.ImportRunner, "rollback_catalog_transaction",
+                        lambda self: None)
 
     if persist is not None:
         def _persist_one(self, prod):

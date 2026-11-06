@@ -560,8 +560,21 @@ def reset_override(product_id: int, field: str,
         )
         snap = cur.fetchone()
         if not snap or snap[field] is None:
-            raise HTTPException(status_code=404,
-                                detail="Supplier snapshot не містить значення")
+            # No supplier value to copy — still clear the manual flag so the
+            # next import can populate this field again.
+            cur.execute(
+                f"UPDATE products SET {field}_manual=FALSE WHERE id=%s",
+                (product_id,),
+            )
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "У знімку постачальника (supplier_products) немає значення "
+                    f"для «{field}». Позначку ручного редагування знято — після "
+                    "наступного імпорту поле оновиться з фіду, якщо постачальник "
+                    "надсилає це значення."
+                ),
+            )
         cur.execute(
             f"UPDATE products SET {field}=%s, {field}_manual=FALSE WHERE id=%s",
             (snap[field], product_id),

@@ -463,9 +463,10 @@ def test_duplicate_sku_counted_once(brain, fake_pricing):
     assert stats.duplicate_skus == 1
 
 
-def test_malformed_record_does_not_stop_import(brain, fake_pricing):
-    """A product that raises inside normalization is counted as failed,
-    and the rest of the category still imports."""
+def test_malformed_record_fails_the_import(brain, fake_pricing):
+    """A product that raises inside normalization means the price list
+    was not fully processed. The import fails instead of succeeding
+    without that SKU."""
     client = FakeBrainClient(
         categories=make_categories(),
         flat_pages={10: [make_product(1), make_product(2)]},
@@ -480,14 +481,15 @@ def test_malformed_record_does_not_stop_import(brain, fake_pricing):
 
     importer._pick_price = boom_once
     stats = importer.run("full")
-    products = list(stats.products)
+    with pytest.raises(brain.BrainAPIError, match="не оброблено повністю"):
+        list(stats.products)
+    assert importer.feed_is_complete is False
     assert stats.failed == 1
-    assert len(products) == 1
-    assert products[0].supplier_sku == "S0000002"
 
 
-def test_category_api_failure_does_not_stop_other_roots(brain, fake_pricing):
-    """One failing root category is logged; the other roots still import."""
+def test_category_api_failure_fails_the_import(brain, fake_pricing):
+    """A root that cannot be fetched fails the import. A partial catalog
+    must not be returned as a successful price list."""
 
     class PartlyFailingClient(FakeBrainClient):
         def get_products_page(self, category_id, limit=None, offset=0, lang="ua"):
@@ -502,10 +504,8 @@ def test_category_api_failure_does_not_stop_other_roots(brain, fake_pricing):
         flat_pages={10: [make_product(1)],
                     11: [make_product(2, cat=11)]},
     )
-    importer, stats, products = run_import(brain, client)
-    assert len(products) == 1
-    assert products[0].category_path == "Ноутбуки"
-    assert any(e.get("root_category") == 11 for e in stats.errors)
+    with pytest.raises(brain.BrainAPIError, match="неповний"):
+        run_import(brain, client)
 
 
 def test_content_failure_falls_back_to_base_data(brain, fake_pricing):

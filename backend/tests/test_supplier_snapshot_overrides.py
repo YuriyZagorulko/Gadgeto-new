@@ -1,6 +1,8 @@
 """Supplier snapshot + manual-override tests (migration 050, no DB)."""
 from types import SimpleNamespace
 
+import pytest
+
 from app.imports import import_runner as runner_mod
 from app.imports.import_runner import (
     ImportRunner,
@@ -353,6 +355,28 @@ def test_single_field_reset_invalid_field_rejected():
     except HTTPException as e:
         assert e.status_code == 400
     finally:
+        pe.admin_cursor = orig_cursor
+        pe._tcols = orig_tcols
+
+
+def test_single_field_reset_missing_snapshot_clears_manual_flag():
+    from app.api.admin import product_editor as pe
+    from fastapi import HTTPException
+    orig_cursor, orig_tcols, cur_inst = _mock_reset_env(pe)
+    cur_inst._row["name"] = "Manual Name"
+    try:
+        _RESET_SUPPLIER_DATA["name"] = None
+        with pytest.raises(HTTPException) as exc_info:
+            pe.reset_override(product_id=1, field="name", user={})
+        assert exc_info.value.status_code == 409
+        assert "немає значення" in exc_info.value.detail
+        manual_updates = [
+            p for s, p in cur_inst.executed
+            if "name_manual=FALSE" in str(s)
+        ]
+        assert manual_updates
+    finally:
+        _RESET_SUPPLIER_DATA["name"] = "Supplier Clean Name"
         pe.admin_cursor = orig_cursor
         pe._tcols = orig_tcols
 

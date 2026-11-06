@@ -352,6 +352,9 @@ class ERCImporter:
         self.client = client
         self.resolver = resolver
         self.stats = ImportStats()
+        # Single InfoType=6 snapshot.  Pagination does not exist; a transport
+        # or API error raises out of download_feed before finalize.
+        self.feed_is_complete = True
         self._cached_feed: Optional[dict] = None
         self._categories: List[dict] = []
         self._vendors: Dict[str, str] = {}

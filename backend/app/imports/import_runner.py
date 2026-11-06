@@ -28,11 +28,51 @@ import logging
 logger = logging.getLogger("imports.import_runner")
 
 
-# Safety threshold: if the current feed contains fewer products than this
-# fraction of the previously active product count, skip missing-product
-# reconciliation.  This prevents a truncated/incomplete feed from hiding
-# thousands of valid products.
-MINIMUM_FEED_RATIO = 0.5
+# Canonical visible out-of-stock state for SKUs absent from a successfully
+# processed price list.  Size is irrelevant: a smaller successful feed is
+# still the source of truth.  Another supplier's still-live offer blocks the
+# product-row change so one supplier going silent does not wipe confirmed
+# stock from another.
+# complete feed.  Another supplier's still-live offer blocks the product-row
+# change: one supplier going silent must not wipe confirmed stock from another.
+PRODUCT_ABSENCE_SQL = """
+    UPDATE products
+       SET stock_qty = 0,
+           stock_status = 'out_of_stock',
+           is_active = TRUE,
+           is_visible = TRUE,
+           status = 'PUBLISHED',
+           updated_at = NOW()
+     WHERE supplier_id = %s
+       AND supplier_sku IS NOT NULL AND supplier_sku != ''
+       AND supplier_sku != ALL(%s::text[])
+       AND NOT EXISTS (
+             SELECT 1
+               FROM supplier_products other_offer
+              WHERE other_offer.product_id = products.id
+                AND other_offer.supplier_id <> products.supplier_id
+                AND other_offer.is_removed_from_feed IS NOT TRUE
+                AND COALESCE(other_offer.last_stock, 0) > 0
+           )
+       AND (stock_qty <> 0
+            OR stock_status <> 'out_of_stock'
+            OR NOT is_active
+            OR NOT is_visible
+            OR status <> 'PUBLISHED')
+"""
+
+# The absent supplier's own offer is marked removed.  last_seen_at stays the
+# last time the SKU was actually present.  last_stock stays the last observed
+# availability signal (boolean suppliers store 1/0, not a unit count).
+SUPPLIER_OFFER_ABSENCE_SQL = """
+    UPDATE supplier_products
+       SET is_removed_from_feed = TRUE,
+           updated_at = NOW()
+     WHERE supplier_id = %s
+       AND supplier_sku IS NOT NULL AND supplier_sku != ''
+       AND supplier_sku != ALL(%s::text[])
+       AND is_removed_from_feed IS NOT TRUE
+"""
 
 ProgressFn = Callable[[str, int, int, int, int, int, int, str], None]
 
@@ -465,6 +505,10 @@ class ImportRunner:
         # PRESENT at the supplier.  Availability synchronization uses this set,
         # never the set of rows we managed to write.
         self.seen_feed_skus: set = set()
+        # How many SKUs this run actually observed.  Recorded for the job
+        # report.  It is not a gate: a successful import syncs absence
+        # regardless of this number.
+        self.seen_feed_count = 0
         self.warnings: list = []
         self.errors: list = []
         # Brand resolution tracking
@@ -482,6 +526,85 @@ class ImportRunner:
         self._attr_cache: dict = {}   # lower name -> attribute id
         self._attr_val_cache: dict = {}  # (attr_id, lower value) -> value id
         self._product_slug_cache: set = set()  # slugs minted this run
+        # One transaction for every catalog write of this run (offers, stock,
+        # absence flags).  Committed only after the price list is fully
+        # processed.  None means persist_* keeps the legacy per-batch commit,
+        # which direct callers and the batch tests rely on.
+        self._catalog_conn = None
+        self._catalog_owns_conn = False
+
+    def begin_catalog_transaction(self, conn=None):
+        """Open the run-level catalog transaction.
+
+        Product writes and the absence update share this transaction.  Nothing
+        is visible to other sessions until ``commit_catalog_transaction``.
+        A connection passed in is not closed here: rollback returns to the
+        savepoint taken now, so work that session already did stays.
+        """
+        if self._catalog_conn is not None:
+            return
+        owns = conn is None
+        opened = psycopg2.connect(DB) if owns else conn
+        if owns:
+            opened.autocommit = False
+        cur = opened.cursor()
+        try:
+            cur.execute("SAVEPOINT gadgeto_import_catalog")
+        except Exception:
+            cur.close()
+            if owns:
+                opened.close()
+            raise
+        cur.close()
+        self._catalog_conn = opened
+        self._catalog_owns_conn = owns
+
+    def commit_catalog_transaction(self):
+        """Make this run's catalog writes durable.  Job status is not on this connection."""
+        conn = self._catalog_conn
+        owns = self._catalog_owns_conn
+        self._catalog_conn = None
+        self._catalog_owns_conn = False
+        if conn is None:
+            return
+        try:
+            conn.commit()
+        finally:
+            if owns:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+    def rollback_catalog_transaction(self):
+        """Drop every catalog write of this run.  Other sessions are untouched."""
+        conn = self._catalog_conn
+        owns = self._catalog_owns_conn
+        self._catalog_conn = None
+        self._catalog_owns_conn = False
+        if conn is None:
+            return
+        try:
+            if owns:
+                conn.rollback()
+            else:
+                cur = conn.cursor()
+                try:
+                    cur.execute("ROLLBACK TO SAVEPOINT gadgeto_import_catalog")
+                finally:
+                    cur.close()
+        except Exception:
+            if owns:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+        finally:
+            if owns:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
     def _progress(self, stage: str, message: str = ''):
         if self.progress_cb:
@@ -536,40 +659,48 @@ class ImportRunner:
 
         What is never touched
         ---------------------
-        price, categories, images, ``supplier_products``, ``product_attributes``
-        and every mapping table.  The product row is never deleted and its
-        characteristics survive, so the card keeps its last known specs.
+        price, categories, images, ``product_attributes``, manual content flags
+        and every mapping table.  The product row is never deleted.
+        ``supplier_products`` for this supplier is updated only to set
+        ``is_removed_from_feed`` and ``updated_at``; ``last_seen_at`` stays the
+        last time the SKU was present.  Another supplier's offer is not written.
 
         Failure safety
         --------------
-        ``feed_complete`` must only be True when the WHOLE feed was retrieved and
-        every page was processed.  An API error, timeout, auth failure, parse
-        error or job-level exception propagates out of ``importer.run`` and
-        aborts the import BEFORE this method runs.  On top of that this method
-        refuses to act when ``feed_complete`` is False, ``mark_removed`` is
-        False, the feed is empty, or the feed shrank below ``MINIMUM_FEED_RATIO``
-        of the previously published catalogue (the truncation guard).  A failed,
-        empty or partial feed can therefore never mass-out-of-stock the
-        catalogue.
+        ``feed_complete`` is True only for an import that obtained and processed
+        the whole price list.  Download, parse and page errors raise before
+        this method runs, and the job is FAILED.  ``feed_complete=False``
+        (cancellation, persist failures, or a price list the adapter did not
+        finish) performs no absence update.  There is no size threshold and no
+        comparison with a previous import: a successfully processed list is
+        the source of truth even when it is much smaller than the last one.
+
+        When a catalog transaction is open, this method does not commit.
+        The caller commits once, after this update, or rolls the whole run
+        back — including offer and stock writes made while products were
+        processed.  Job status lives on another connection and is not part
+        of that rollback.
         """
         if not self.mark_removed:
             self._progress('finalizing', '\u0417\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u043d\u044f')
             return
-        conn = psycopg2.connect(DB)
+        if not feed_complete:
+            msg = ("\u041f\u043e\u0432\u043d\u0438\u0439 \u0444\u0456\u0434 "
+                   "\u043d\u0435 \u043e\u0442\u0440\u0438\u043c\u0430\u043d\u043e \u2014 "
+                   "\u043d\u0430\u044f\u0432\u043d\u0456\u0441\u0442\u044c "
+                   "\u0442\u043e\u0432\u0430\u0440\u0456\u0432, \u044f\u043a\u0438\u0445 "
+                   "\u043d\u0435\u043c\u0430\u0454 \u0443 \u0444\u0456\u0434\u0456, "
+                   "\u043d\u0435 \u0437\u043c\u0456\u043d\u044e\u0432\u0430\u043b\u0430\u0441\u044f.")
+            self.warnings.append(msg)
+            self._progress('finalizing', msg)
+            return
+        owned = self._catalog_conn is None
+        conn = psycopg2.connect(DB) if owned else self._catalog_conn
+        if owned:
+            conn.autocommit = False
         cur = conn.cursor()
         out_of_stock = 0
         try:
-            if not feed_complete:
-                msg = ("\u041f\u043e\u0432\u043d\u0438\u0439 \u0444\u0456\u0434 "
-                       "\u043d\u0435 \u043e\u0442\u0440\u0438\u043c\u0430\u043d\u043e \u2014 "
-                       "\u043d\u0430\u044f\u0432\u043d\u0456\u0441\u0442\u044c "
-                       "\u0442\u043e\u0432\u0430\u0440\u0456\u0432, \u044f\u043a\u0438\u0445 "
-                       "\u043d\u0435\u043c\u0430\u0454 \u0443 \u0444\u0456\u0434\u0456, "
-                       "\u043d\u0435 \u0437\u043c\u0456\u043d\u044e\u0432\u0430\u043b\u0430\u0441\u044f.")
-                self.warnings.append(msg)
-                self._progress('finalizing', msg)
-                return
-
             # The ABSENCE set must be derived from what the FEED published, not
             # from what we managed to write.  ``seen_feed_skus`` is populated for
             # every product yielded by the importer — including products that are
@@ -577,75 +708,52 @@ class ImportRunner:
             # product the feed still carries is never mistaken for a delisted
             # one.  ``new_skus`` remains the fallback for callers that do not
             # populate the feed-observed set (direct/legacy invocations).
-            seen = self.seen_feed_skus or self.new_skus
+            seen = self.seen_feed_skus if self.seen_feed_skus else self.new_skus
             skus = list(seen)
-            if not skus:
-                return
-
-            # Safety check: detect suspiciously small / truncated feeds.
-            cur.execute(
-                "SELECT count(*) FROM products "
-                "WHERE supplier_id=%s AND status='PUBLISHED' "
-                "AND supplier_sku IS NOT NULL AND supplier_sku!=''",
-                (self.supplier_id,),
-            )
-            previous_active = cur.fetchone()[0]
-            feed_count = len(skus)
-            if previous_active > 0 and feed_count < previous_active * MINIMUM_FEED_RATIO:
-                msg = (
-                    f"\u041f\u0440\u043e\u043f\u0443\u0449\u0435\u043d\u043e \u043f\u0440\u0438\u0445\u043e\u0432\u0443\u0432\u0430\u043d\u043d\u044f \u0442\u043e\u0432\u0430\u0440\u0456\u0432, \u0432\u0456\u0434\u0441\u0443\u0442\u043d\u0456\u0445 \u0443 \u0444\u0456\u0434\u0456: "
-                    f"\u043f\u043e\u0442\u043e\u0447\u043d\u0438\u0439 \u0444\u0456\u0434 \u043c\u0456\u0441\u0442\u0438\u0442\u044c {feed_count} \u0442\u043e\u0432\u0430\u0440\u0456\u0432, "
-                    f"\u043f\u043e\u043f\u0435\u0440\u0435\u0434\u043d\u0456\u0439 \u0443\u0441\u043f\u0456\u0448\u043d\u0438\u0439 \u0456\u043c\u043f\u043e\u0440\u0442 \u043c\u0430\u0432 {previous_active}. "
-                    f"\u041f\u043e\u0440\u0456\u0433: {MINIMUM_FEED_RATIO*100:.0f}%. \u0422\u043e\u0432\u0430\u0440\u0438 \u043d\u0435 \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e."
-                )
-                self.warnings.append(msg)
-                self._progress('finalizing', msg)
-                return
-
+            self.seen_feed_count = len(skus)
+            # An empty successful price list is still the source of truth:
+            # ``!= ALL('{}')`` matches every SKU of this supplier.  A download
+            # or parse failure never reaches this point with feed_complete.
             # ── Canonical visible out-of-stock state ─────────────────────────
             # A product absent from a COMPLETE feed is unavailable at the
             # supplier, so it is represented as PUBLISHED + visible + out of
-            # stock — the state this project already uses for 38k products.
+            # stock.  stock_qty is written as 0 here because the product is
+            # absent from the feed, not because every supplier reports a
+            # numeric quantity.  Suppliers that only send a boolean (DC-Link)
+            # still map that boolean onto in_stock for products that ARE in
+            # the feed; this statement only covers SKUs the feed no longer
+            # contains.
             #
-            # This is deliberately UNCONDITIONAL on the previous status.  A
-            # product that is already HIDDEN / inactive / invisible is in that
-            # state precisely BECAUSE a supplier stopped publishing it (the old
-            # _hide_missing_products behaviour), so leaving it hidden would
-            # permanently keep it off the storefront.  The rule is therefore
-            # simply: supplier_sku not in the complete feed => out of stock,
-            # regardless of what the row looked like before.
-            #
-            # Never touched: price, categories, images, product_attributes,
-            # supplier_products and every mapping table.  Content stays intact
-            # so the card keeps its last known characteristics.
-            cur.execute(
-                """UPDATE products
-                      SET stock_qty = 0,
-                          stock_status = 'out_of_stock',
-                          is_active = TRUE,
-                          is_visible = TRUE,
-                          status = 'PUBLISHED',
-                          updated_at = NOW()
-                    WHERE supplier_id = %s
-                      AND supplier_sku IS NOT NULL AND supplier_sku != ''
-                      AND supplier_sku != ALL(%s::text[])
-                      AND (stock_qty <> 0
-                           OR stock_status <> 'out_of_stock'
-                           OR NOT is_active
-                           OR NOT is_visible
-                           OR status <> 'PUBLISHED')""",
-                (self.supplier_id, skus),
-            )
+            # Another supplier's live offer (is_removed_from_feed false and
+            # last_stock > 0) keeps the product row available.  Manual content
+            # flags are not columns of this UPDATE.
+            cur.execute(PRODUCT_ABSENCE_SQL, (self.supplier_id, skus))
             out_of_stock = cur.rowcount
-            conn.commit()
+            cur.execute(SUPPLIER_OFFER_ABSENCE_SQL, (self.supplier_id, skus))
+            # A catalog transaction commits once, together with the offer
+            # updates from this run.  Committing here would publish the
+            # absence change before that commit and could not be undone
+            # with it.
+            if owned:
+                conn.commit()
         except Exception:
-            try:
-                conn.rollback()
-            except Exception:
-                pass
+            if owned:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
             raise
         finally:
-            conn.close()
+            if owned:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            else:
+                try:
+                    cur.close()
+                except Exception:
+                    pass
         if out_of_stock:
             self.warnings.append(
                 f"{out_of_stock} \u0442\u043e\u0432\u0430\u0440\u0456\u0432 "
@@ -878,15 +986,21 @@ class ImportRunner:
         """Persist products sharing ONE connection/transaction.
 
         Shape: BEGIN; SAVEPOINT per product; COMMIT at batch end.
-        Failed product -> ROLLBACK TO SAVEPOINT, rest unaffected.
+        Failed product -> ROLLBACK TO SAVEPOINT, rest of the batch unaffected.
+
+        Inside a catalog transaction the batch does not commit.  The run
+        commits once after the price list is fully processed, or rolls
+        every batch of this run back together.
         """
         items = [p for p in (products or []) if p is not None]
         if not items:
             return []
         out = []
-        conn = psycopg2.connect(DB)
+        shared = self._catalog_conn is not None
+        conn = self._catalog_conn if shared else psycopg2.connect(DB)
         try:
-            conn.autocommit = False
+            if not shared:
+                conn.autocommit = False
             cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
             try:
                 self.brand_resolver._load_brand_cache(cur)
@@ -913,47 +1027,72 @@ class ImportRunner:
                         self.errors.append(f'product #{idx}: {e}')
                     out.append(('error', 0))
                 done += 1
-                if done >= (self.persist_batch_size or 1000):
+                if not shared and done >= (self.persist_batch_size or 1000):
                     conn.commit()
                     done = 0
-            if done:
+            if not shared and done:
                 conn.commit()
             return out
         except Exception:
-            try:
-                conn.rollback()
-            except Exception:
-                pass
-            raise
-        finally:
-            try:
-                conn.close()
-            except Exception:
-                pass
-
-    def persist_product(self, prod):
-        """Persist one NormalizedProduct. Returns ('created'|'updated'|'error', id)."""
-        conn = psycopg2.connect(DB)
-        try:
-            conn.autocommit = False
-            cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-            try:
-                res = self._persist_product_tx(cur, prod)
-            except Exception as e:
+            if not shared:
                 try:
                     conn.rollback()
                 except Exception:
                     pass
+            raise
+        finally:
+            try:
+                cur.close()
+            except Exception:
+                pass
+            if not shared:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+    def persist_product(self, prod):
+        """Persist one NormalizedProduct. Returns ('created'|'updated'|'error', id)."""
+        shared = self._catalog_conn is not None
+        conn = self._catalog_conn if shared else psycopg2.connect(DB)
+        try:
+            if not shared:
+                conn.autocommit = False
+            cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+            if shared:
+                cur.execute("SAVEPOINT catalog_one_product")
+            try:
+                res = self._persist_product_tx(cur, prod)
+            except Exception as e:
+                if shared:
+                    try:
+                        cur.execute("ROLLBACK TO SAVEPOINT catalog_one_product")
+                        cur.execute("RELEASE SAVEPOINT catalog_one_product")
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        conn.rollback()
+                    except Exception:
+                        pass
                 self.failed += 1
                 self.errors.append(f'{prod.sku or prod.supplier_sku}: {e}')
                 return ('error', 0)
-            conn.commit()
+            if shared:
+                cur.execute("RELEASE SAVEPOINT catalog_one_product")
+            else:
+                conn.commit()
             return res
         finally:
             try:
-                conn.close()
+                cur.close()
             except Exception:
                 pass
+            if not shared:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
     def _persist_product_tx(self, cur, prod):
         """Core persist logic inside caller-owned transaction (no commit here)."""

@@ -40,6 +40,7 @@ class FakeCursor:
         self.fail_on = set(fail_on)
         self.statements = []
         self._next_id = 1000
+        self.rowcount = 0
 
     def execute(self, sql, params=None):
         text = str(sql)
@@ -87,6 +88,9 @@ class FakeCursor:
 
     def __iter__(self):
         return iter([])
+
+    def close(self):
+        return None
 
 
 class FakeConn:
@@ -324,6 +328,37 @@ class _RecordingCursor:
 
     def fetchall(self):
         return [{"name": n} for n in self._category_names]
+
+
+def test_catalog_transaction_commits_once_after_the_run(patched):
+    """Offer writes stay invisible until the run commits, and roll back together."""
+    conns, _ = patched
+    r = ImportRunner(supplier_id=1, supplier_code="dclink",
+                     persist_batch_size=1000)
+    r.begin_catalog_transaction()
+    out = r.persist_batch([_product("A-1"), _product("B-2")])
+    assert [s for s, _ in out] == ["created", "created"]
+    assert conns[0].commits == 0
+    assert conns[0].closed is False
+    r.seen_feed_skus.update({"A-1", "B-2"})
+    r.finalize(feed_complete=True)
+    assert conns[0].commits == 0
+    r.commit_catalog_transaction()
+    assert conns[0].commits == 1
+    assert conns[0].closed is True
+
+
+def test_catalog_transaction_rollback_discards_the_batch(patched):
+    conns, _ = patched
+    r = ImportRunner(supplier_id=1, supplier_code="dclink",
+                     persist_batch_size=1000)
+    r.begin_catalog_transaction()
+    r.persist_batch([_product("A-1")])
+    r.rollback_catalog_transaction()
+    assert conns[0].commits == 0
+    assert conns[0].rollbacks == 1
+    assert conns[0].closed is True
+    assert r._catalog_conn is None
 
 
 def test_category_query_orders_by_id_not_missing_udt_name():

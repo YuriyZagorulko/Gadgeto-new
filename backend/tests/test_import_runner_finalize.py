@@ -41,7 +41,7 @@ _MOCKED_MODULES = (
 def _load_isolated_runner():
     """Load ``app.imports.import_runner`` with mocked DB dependencies.
 
-    Returns ``(mod, ImportRunner, MINIMUM_FEED_RATIO)``.
+    Returns ``(mod, ImportRunner)``.
 
     Uses a unique spec name (``_test_import_runner_finalize_runner``)
     so the loaded module does NOT overwrite ``app.imports.import_runner``
@@ -52,6 +52,17 @@ def _load_isolated_runner():
     restores the previous value of every key (deletes the key if it
     did not exist before).
     """
+    # Warm the real package imports first.  Replacing ``sys.modules["app"]``
+    # with a MagicMock makes ``app`` not a package, so a cold cache fails
+    # ``from app.utils...`` / ``from app.imports...``.  Submodules already
+    # present in ``sys.modules`` are reused by those statements.
+    import app.core.db_connect  # noqa: F401
+    import app.imports.brand_normalizer  # noqa: F401
+    import app.imports.brand_resolver  # noqa: F401
+    import app.services.product_slug  # noqa: F401
+    import app.services.seo  # noqa: F401
+    import app.utils.slugify  # noqa: F401
+
     saved = {name: sys.modules.get(name) for name in _MOCKED_MODULES}
     try:
         # Install mocks
@@ -66,7 +77,7 @@ def _load_isolated_runner():
         )
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        return mod, mod.ImportRunner, mod.MINIMUM_FEED_RATIO
+        return mod, mod.ImportRunner
     finally:
         # Restore every key we touched (or remove it if it was absent).
         for name in _MOCKED_MODULES:
@@ -90,7 +101,7 @@ def runner():
     The attribute is set on the freshly-created instance, scoped per
     test invocation, so it does not leak across tests.
     """
-    _mod, ImportRunner, _ = _load_isolated_runner()
+    _mod, ImportRunner = _load_isolated_runner()
     r = ImportRunner(
         supplier_id=1,
         supplier_code="test",
@@ -120,7 +131,8 @@ class TestFinalizeThreshold:
         updates = [s for s in sqls if "UPDATE" in s]
         assert len(updates) >= 1, f"Expected UPDATE, got: {sqls}"
 
-    def test_suspicious_drop_skips_update(self, runner):
+    def test_sharp_drop_still_runs_update(self, runner):
+        """A successful feed much smaller than the last one still clears absences."""
         conn = mkconn(100)
         runner._mod.psycopg2.connect.return_value = conn
         for i in range(20):
@@ -128,16 +140,24 @@ class TestFinalizeThreshold:
         runner.finalize()
         sqls = [str(c[0][0]) for c in conn.cursor().execute.call_args_list]
         updates = [s for s in sqls if "UPDATE" in s]
-        assert len(updates) == 0, f"Expected no UPDATE, got: {updates}"
-        assert any("Пропущено" in str(w) for w in runner.warnings)
+        assert len(updates) >= 1, f"Expected UPDATE, got: {sqls}"
+        assert "import_jobs" not in " ".join(sqls)
 
-    def test_empty_feed_skips(self, runner):
+    def test_empty_successful_feed_clears_supplier_stock(self, runner):
+        """A price list that finished empty is the source of truth."""
         conn = mkconn(100)
         runner._mod.psycopg2.connect.return_value = conn
         runner.finalize()
-        assert conn.cursor().execute.call_count == 0
+        sqls = [str(c[0][0]) for c in conn.cursor().execute.call_args_list]
+        updates = [s for s in sqls if "UPDATE" in s]
+        assert len(updates) >= 1
+        params = next(
+            c[0][1] for c in conn.cursor().execute.call_args_list
+            if "stock_status" in str(c[0][0])
+        )
+        assert params[1] == []
 
-    def test_first_import_allows_update(self, runner):
+    def test_first_import_clears_skus_absent_from_the_feed(self, runner):
         conn = mkconn(0)
         runner._mod.psycopg2.connect.return_value = conn
         for i in range(50):
@@ -172,8 +192,8 @@ class TestFinalizeThreshold:
         runner.finalize()
         sqls = [str(c[0][0]) for c in conn.cursor().execute.call_args_list]
         updates = [s for s in sqls if "UPDATE" in s]
-        # 49/100 = 0.49 < 0.5 → should skip
-        assert len(updates) == 0
+        # 49 vs a previous catalog of 100 is still a successful feed.
+        assert len(updates) >= 1
 
     def test_reappearance_not_hidden(self, runner):
         """SKU in new_skus is excluded from the UPDATE."""
@@ -187,16 +207,18 @@ class TestFinalizeThreshold:
         if update_sqls:
             assert "!= ALL" in update_sqls[0]
 
-    def test_supplier_id_in_count_query(self, runner):
+    def test_supplier_id_scopes_the_absence_update(self, runner):
+        """Absence sync is this supplier's SKUs. Previous job size is not read."""
         conn = mkconn(200)
         runner._mod.psycopg2.connect.return_value = conn
         for i in range(150):
             runner.new_skus.add(f"SKU-{i}")
         runner.finalize()
         sqls = [str(c[0][0]) for c in conn.cursor().execute.call_args_list]
-        count_sqls = [s for s in sqls if "SELECT count" in s]
-        assert len(count_sqls) >= 1
-        assert "supplier_id" in count_sqls[0]
+        assert not any("import_jobs" in s for s in sqls)
+        product_sql = next(s for s in sqls if "stock_status" in s)
+        assert "supplier_id" in product_sql
+        assert "count(*)" not in product_sql.lower()
 
     def test_manually_hidden_not_affected(self, runner):
         """Availability sync never touches status/is_visible/is_active."""
@@ -319,11 +341,13 @@ class TestCanonicalOutOfStockStateIsWritten:
     def test_never_deletes_and_never_touches_content_or_price(self, runner):
         """Test 4, 5, 6: attributes, price, categories, images untouched."""
         sql = self._update_sql(runner)
+        lowered = sql.lower()
+        assert lowered.strip().startswith("update products")
+        assert "update supplier_products" not in lowered
         for forbidden in ("DELETE", "product_attributes", "attribute_values",
                           "attribute_mappings", "supplier_attributes",
-                          "product_categories", "product_images",
-                          "supplier_products", "price"):
-            assert forbidden not in sql.lower(), \
+                          "product_categories", "product_images", "price"):
+            assert forbidden not in lowered, \
                 f"availability sync must not reference {forbidden}"
 
     def test_is_idempotent(self, runner):
@@ -401,15 +425,15 @@ class TestFailedOrPartialFeedDoesNotChangeAvailability:
         sqls = [str(c[0][0]) for c in conn.cursor().execute.call_args_list]
         assert [s for s in sqls if "SELECT count" in s] == []
 
-    def test_truncated_feed_skips(self, runner):
-        """A feed far below the published catalogue is refused."""
+    def test_much_smaller_successful_feed_still_clears(self, runner):
+        """10 SKUs after a 1000-SKU catalog is still a successful price list."""
         conn = mkconn(1000)
         runner._mod.psycopg2.connect.return_value = conn
         for i in range(10):
             runner.new_skus.add(f"SKU-{i}")
         runner.finalize(feed_complete=True)
         sqls = [str(c[0][0]) for c in conn.cursor().execute.call_args_list]
-        assert [s for s in sqls if "UPDATE" in s] == []
+        assert [s for s in sqls if "UPDATE" in s]
 
     def test_rollback_on_error(self, runner):
         """A failing UPDATE must not leave a half-applied availability change."""
@@ -573,24 +597,8 @@ class TestMissingProductSqlIntegration:
 
     @staticmethod
     def _availability_sql(seen_skus):
-        return (
-            """UPDATE products
-                  SET stock_qty = 0,
-                      stock_status = 'out_of_stock',
-                      is_active = TRUE,
-                      is_visible = TRUE,
-                      status = 'PUBLISHED',
-                      updated_at = NOW()
-                WHERE supplier_id = %s
-                  AND supplier_sku IS NOT NULL AND supplier_sku != ''
-                  AND supplier_sku != ALL(%s::text[])
-                  AND (stock_qty <> 0
-                       OR stock_status <> 'out_of_stock'
-                       OR NOT is_active
-                       OR NOT is_visible
-                       OR status <> 'PUBLISHED')""",
-            (5, list(seen_skus)),
-        )
+        from app.imports.import_runner import PRODUCT_ABSENCE_SQL
+        return PRODUCT_ABSENCE_SQL, (5, list(seen_skus))
 
     def _make_product(self, cur, supplier_sku, status, is_active, is_visible,
                       stock_qty, stock_status, price=45095):
@@ -620,7 +628,7 @@ class TestMissingProductSqlIntegration:
                                                                  db_cursor):
         """Test 2 + Test 11: the 130729 scenario."""
         cur = db_cursor
-        pid = self._make_product(cur, "65311", "HIDDEN", False, False, 0,
+        pid = self._make_product(cur, "INV-65311", "HIDDEN", False, False, 0,
                                  "in_stock")
 
         sql, params = self._availability_sql(["SOME-OTHER-SKU"])
@@ -706,10 +714,10 @@ class TestMissingProductSqlIntegration:
                        'PUBLISHED', true, true, NOW(), NOW())
                RETURNING id""", (str(mine),))
         other_id = cur.fetchone()["id"]
-        mine = self._make_product(cur, "65311", "HIDDEN", False, False, 0,
+        mine = self._make_product(cur, "INV-65311-B", "HIDDEN", False, False, 0,
                                   "in_stock")
 
-        # Only supplier 5 is synchronized; '65311' is absent from ITS feed.
+        # Only supplier 5 is synchronized; INV-65311-B is absent from its feed.
         sql, params = self._availability_sql(["SOMETHING-ELSE"])
         cur.execute(sql, params)
 
@@ -730,16 +738,15 @@ class TestMissingProductSqlIntegration:
         pid = self._make_product(cur, "WITH-ATTR", "HIDDEN", False, False, 0,
                                  "in_stock")
         cur.execute(
-            """INSERT INTO attributes (name, slug, is_filterable, sort_order,
-                                      is_global, created_at, updated_at)
-               VALUES ('Гарантія-X', 'guarantee-x', false, 0, true, NOW(),
-                       NOW())
+            """INSERT INTO attributes
+                   (name, slug, is_filterable, sort_order, created_at, updated_at)
+               VALUES ('Гарантія-X', 'inv-guarantee-x', false, 0, NOW(), NOW())
                ON CONFLICT (slug) DO NOTHING
                RETURNING id""")
         row = cur.fetchone()
         attr_id = row["id"] if row else None
         if attr_id is None:
-            cur.execute("SELECT id FROM attributes WHERE slug='guarantee-x'")
+            cur.execute("SELECT id FROM attributes WHERE slug='inv-guarantee-x'")
             attr_id = cur.fetchone()["id"]
         cur.execute(
             """INSERT INTO product_attributes
@@ -767,4 +774,278 @@ class TestMissingProductSqlIntegration:
 
         assert first == 1
         assert second == 0, "a repeat complete feed must not re-update rows"
+
+    def test_other_supplier_offer_keeps_product_in_stock(self, db_cursor):
+        """One supplier leaving the feed must not wipe another supplier's stock."""
+        from app.imports.import_runner import (
+            PRODUCT_ABSENCE_SQL,
+            SUPPLIER_OFFER_ABSENCE_SQL,
+        )
+
+        cur = db_cursor
+        pid = self._make_product(
+            cur, "SHARED", "PUBLISHED", True, True, 0, "in_stock",
+        )
+        cur.execute(
+            """INSERT INTO supplier_products
+                   (supplier_id, supplier_sku, product_id, last_stock,
+                    is_removed_from_feed, last_seen_at, created_at, updated_at)
+               VALUES (4, 'ERC-LIVE', %s, 1, FALSE, NOW(), NOW(), NOW())""",
+            (pid,),
+        )
+        cur.execute(
+            """INSERT INTO supplier_products
+                   (supplier_id, supplier_sku, product_id, last_stock,
+                    is_removed_from_feed, last_seen_at, created_at, updated_at)
+               VALUES (5, 'SHARED', %s, 1, FALSE,
+                       TIMESTAMP '2026-10-16 02:16:55', NOW(), NOW())""",
+            (pid,),
+        )
+        cur.execute(PRODUCT_ABSENCE_SQL, (5, ["STILL-IN-THE-FEED"]))
+        assert cur.rowcount == 0
+        cur.execute(SUPPLIER_OFFER_ABSENCE_SQL, (5, ["STILL-IN-THE-FEED"]))
+
+        cur.execute("SELECT stock_status, price FROM products WHERE id=%s", (pid,))
+        product = cur.fetchone()
+        assert product["stock_status"] == "in_stock"
+        assert product["price"] == 45095
+
+        cur.execute(
+            """SELECT is_removed_from_feed, last_seen_at
+                 FROM supplier_products
+                WHERE supplier_id=5 AND supplier_sku='SHARED'""")
+        absent = cur.fetchone()
+        assert absent["is_removed_from_feed"] is True
+        assert absent["last_seen_at"].year == 2026
+
+        cur.execute(
+            """SELECT is_removed_from_feed, last_stock
+                 FROM supplier_products
+                WHERE supplier_id=4 AND supplier_sku='ERC-LIVE'""")
+        other = cur.fetchone()
+        assert other["is_removed_from_feed"] is False
+        assert other["last_stock"] == 1
+
+
+SUPPLIER_CODES = (
+    "itlink", "dclink", "brain", "erc", "yugcontract", "royaltoys",
+)
+
+NUBIA_SKU = "DCL-Nubia Neo 3 GT 5G 12/256GB Yellow"
+
+
+def _updates(conn):
+    sqls = [str(c[0][0]) for c in conn.cursor().execute.call_args_list]
+    return sqls, [s for s in sqls if "UPDATE" in s.upper()]
+
+
+class TestAvailabilityInvariant:
+    """The shared rule: a confirmed-complete feed clears only that supplier's
+    absent SKUs, and an untrusted feed clears nothing."""
+
+    def _finish(self, runner, previous, skus, feed_complete=True):
+        conn = mkconn(previous)
+        runner._mod.psycopg2.connect.return_value = conn
+        runner.seen_feed_skus = set(skus)
+        runner.new_skus = set()
+        runner.finalize(feed_complete=feed_complete)
+        return conn, *_updates(conn)
+
+    def test_absent_sku_becomes_out_of_stock(self, runner):
+        conn, sqls, updates = self._finish(runner, 10, [f"KEEP-{i}" for i in range(9)])
+        product_sql = next(s for s in updates if "stock_status" in s)
+        assert "stock_status = 'out_of_stock'" in product_sql
+        assert "stock_qty = 0" in product_sql
+        params = next(
+            c[0][1] for c in conn.cursor().execute.call_args_list
+            if "stock_status" in str(c[0][0])
+        )
+        assert "WAS-IN-STOCK" not in set(params[1])
+        assert "import_jobs" not in " ".join(sqls)
+
+    def test_sku_present_in_feed_is_not_cleared(self, runner):
+        conn, sqls, updates = self._finish(runner, 10, ["KEEP-ME"] + [f"K-{i}" for i in range(8)])
+        params = next(
+            c[0][1] for c in conn.cursor().execute.call_args_list
+            if "stock_status" in str(c[0][0])
+        )
+        assert "KEEP-ME" in set(params[1])
+
+    def test_in_feed_availability_comes_from_supplier_flag_not_qty(self):
+        import inspect
+
+        from app.imports.dclink import _detect_in_stock
+        from app.imports.import_runner import ImportRunner as Real
+        from app.imports.import_runner import _upsert_supplier_snapshot
+
+        src = inspect.getsource(Real)
+        assert "stock_status = 'in_stock' if prod.in_stock else 'out_of_stock'" in src
+        assert "is_removed_from_feed=FALSE" in inspect.getsource(_upsert_supplier_snapshot)
+        assert _detect_in_stock([], {"67": "*"}) is True
+        assert _detect_in_stock([], {"67": ""}) is False
+        assert _detect_in_stock([], {}) is False
+
+    def test_repeated_absence_stays_out_of_stock(self, runner):
+        """The guard skips rows that are already the canonical out-of-stock state."""
+        _conn, _sqls, updates = self._finish(runner, 10, [f"KEEP-{i}" for i in range(9)])
+        flat = " ".join(next(s for s in updates if "stock_status = " in s).split())
+        assert "stock_status <> 'out_of_stock'" in flat
+        assert "DELETE" not in flat.upper()
+
+    def test_reappearing_sku_is_excluded(self, runner):
+        conn, _sqls, updates = self._finish(runner, 10, ["BACK-AGAIN"] + [f"K-{i}" for i in range(8)])
+        params = next(
+            c[0][1] for c in conn.cursor().execute.call_args_list
+            if "stock_status" in str(c[0][0])
+        )
+        assert "BACK-AGAIN" in set(params[1])
+
+    def test_failed_import_does_not_change_availability(self, runner):
+        _conn, _sqls, updates = self._finish(
+            runner, 10805, [f"K-{i}" for i in range(11254)], feed_complete=False,
+        )
+        assert updates == []
+
+    def test_partial_import_does_not_mass_clear(self, runner):
+        _conn, _sqls, updates = self._finish(
+            runner, 100, [f"K-{i}" for i in range(90)], feed_complete=False,
+        )
+        assert updates == []
+
+    def test_sharp_shrink_still_clears_absent_skus(self, runner):
+        """4000 after 10805 is a successful price list. Absences are cleared."""
+        conn, sqls, updates = self._finish(runner, 10805, [f"K-{i}" for i in range(4000)])
+        assert updates
+        assert not any("import_jobs" in s for s in sqls)
+        assert not any("Пропущено" in str(w) for w in runner.warnings)
+        params = next(
+            c[0][1] for c in conn.cursor().execute.call_args_list
+            if "stock_status" in str(c[0][0])
+        )
+        assert "MISSING-FROM-SMALL-FEED" not in set(params[1])
+
+    def test_modest_shrink_still_clears_absent_skus(self, runner):
+        conn, _sqls, updates = self._finish(runner, 100, [f"K-{i}" for i in range(80)])
+        assert updates
+        params = next(
+            c[0][1] for c in conn.cursor().execute.call_args_list
+            if "stock_status" in str(c[0][0])
+        )
+        assert "MISSING" not in set(params[1])
+
+    def test_no_previous_import_still_clears_absent_skus(self, runner):
+        _conn, _sqls, updates = self._finish(runner, 0, [f"K-{i}" for i in range(20)])
+        assert updates
+        assert runner.seen_feed_count == 20
+
+    def test_other_supplier_is_outside_the_update(self, runner):
+        runner.supplier_id = 2
+        conn, _sqls, updates = self._finish(runner, 10, [f"K-{i}" for i in range(9)])
+        for statement in updates:
+            params = next(
+                c[0][1] for c in conn.cursor().execute.call_args_list
+                if str(c[0][0]) == statement
+            )
+            assert params[0] == 2
+
+    def test_live_offer_from_another_supplier_is_preserved(self, runner):
+        _conn, _sqls, updates = self._finish(runner, 10, [f"K-{i}" for i in range(9)])
+        product_sql = " ".join(next(s for s in updates if "stock_status" in s).split())
+        assert "NOT EXISTS" in product_sql
+        assert "other_offer.supplier_id <> products.supplier_id" in product_sql
+        assert "other_offer.last_stock" in product_sql
+        offer_sql = next(s for s in updates if "UPDATE supplier_products" in s)
+        assert "is_removed_from_feed = TRUE" in offer_sql
+        assert "last_seen_at" not in offer_sql.lower()
+
+    def test_manual_flags_are_not_overwritten(self, runner):
+        _conn, sqls, _updates_sql = self._finish(runner, 10, [f"K-{i}" for i in range(9)])
+        joined = " ".join(sqls).lower()
+        for column in (
+            "name_manual", "description_manual", "price_manual",
+            "seo_title_manual", "short_description_manual",
+        ):
+            assert column not in joined
+        assert " price" not in joined
+        assert "delete " not in joined
+
+    def test_there_is_no_size_ratio_gate(self, runner):
+        runner.supplier_code = "dclink"
+        assert not hasattr(runner._mod, "MINIMUM_FEED_RATIO")
+        assert not hasattr(runner._mod, "SUPPLIER_FEED_RATIOS")
+        _conn, sqls, updates = self._finish(runner, 100, [f"K-{i}" for i in range(10)])
+        assert updates
+        assert not any("import_jobs" in s for s in sqls)
+
+    @pytest.mark.parametrize("code", SUPPLIER_CODES)
+    def test_each_supplier_clears_a_sku_missing_from_the_next_full_feed(self, runner, code):
+        runner.supplier_code = code
+        missing = f"WAS-IN-STOCK-{code}"
+        kept = [f"{code}-KEEP-{i}" for i in range(9)]
+        conn, _sqls, updates = self._finish(runner, 10, kept)
+        assert any("stock_status = 'out_of_stock'" in s for s in updates), code
+        assert any("is_removed_from_feed = TRUE" in s for s in updates), code
+        params = next(
+            c[0][1] for c in conn.cursor().execute.call_args_list
+            if "stock_status" in str(c[0][0])
+        )
+        assert missing not in set(params[1])
+
+    def test_dclink_nubia_incident_previous_feed_not_catalog(self, runner):
+        """Previous full feed 10805, current 11254. Catalog size is not the baseline.
+
+        The stuck phone and 79 other SKUs are absent from this complete feed,
+        so one absence UPDATE covers all of them.
+        """
+        runner.supplier_code = "dclink"
+        runner.supplier_id = 2
+        stuck = [NUBIA_SKU] + [f"DCL-STUCK-{i}" for i in range(79)]
+        feed = [f"DCL-FEED-{i}" for i in range(11254)]
+        assert len(stuck) == 80
+        assert NUBIA_SKU not in feed
+        conn, sqls, updates = self._finish(runner, 10805, feed)
+        assert updates
+        assert not any("import_jobs" in s for s in sqls)
+        params = next(
+            c[0][1] for c in conn.cursor().execute.call_args_list
+            if "stock_status" in str(c[0][0])
+        )
+        excluded = set(params[1])
+        assert params[0] == 2
+        for sku in stuck:
+            assert sku not in excluded
+        product_sql = next(s for s in updates if "stock_status" in s)
+        assert "LIMIT" not in product_sql.upper()
+        assert runner.seen_feed_count == 11254
+
+    def test_service_fails_an_incomplete_price_list_before_finalize(self):
+        import inspect
+
+        from app.imports.importer_service import run_full_import
+
+        src = inspect.getsource(run_full_import)
+        assert "feed_is_complete" in src
+        assert "отримано не повністю" in src
+        assert src.index("feed_is_complete") < src.index("runner.finalize")
+        assert "not runner.failed" in src
+        assert "price_failed == 0" in src
+
+    def test_stats_record_feed_size_without_a_ratio_gate(self):
+        from app.imports.import_stats import ImportStats
+
+        stats = ImportStats()
+
+        class Runner:
+            seen_feed_count = 11254
+            created = 1
+            updated = 1
+            processed = 11254
+            skipped = 0
+            failed = 0
+            warnings = []
+            errors = []
+
+        summary = stats.merge_runner_stats(Runner())
+        assert summary["seen_feed_count"] == 11254
+        assert "feed_authoritative" not in summary
 

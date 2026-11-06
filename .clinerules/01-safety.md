@@ -134,7 +134,14 @@ Never automatically:
 - run a full supplier import;
 - run a full production import;
 - perform bulk product updates/deletes;
-- delete products merely because they are absent from a supplier feed.
+- delete products merely because they are absent from a supplier feed;
+- mass-clear availability from a failed, partial, or untrusted import;
+- hand-edit stock to compensate for an import.
+
+A successful price import must mark that supplier's products that are absent
+from the new price list as `out_of_stock`, with no size threshold. A failed or
+unfinished import must not mass-clear availability, and must not be stored as
+success. The rule is the supplier-import skill. Do not delete those products.
 
 Prefer:
 

@@ -119,6 +119,25 @@ export function buildProductsApiUrl(apiBase: string, query: CatalogQuery, pageSi
   return url.toString();
 }
 
+/** Category filter facets — same brand/price/attribute params as the listing. */
+export function buildCategoryFiltersApiUrl(
+  apiBase: string,
+  categorySlug: string,
+  query: CatalogQuery,
+): string {
+  const url = new URL(
+    `/api/v1/categories/${encodeURIComponent(categorySlug)}/filters`,
+    apiBase,
+  );
+  if (query.brand) url.searchParams.set('brand', query.brand);
+  if (query.priceMin !== null) url.searchParams.set('price_min', String(query.priceMin));
+  if (query.priceMax !== null) url.searchParams.set('price_max', String(query.priceMax));
+  for (const a of query.attrs) {
+    url.searchParams.set(`f${a.attributeId}`, a.values.join(','));
+  }
+  return url.toString();
+}
+
 /** Flattens Next.js searchParams into a plain single-value record (for the sidebar). */
 export function rawParamsRecord(sp: RawParams): Record<string, string> {
   const out: Record<string, string> = {};
