@@ -149,9 +149,11 @@ class TestStateHelpers:
     def test_finish_catalog_run(self, test_settings, mock_cursor):
         from app.tasks import state
         conn, cur = mock_cursor
-        with patch("app.tasks.state._cur", return_value=(conn, cur)):
+        with patch("app.tasks.state._cur", return_value=(conn, cur)), \
+                patch("app.imports.job_health.cancel_queued_jobs_of_run") as close:
             state.finish_catalog_run(1, state.RUN_SUCCEEDED)
             cur.execute.assert_called()
+            close.assert_called_once_with(1)
 
     def test_append_run_log(self, test_settings, mock_cursor):
         from app.tasks import state

@@ -455,6 +455,15 @@ def finish_catalog_run(run_id: int, status: str,
         )
     finally:
         conn.close()
+    # The run will not dispatch anything else.  Jobs still sitting in QUEUED
+    # were waiting for a chord that has now ended (success, failure, or a
+    # lost worker) and must not block the next launch of that supplier.
+    try:
+        from app.imports.job_health import cancel_queued_jobs_of_run
+        cancel_queued_jobs_of_run(run_id)
+    except Exception:
+        logger.warning("Could not close queued jobs of catalog run %s", run_id,
+                       exc_info=True)
 
 
 def reconcile_catalog_sync_runs() -> int:
@@ -615,19 +624,20 @@ def export_public_base_url() -> Optional[str]:
 
 # ── import jobs bookkeeping ──────────────────────────────────────────────────
 
+class SupplierImportBusy(Exception):
+    """This supplier already has a QUEUED or RUNNING import job."""
+
+
 def create_import_job(supplier_id: int, import_type: str = "full",
                       triggered_by_user_id: Optional[int] = None) -> int:
-    conn, cur = _cur()
-    try:
-        cur.execute(
-            "INSERT INTO import_jobs (supplier_id, import_type, status,"
-            " triggered_by_user_id, created_at, updated_at)"
-            " VALUES (%s, %s, 'QUEUED', %s, NOW(), NOW()) RETURNING id",
-            (supplier_id, import_type, triggered_by_user_id),
-        )
-        return cur.fetchone()["id"]
-    finally:
-        conn.close()
+    from app.imports.job_health import try_claim_supplier_import
+
+    job_id = try_claim_supplier_import(
+        supplier_id, import_type, triggered_by_user_id,
+    )
+    if job_id is None:
+        raise SupplierImportBusy(supplier_id)
+    return job_id
 
 
 def reset_import_job_for_retry(job_id: int) -> None:

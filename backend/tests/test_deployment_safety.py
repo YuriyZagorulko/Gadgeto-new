@@ -126,7 +126,9 @@ class TestRecovery:
         cur = MagicMock()
         conn.cursor.return_value = cur
         cur.rowcount = 1
-        assert recovery.mark_run_interrupted(5, "test") is True
+        with patch("app.imports.job_health.cancel_queued_jobs_of_run") as close:
+            assert recovery.mark_run_interrupted(5, "test") is True
+            close.assert_called_once_with(5)
         mock_lock_cls.return_value.release.assert_called_once_with("tok")
 
 

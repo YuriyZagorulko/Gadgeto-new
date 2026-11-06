@@ -50,6 +50,14 @@ def mark_run_interrupted(
             state.clear_lock_token(run_id)
     if ok:
         state.append_run_log(run_id, "ERROR", f"Pipeline interrupted: {reason}")
+        try:
+            from app.imports.job_health import cancel_queued_jobs_of_run
+            cancel_queued_jobs_of_run(run_id)
+        except Exception:
+            logger.warning(
+                "Could not close queued jobs of interrupted run %s", run_id,
+                exc_info=True,
+            )
     return ok
 
 
@@ -97,6 +105,14 @@ def reconcile_stale_running_runs() -> int:
         state.append_run_log(
             row["id"], "ERROR", "Pipeline marked INTERRUPTED (heartbeat expired)",
         )
+        try:
+            from app.imports.job_health import cancel_queued_jobs_of_run
+            cancel_queued_jobs_of_run(row["id"])
+        except Exception:
+            logger.warning(
+                "Could not close queued jobs of interrupted run %s", row["id"],
+                exc_info=True,
+            )
     return len(rows)
 
 

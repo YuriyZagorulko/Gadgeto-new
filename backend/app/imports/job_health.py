@@ -73,6 +73,9 @@ def _stale_where() -> str:
     * no heartbeat / last activity for longer than the timeout.
 
     An old ``QUEUED`` row is never matched, no matter how old it is.
+    A QUEUED row whose parent catalog sync has already finished is not
+    "waiting": ``cancel_orphaned_queued_jobs`` closes it as CANCELLED.
+    That path is separate from this predicate and never writes STALE.
     """
     timeout_min = int(os.getenv("IMPORT_STALE_TIMEOUT_MIN", str(DEFAULT_STALE_TIMEOUT_MIN)))
     return (
@@ -84,14 +87,212 @@ def _stale_where() -> str:
     )
 
 
+# A standalone QUEUED job with no live sibling and no parent run is closed
+# only after this long.  Waiting behind a fresh RUNNING job (run-all,
+# concurrency=1) is not judged by this timeout.
+DEFAULT_ORPHAN_QUEUED_TIMEOUT_MIN = 180
+# run-all inserts every supplier job in one request.  Their created_at values
+# sit within seconds of each other; the window only has to cover that burst.
+SIBLING_BATCH_WINDOW_SEC = 600
+
+PARENT_RUN_CLOSED_MSG = (
+    "Завдання знято з черги: синхронізація каталогу вже завершена, "
+    "це завдання не буде виконане."
+)
+STANDALONE_ORPHAN_MSG = (
+    "Завдання знято з черги: виконавець не взяв його в роботу."
+)
+
+# Distinct from any other advisory lock in the project.  The second key is
+# the supplier id, so two suppliers never block each other.
+SUPPLIER_IMPORT_LOCK_CLASS = 881236
+
+
+def orphan_queued_timeout_minutes() -> int:
+    return int(os.getenv(
+        "IMPORT_ORPHAN_QUEUED_TIMEOUT_MIN",
+        str(DEFAULT_ORPHAN_QUEUED_TIMEOUT_MIN),
+    ))
+
+
+def _job_ids_in_progress(raw) -> list[int]:
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+    except (TypeError, ValueError):
+        return []
+    suppliers = data.get("suppliers") if isinstance(data, dict) else None
+    if not isinstance(suppliers, list):
+        return []
+    ids = []
+    for item in suppliers:
+        if not isinstance(item, dict) or item.get("job_id") is None:
+            continue
+        try:
+            ids.append(int(item["job_id"]))
+        except (TypeError, ValueError):
+            continue
+    return ids
+
+
+def _cancel_queued_ids(cur, job_ids: list[int], message: str) -> list[int]:
+    if not job_ids:
+        return []
+    cur.execute(
+        "UPDATE import_jobs SET status='CANCELLED', finished_at=NOW(),"
+        " updated_at=NOW(), error_details_json=%s"
+        " WHERE id = ANY(%s) AND status='QUEUED' AND started_at IS NULL"
+        " RETURNING id",
+        (json.dumps({"reason": message}, ensure_ascii=False), list(job_ids)),
+    )
+    cancelled = []
+    for row in cur.fetchall():
+        cancelled.append(row["id"] if isinstance(row, dict) else row[0])
+    return cancelled
+
+
+def cancel_orphaned_queued_jobs(cur) -> list[int]:
+    """Close QUEUED jobs that nothing will start.
+
+    A job listed in a still-RUNNING catalog sync stays queued: with one
+    worker it may wait behind another supplier of that same run.  A job
+    listed only in a finished, failed, skipped or interrupted run is
+    cancelled.  A standalone job is cancelled only when it is older than
+    the orphan timeout and no fresh RUNNING job was created in the same
+    burst (the run-all queue).
+    """
+    cur.execute(
+        "SELECT id, status, progress_json FROM catalog_sync_runs"
+    )
+    live_job_ids: set[int] = set()
+    terminal_job_ids: set[int] = set()
+    for run in cur.fetchall():
+        status = run[1] if not isinstance(run, dict) else run["status"]
+        raw = run[2] if not isinstance(run, dict) else run["progress_json"]
+        ids = _job_ids_in_progress(raw)
+        if status == "RUNNING":
+            live_job_ids.update(ids)
+        else:
+            terminal_job_ids.update(ids)
+
+    cur.execute(
+        "SELECT id, created_at,"
+        " created_at < NOW() - make_interval(mins => %s) AS is_old"
+        " FROM import_jobs"
+        " WHERE status='QUEUED' AND started_at IS NULL",
+        (orphan_queued_timeout_minutes(),),
+    )
+    queued = cur.fetchall()
+
+    timeout_sec = stale_timeout_seconds()
+    cur.execute(
+        "SELECT created_at FROM import_jobs"
+        " WHERE status='RUNNING' AND started_at IS NOT NULL"
+        " AND ("
+        " (heartbeat_at IS NOT NULL AND heartbeat_at > NOW() - make_interval(secs => %s))"
+        " OR (heartbeat_at IS NULL AND last_activity_at IS NOT NULL"
+        "     AND last_activity_at > NOW() - make_interval(secs => %s))"
+        " OR (heartbeat_at IS NULL AND last_activity_at IS NULL"
+        "     AND updated_at > NOW() - make_interval(secs => %s))"
+        " )",
+        (timeout_sec, timeout_sec, timeout_sec),
+    )
+    fresh_created = []
+    for row in cur.fetchall():
+        fresh_created.append(row[0] if not isinstance(row, dict) else row["created_at"])
+
+    def _aware(ts):
+        if ts is None:
+            return None
+        if getattr(ts, "tzinfo", None) is None:
+            from datetime import timezone
+            return ts.replace(tzinfo=timezone.utc)
+        return ts
+
+    def _field(row, index, name):
+        if isinstance(row, dict):
+            return row[name]
+        return row[index]
+
+    parent_closed = []
+    standalone = []
+    for row in queued:
+        job_id = _field(row, 0, "id")
+        created = _aware(_field(row, 1, "created_at"))
+        is_old = bool(_field(row, 2, "is_old"))
+        if job_id in live_job_ids:
+            continue
+        if job_id in terminal_job_ids:
+            parent_closed.append(job_id)
+            continue
+        if not is_old:
+            continue
+        waiting_on_sibling = False
+        for sibling_created in fresh_created:
+            sibling_created = _aware(sibling_created)
+            if sibling_created is None or created is None:
+                continue
+            if abs((created - sibling_created).total_seconds()) <= SIBLING_BATCH_WINDOW_SEC:
+                waiting_on_sibling = True
+                break
+        if not waiting_on_sibling:
+            standalone.append(job_id)
+
+    cancelled = []
+    for job_id, message in (
+        *[(jid, PARENT_RUN_CLOSED_MSG) for jid in _cancel_queued_ids(
+            cur, parent_closed, PARENT_RUN_CLOSED_MSG)],
+        *[(jid, STANDALONE_ORPHAN_MSG) for jid in _cancel_queued_ids(
+            cur, standalone, STANDALONE_ORPHAN_MSG)],
+    ):
+        try:
+            _append_log(cur.connection, job_id, "INFO", message)
+        except Exception:
+            pass
+        cancelled.append(job_id)
+    return cancelled
+
+
+def cancel_queued_jobs_of_run(run_id: int) -> list[int]:
+    """Cancel QUEUED jobs recorded on one catalog sync run.
+
+    Called when that run has just become terminal, including a lost Celery
+    chord that was marked INTERRUPTED.  A job the worker already started
+    (RUNNING) is left to the existing heartbeat reconciliation.
+    """
+    conn = psycopg2.connect(DB)
+    conn.autocommit = True
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT progress_json FROM catalog_sync_runs WHERE id=%s",
+            (run_id,),
+        )
+        row = cur.fetchone()
+        raw = None if not row else (row[0] if not isinstance(row, dict) else row["progress_json"])
+        cancelled = _cancel_queued_ids(
+            cur, _job_ids_in_progress(raw), PARENT_RUN_CLOSED_MSG,
+        )
+        cur.close()
+        for jid in cancelled:
+            try:
+                _append_log(conn, jid, "INFO", PARENT_RUN_CLOSED_MSG)
+            except Exception:
+                pass
+        return cancelled
+    finally:
+        conn.close()
+
+
 def reconcile_stale_jobs(reason: Optional[str] = None) -> list[int]:
-    """Mark RUNNING jobs whose heartbeat is stale as STALE.
+    """Mark dead RUNNING jobs as STALE and close QUEUED jobs nothing will start.
 
-    ``QUEUED`` jobs are never touched: waiting for the worker is not a failure
-    (see :func:`_stale_where`).
+    A QUEUED job that is still in line behind a live run is not a failure
+    (see :func:`_stale_where` and :func:`cancel_orphaned_queued_jobs`).
 
-    Returns the ids of affected jobs. Safe, idempotent, cheap (one UPDATE).
-    `reason` is stored in error_details_json (used on backend startup).
+    Returns the ids of jobs marked STALE.  Orphan cancellation is recorded
+    on those rows and in import_logs.
     """
     if reason is None:
         timeout_min = int(os.getenv("IMPORT_STALE_TIMEOUT_MIN", str(DEFAULT_STALE_TIMEOUT_MIN)))
@@ -100,6 +301,10 @@ def reconcile_stale_jobs(reason: Optional[str] = None) -> list[int]:
     conn.autocommit = True
     try:
         cur = conn.cursor()
+        try:
+            cancel_orphaned_queued_jobs(cur)
+        except Exception:
+            pass
         cur.execute(
             f"UPDATE import_jobs SET status='STALE', finished_at=NOW(), updated_at=NOW(), "
             f"error_details_json=%s WHERE {_stale_where()} RETURNING id",
@@ -115,6 +320,37 @@ def reconcile_stale_jobs(reason: Optional[str] = None) -> list[int]:
         return affected
     finally:
         conn.close()
+
+
+def try_claim_supplier_import(supplier_id: int, import_type: str,
+                              triggered_by_user_id: Optional[int] = None) -> Optional[int]:
+    """Insert one QUEUED job for this supplier, or return None if one is active.
+
+    The advisory lock and the existence check share one transaction, so two
+    concurrent requests cannot both insert.
+    """
+    from app.core.db_connect import transaction
+
+    with transaction() as (conn, cur):
+        cur.execute(
+            "SELECT pg_advisory_xact_lock(%s, %s)",
+            (SUPPLIER_IMPORT_LOCK_CLASS, int(supplier_id)),
+        )
+        cur.execute(
+            "SELECT id FROM import_jobs"
+            " WHERE supplier_id=%s AND status IN ('QUEUED','RUNNING')"
+            " LIMIT 1 FOR UPDATE",
+            (supplier_id,),
+        )
+        if cur.fetchone():
+            return None
+        cur.execute(
+            "INSERT INTO import_jobs (supplier_id, import_type, status,"
+            " triggered_by_user_id, created_at, updated_at)"
+            " VALUES (%s, %s, 'QUEUED', %s, NOW(), NOW()) RETURNING id",
+            (supplier_id, import_type, triggered_by_user_id),
+        )
+        return cur.fetchone()["id"]
 
 
 def refresh_heartbeat(job_id: int) -> None:

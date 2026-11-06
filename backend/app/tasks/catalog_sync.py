@@ -171,6 +171,7 @@ def _start_catalog_sync(trigger: str,
                 "reason": "previous catalog sync is still running"}
 
     run_id: Optional[int] = None
+    supplier_refs: list = []
     try:
         run_id, claim = try_claim_catalog_sync_run(
             trigger, triggered_by_user_id, token,
@@ -222,6 +223,20 @@ def _start_catalog_sync(trigger: str,
                 "suppliers": [s["code"] for s in suppliers]}
     except Exception as exc:
         if run_id:
+            # Persist whatever jobs were created so a failed startup or a
+            # lost chord does not leave them QUEUED.  finish_catalog_run
+            # then closes those rows.
+            if supplier_refs:
+                try:
+                    state.update_catalog_run_progress(
+                        run_id,
+                        {"phase": "import", "suppliers": supplier_refs, "exports": []},
+                    )
+                except Exception:
+                    logger.warning(
+                        "Could not record supplier jobs for failed run %s",
+                        run_id, exc_info=True,
+                    )
             state.finish_catalog_run(
                 run_id, state.RUN_FAILED,
                 {"error": str(exc), "phase": "startup"},

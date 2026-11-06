@@ -10,8 +10,11 @@ from typing import Any, Optional
 from app.api.admin.deps import require_admin
 from app.core.db_connect import admin_cursor
 from app.imports.registry import SUPPLIERS as SYSTEM_SUPPLIERS
-from app.imports.tasks import run_import
-from app.imports.job_health import reconcile_stale_jobs, request_cancellation
+from app.imports.job_health import (
+    reconcile_stale_jobs,
+    request_cancellation,
+    try_claim_supplier_import,
+)
 
 router = APIRouter()
 
@@ -179,6 +182,38 @@ class ImportRun(BaseModel):
     import_type: str = "full"
 
 
+def _claim_and_describe(supplier_code: str, import_type: str, user: dict):
+    """Reconcile dead jobs, then atomically claim one QUEUED row.
+
+    HTTP 409 is raised only when a QUEUED or RUNNING job remains after
+    reconciliation, i.e. something is actually going to execute it.
+    """
+    try:
+        reconcile_stale_jobs()
+    except Exception:
+        pass
+    conn, cur = admin_cursor()
+    try:
+        cur.execute(
+            "SELECT id, name FROM suppliers WHERE code=%s",
+            (supplier_code,),
+        )
+        supplier = cur.fetchone()
+    finally:
+        conn.close()
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Постачальника не знайдено")
+    job_id = try_claim_supplier_import(
+        supplier["id"], import_type, (user or {}).get("id"),
+    )
+    if job_id is None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Імпорт {supplier_code} вже виконується",
+        )
+    return supplier, job_id
+
+
 @router.post("/imports/run")
 async def run_import_job(
     data: ImportRun,
@@ -190,31 +225,15 @@ async def run_import_job(
         raise HTTPException(status_code=400, detail="Невірний тип імпорту")
     if data.supplier_code not in SYSTEM_SUPPLIERS:
         raise HTTPException(status_code=404, detail="Постачальника з таким кодом не знайдено")
-    conn, cur = admin_cursor()
-    try:
-        # Guard: no concurrent import for the same supplier
-        cur.execute(
-            "SELECT COUNT(*) AS c FROM import_jobs j"
-            " JOIN suppliers s ON s.id=j.supplier_id"
-            " WHERE s.code=%s AND j.status IN ('QUEUED','RUNNING')",
-            (data.supplier_code,),
-        )
-        if cur.fetchone()["c"]:
-            raise HTTPException(
-                status_code=409,
-                detail=f"Імпорт {data.supplier_code} вже виконується",
-            )
-        cur.execute("SELECT id, name FROM suppliers WHERE code = %s", (data.supplier_code,))
-        supplier = cur.fetchone()
-    finally:
-        conn.close()
-    if not supplier:
-        raise HTTPException(status_code=404, detail="Постачальника з таким кодом не знайдено")
+    supplier, job_id = _claim_and_describe(data.supplier_code, data.import_type, user)
 
     import asyncio
     loop = asyncio.get_event_loop()
-    loop.run_in_executor(None, run_import, data.supplier_code, data.import_type)
-    return {"ok": True, "detail": f"Імпорт '{data.import_type}' для {supplier['name']} запущено"}
+    loop.run_in_executor(
+        None, _run_tracked_import, job_id, data.supplier_code, data.import_type,
+    )
+    return {"ok": True, "job_id": job_id,
+            "detail": f"Імпорт '{data.import_type}' для {supplier['name']} запущено"}
 
 
 @router.post("/imports/start")
@@ -229,35 +248,7 @@ async def start_import(
     if data.supplier_code not in SYSTEM_SUPPLIERS:
         raise HTTPException(status_code=400, detail="Невірний постачальник")
 
-    conn, cur = admin_cursor()
-    try:
-        # Guard: no concurrent import for the same supplier
-        cur.execute(
-            "SELECT COUNT(*) AS c FROM import_jobs j"
-            " JOIN suppliers s ON s.id=j.supplier_id"
-            " WHERE s.code=%s AND j.status IN ('QUEUED','RUNNING')",
-            (data.supplier_code,),
-        )
-        if cur.fetchone()["c"]:
-            raise HTTPException(
-                status_code=409,
-                detail=f"Імпорт {data.supplier_code} вже виконується",
-            )
-
-        cur.execute("SELECT id FROM suppliers WHERE code=%s", (data.supplier_code,))
-        supplier = cur.fetchone()
-        if not supplier:
-            raise HTTPException(status_code=404, detail="Постачальника не знайдено")
-
-        cur.execute(
-            """INSERT INTO import_jobs (supplier_id, import_type, status,
-                                        triggered_by_user_id, created_at, updated_at)
-               VALUES (%s, %s, 'QUEUED', %s, NOW(), NOW()) RETURNING id""",
-            (supplier["id"], data.import_type, user.get("id")),
-        )
-        job_id = cur.fetchone()["id"]
-    finally:
-        conn.close()
+    supplier, job_id = _claim_and_describe(data.supplier_code, data.import_type, user)
 
     from app.imports.importer_service import run_full_import
 
@@ -524,6 +515,10 @@ async def run_all_imports(
     if not types:
         raise HTTPException(status_code=400, detail="Невірна глобальна дія")
 
+    try:
+        reconcile_stale_jobs()
+    except Exception:
+        pass
     conn, cur = admin_cursor()
     try:
         cur.execute("SELECT COUNT(*) AS c FROM import_jobs WHERE status IN ('QUEUED','RUNNING')")
