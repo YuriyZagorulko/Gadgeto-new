@@ -24,6 +24,10 @@ from app.imports.attribute_processor import (
 from app.imports.pricing_service import (
     calculate_price, calculate_old_price, find_markup_multiplier, get_usd_rate,
 )
+from app.imports.supplier_purchase_cost import (
+    draft_from_uah_feed_price,
+    draft_from_usd_feed_price,
+)
 from app.imports.import_stats import ImportStats as SharedImportStats
 from app.core.config import settings
 from app.services.seo import generate_product_seo
@@ -73,6 +77,22 @@ MAIN_STOCK_WAREHOUSE_IDS = frozenset({67})
 # numeric count. There is no per-warehouse quantity in the feed to sum or
 # pick from: availability is boolean and ``products.stock_qty`` stays 0.
 _STAR_PATTERN = re.compile(r'^\*+$')
+
+
+def _feed_amount(raw) -> Optional[float]:
+    """Parse a DC-Link price the same way ``_pick_price`` does.
+
+    Empty and non-numeric values stay missing. Zero and negative numbers
+    are returned as-is so the caller can refuse them.
+    """
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, str) and not raw.strip():
+        return None
+    try:
+        return float(raw)
+    except (ValueError, TypeError):
+        return None
 
 
 def _warehouse_id(raw) -> Optional[int]:
@@ -181,6 +201,7 @@ class NormalizedProduct:
     seo_title: str = ""
     seo_description: str = ""
     focus_keyphrase: str = ""
+    purchase_cost_draft: Any = field(default=None, repr=False)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -462,6 +483,21 @@ class DCLinkImporter:
             category_path=category_path,
         )
 
+    def _purchase_cost_draft(self, item: dict):
+        """Dealer price for supplier_products, separate from retail.
+
+        A positive ``price_uah`` wins. Otherwise a positive ``price`` is the
+        USD fallback. Missing, zero, and negative amounts produce no draft,
+        so a later import cannot replace a stored cost with an empty one.
+        """
+        price_uah = _feed_amount(item.get("price_uah") or item.get("PriceUAH"))
+        price_usd = _feed_amount(item.get("price") or item.get("Price"))
+        if price_uah is not None and price_uah > 0:
+            return draft_from_uah_feed_price(price_uah)
+        if price_usd is not None and price_usd > 0:
+            return draft_from_usd_feed_price(price_usd)
+        return None
+
     def parse_products(self, feed: list, dc_cat_map: dict):
         """Parse downloaded products, yielding NormalizedProduct one at a time.
 
@@ -520,6 +556,7 @@ class DCLinkImporter:
                 _internal_cat_id = None
 
             price = self._pick_price(item, category_path=category_path)
+            purchase_cost_draft = self._purchase_cost_draft(item)
             images = []
             full_image = item.get("full_image")
             if full_image:
@@ -577,6 +614,7 @@ class DCLinkImporter:
                 description=description,
                 short_description=brief,
                 price=price,
+                purchase_cost_draft=purchase_cost_draft,
                 category_path=category_path,
                 images=images,
                 in_stock=in_stock,
