@@ -9,6 +9,7 @@ from . import channels_google
 from . import automation, deployment, reviews, back_in_stock, notifications
 from . import analytics
 from . import orders_sync
+from . import search_analytics
 
 router = APIRouter(prefix="/admin")
 from . import product_editor
@@ -44,3 +45,4 @@ router.include_router(reviews.router, prefix="", tags=["admin-reviews"])
 router.include_router(back_in_stock.router, prefix="", tags=["admin-back-in-stock"])
 router.include_router(channels_prom.router, prefix="", tags=["admin-prom-channel"])
 router.include_router(channels_google.router, prefix="", tags=["admin-google-channel"])
+router.include_router(search_analytics.router, prefix="", tags=["admin-search"])

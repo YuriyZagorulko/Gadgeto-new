@@ -44,10 +44,17 @@ async function getCategoriesTree() {
   } catch { return []; }
 }
 
-/** Products endpoint (not /search) so q, price and attribute filters combine server-side. */
-async function getProducts(query: CatalogQuery) {
+/** Products endpoint (not /search) so q, price and attribute filters combine server-side.
+
+`searchSource` is set only for the request that opens the results of a
+committed search. Pagination and later filter changes omit it, so they do
+not record the same search again. Suggestion requests never come here. */
+async function getProducts(query: CatalogQuery, searchSource: string) {
   try {
-    const url = buildProductsApiUrl(API_BASE, query, PAGE_SIZE);
+    const url = new URL(buildProductsApiUrl(API_BASE, query, PAGE_SIZE));
+    if (searchSource && query.q && query.page === 1) {
+      url.searchParams.set('search_source', searchSource);
+    }
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return { items: [], total: 0, total_pages: 1 };
     return res.json();
@@ -91,8 +98,15 @@ export default async function SearchPage({
 
   const sp = await searchParams;
   const query = parseCatalogParams(sp);
+  const pageParams = rawParamsRecord(sp);
+  const searchSource = ['header', 'mobile', 'search_page'].includes(pageParams.src)
+    ? pageParams.src
+    : '';
+  // Keep src off the links this page renders. A filter, sort or page change
+  // must not send the same search to analytics a second time.
+  delete pageParams.src;
   const [products, filters, categories] = await Promise.all([
-    getProducts(query),
+    getProducts(query, searchSource),
     query.category ? getFilters(query.category, query) : Promise.resolve(null),
     getCategoriesTree(),
   ]);
@@ -100,7 +114,6 @@ export default async function SearchPage({
   const t = await getTranslations('search');
   const tProducts = await getTranslations('products');
   const basePath = '/search';
-  const pageParams = rawParamsRecord(sp);
   const listingContentKey = new URLSearchParams(pageParams).toString();
   const total = products.total ?? products.items?.length ?? 0;
   const totalPages = products.total_pages ?? Math.max(1, Math.ceil(total / PAGE_SIZE));

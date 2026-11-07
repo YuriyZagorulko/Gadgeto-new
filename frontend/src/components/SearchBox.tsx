@@ -28,6 +28,11 @@ interface SearchBoxProps {
   placeholder?: string;
   /** Whether to show the submit button next to the input. Default true. */
   showSubmitButton?: boolean;
+  /**
+   * Where the committed search started. Sent once with the results-page
+   * request. Typing suggestions never carry it.
+   */
+  source: 'header' | 'mobile' | 'search_page';
 }
 
 const MIN_QUERY_LENGTH = 2;
@@ -74,6 +79,7 @@ export default function SearchBox({
   inputClassName = 'input-field w-full text-sm',
   placeholder,
   showSubmitButton = true,
+  source,
 }: SearchBoxProps) {
   const t = useTranslations('search');
   const router = useRouter();
@@ -115,7 +121,7 @@ export default function SearchBox({
     saveHistory(q);
     refreshHistory();
     // Navigate using i18n router, with a hard-nav fallback
-    const url = `/search?q=${encodeURIComponent(q)}`;
+    const url = `/search?q=${encodeURIComponent(q)}&src=${encodeURIComponent(source)}`;
     startCatalogNavigation();
     try {
       router.push(url);

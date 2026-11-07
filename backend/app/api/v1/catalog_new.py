@@ -1,5 +1,6 @@
 """Production catalog API with PostgreSQL search and filters."""
 import json
+import logging
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
@@ -14,6 +15,27 @@ from app.services.category_counts import (
 )
 from app.services.category_indexability import indexability_fields
 from app.services.product_url_alias import resolve_product_alias
+from app.search.analytics import record_search_event
+
+logger = logging.getLogger(__name__)
+
+
+def _record_executed_search(q, page, search_source) -> None:
+    """Record one committed search. Never affects the product response.
+
+    Suggestions (``GET /search``) do not call this. Pagination (``page`` > 1)
+    and a listing without ``search_source`` do not either, so opening the
+    results of a search that was already recorded, or browsing the catalog,
+    does not create a second event. A failed insert is logged and ignored.
+    """
+    if page != 1 or not isinstance(search_source, str) or not search_source:
+        return
+    if not isinstance(q, str) or not q.strip():
+        return
+    try:
+        record_search_event(q, search_source)
+    except Exception:
+        logger.warning("search analytics write failed", exc_info=True)
 
 # Canonical storefront availability predicate.
 #
@@ -501,6 +523,7 @@ def list_products(
     q: Optional[str] = Query(None, max_length=100),
     in_stock: Optional[bool] = None,
     sort: Optional[str] = None,
+    search_source: Optional[str] = None,
     cur=Depends(get_cursor_dep),
 ):
     """List products with filtering.
@@ -580,6 +603,7 @@ def list_products(
             params.append(c["id"])
         else:
             cur.connection.close()
+            _record_executed_search(q, page, search_source)
             return {"items": [], "total": 0, "page": page, "page_size": page_size, "total_pages": 0}
     
     if brand:
@@ -675,7 +699,8 @@ def list_products(
     items = cur.fetchall()
     
     cur.connection.close()
-    
+    _record_executed_search(q, page, search_source)
+
     return {
         "items": [{
             "id": i["id"],
@@ -830,7 +855,9 @@ def search_products(
     all unavailable returns an empty page instead of falling back to them.
 
     Browsing (``GET /api/v1/products`` without ``q``) is unaffected and still
-    lists out-of-stock products.
+    lists out-of-stock products. This endpoint is the type-ahead: it does not
+    record search analytics. A committed search is recorded only by
+    ``GET /products`` when the results page sends ``search_source``.
     """
     offset = (page - 1) * page_size
 

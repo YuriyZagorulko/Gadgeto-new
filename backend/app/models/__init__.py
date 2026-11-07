@@ -53,6 +53,7 @@ from app.models.channel_mapping import (
 from app.models.rozetka_pricing import RozetkaPricingImport, RozetkaCategoryPricingRule
 from app.models.prom_pricing import PromPricingImport, PromCategoryPricingRule
 from app.models.catalog_sync import CatalogSyncRun, CatalogSyncLog
+from app.models.search_event import SearchEvent
 
 __all__ = [
     "Base", "User", "UserRole", "UserStatus", "UserSession",
@@ -77,4 +78,5 @@ __all__ = [
     "RozetkaPricingImport", "RozetkaCategoryPricingRule",
     "PromPricingImport", "PromCategoryPricingRule",
     "CatalogSyncRun", "CatalogSyncLog",
+    "SearchEvent",
 ]

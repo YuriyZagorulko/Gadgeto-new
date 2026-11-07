@@ -87,6 +87,7 @@ export default function Header() {
               formClassName="flex items-center flex-1"
               inputClassName="input-field w-full text-sm"
               placeholder={t('searchPlaceholder')}
+              source={pathname === '/search' ? 'search_page' : 'header'}
             />
             <div className="flex items-center gap-3 sm:gap-4">
               {authLoading ? null : user ? (
@@ -137,6 +138,7 @@ export default function Header() {
                 inputClassName="input-field flex-1 text-sm"
                 placeholder={t('searchPlaceholderMobile')}
                 showSubmitButton={false}
+                source="mobile"
               />
             </div>
           )}

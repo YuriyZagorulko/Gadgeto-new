@@ -32,6 +32,7 @@ const navItems: NavItem[] = [
     ],
   },
   { href: '/products', label: 'Товари', icon: '📦' },
+  { href: '/search', label: 'Пошук', icon: '🔍' },
   { href: '/media', label: 'Медіа', icon: '🖼️' },
   {
     label: 'Контент магазину',
