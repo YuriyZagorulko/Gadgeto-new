@@ -190,6 +190,8 @@ def _patch_state(monkeypatch, run: dict):
                         MagicMock(side_effect=lambda run_id: dict(run)))
     monkeypatch.setattr(state, "finish_catalog_run", finish)
     monkeypatch.setattr(state, "append_run_log", MagicMock())
+    monkeypatch.setattr(state, "merge_supplier_import_progress", MagicMock())
+    monkeypatch.setattr(state, "merge_catalog_run_progress", MagicMock())
 
 
 class TestAfterSupplierImportsNotification:
@@ -210,10 +212,10 @@ class TestAfterSupplierImportsNotification:
         ]
         out = after_supplier_imports(results, 10)
 
-        assert out["status"] == "FAILED"
+        assert out["status"] == state.RUN_PARTIAL
         notify.assert_called_once()
         kwargs = notify.call_args.kwargs
-        assert kwargs["status"] == state.RUN_FAILED
+        assert kwargs["status"] == state.RUN_PARTIAL
         assert kwargs["trigger"] == "scheduler"
         assert kwargs["failures"] == [
             {"source": "supplier", "name": "itlink", "status": "FAILED",

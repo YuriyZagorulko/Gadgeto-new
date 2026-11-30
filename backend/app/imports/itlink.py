@@ -23,6 +23,11 @@ from app.core.config import settings
 from app.services.seo import generate_product_seo
 
 # Core product fields that must NEVER be overwritten by supplier attributes
+# IT-Link YML exposes two dealer prices per offer: ``<price>`` (lower, retail
+# base) and ``<rrp>`` (second figure).  Purchase cost uses the higher of the two
+# when both are present and valid.
+ITLINK_PURCHASE_PRICE_TAGS = ("price", "rrp")
+
 PROTECTED_CORE_FIELDS = frozenset({
     "name", "sku", "supplier_sku", "slug", "brand", "brand_id",
     "price", "old_price", "sale_price", "cost", "purchase_cost",
@@ -123,6 +128,31 @@ class ITLinkImporter:
         except (ValueError, TypeError):
             return 0.0
 
+    def _positive_uah(self, raw: Optional[str]) -> Optional[float]:
+        if raw is None:
+            return None
+        text = str(raw).strip()
+        if not text or text == "0":
+            return None
+        amount = self._safe_price(text)
+        return amount if amount > 0 else None
+
+    def _itlink_purchase_uah(self, offer) -> Optional[float]:
+        """Higher of ``<price>`` and ``<rrp>`` when both are valid; else None."""
+        amounts: List[float] = []
+        for tag in ITLINK_PURCHASE_PRICE_TAGS:
+            amount = self._positive_uah(offer.findtext(tag))
+            if amount is not None:
+                amounts.append(amount)
+        if len(amounts) < 2:
+            return None
+        return max(amounts)
+
+    def _purchase_price_uah_for_draft(self, offer) -> Optional[float]:
+        if self.SUPPLIER_CODE == "itlink":
+            return self._itlink_purchase_uah(offer)
+        return self._positive_uah(offer.findtext("price"))
+
     def parse_feed(self, xml_path: str) -> ET.ElementTree:
         if not os.path.exists(xml_path):
             raise FileNotFoundError(f"Каталог IT-Link не знайдено: {xml_path}")
@@ -157,7 +187,10 @@ class ITLinkImporter:
 
             name = offer.findtext("name", "") or ""
             vendor = offer.findtext("vendor", "") or ""
-            picture = offer.findtext("picture", "") or ""
+            # Extract ALL picture elements - IT-Link YML feeds may contain
+            # multiple <picture> URLs (e.g., 7 images for a product).
+            pictures = offer.findall(".//picture")
+            picture_urls = [p.text or "" for p in pictures]
             available = (
                 offer.get("available")
                 or offer.findtext("available", "")
@@ -276,7 +309,7 @@ class ITLinkImporter:
                 price=price,
                 old_price=old_price,
                 category_path=category_path,
-                images=[picture] if picture else [],
+                images=picture_urls if any(picture_urls) else [],
                 brand=vendor,
                 in_stock=in_stock,
                 stock_qty=stock_qty,
@@ -285,9 +318,15 @@ class ITLinkImporter:
                 seo_title=seo.get("seo_title", ""),
                 seo_description=seo.get("meta_description", ""),
                 focus_keyphrase=seo.get("focus_keyphrase", ""),
-                purchase_cost_draft=draft_from_uah_feed_price(price_uah),
+                purchase_cost_draft=self._build_purchase_cost_draft(offer),
             )
             yield product
+
+    def _build_purchase_cost_draft(self, offer):
+        purchase_uah = self._purchase_price_uah_for_draft(offer)
+        if purchase_uah is None:
+            return draft_from_uah_feed_price(0)
+        return draft_from_uah_feed_price(purchase_uah)
 
     def sync_dictionaries(self, import_type: str = "full") -> dict:
         """Download supplier data and synchronize supplier dictionary tables.

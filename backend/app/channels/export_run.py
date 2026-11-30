@@ -1911,7 +1911,8 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
              json.dumps(final_progress, ensure_ascii=False),
              progress["current_operation"], run_id),
         )
-        return {"success": True, "run_id": run_id, "status": final_status}
+        return {"success": True, "run_id": run_id, "status": final_status,
+                "processed": progress.get("processed")}
     except Exception as exc:
         tb_str = traceback.format_exception(type(exc), exc, exc.__traceback__)
         exc_type = type(exc).__name__
@@ -1951,7 +1952,8 @@ def run_export(channel_id: int, channel_code: str, run_id: int,
             pass
         logger.exception("Export run %s failed fatally", run_id)
         return {"success": False, "status": "FAILED", "error": exc_msg,
-                "error_type": exc_type, "error_details": progress["error_details"]}
+                "error_type": exc_type, "error_details": progress["error_details"],
+                "processed": progress.get("processed")}
     finally:
         # Release session-level advisory lock for this channel.
         # If this thread was killed, PostgreSQL's TCP keepalive (~60 s via

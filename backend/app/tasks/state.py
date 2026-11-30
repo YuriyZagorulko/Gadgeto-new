@@ -385,6 +385,65 @@ def merge_channel_export_progress(
         conn.close()
 
 
+def merge_supplier_import_progress(
+    run_id: int, supplier_code: str, patch: dict,
+) -> bool:
+    """Merge one supplier's import fields into ``progress_json.suppliers``.
+
+    Parallel import tasks each update their own item under ``FOR UPDATE``.
+    A sibling failure must not overwrite another supplier's record.
+    """
+    if not run_id or not supplier_code:
+        return False
+    conn = psycopg2.connect(DB)
+    try:
+        conn.autocommit = False
+        cur = conn.cursor(cursor_factory=_REAL_DICT)
+        cur.execute(
+            "SELECT progress_json FROM catalog_sync_runs WHERE id = %s FOR UPDATE",
+            (run_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            conn.rollback()
+            return False
+        progress: dict = {}
+        if row["progress_json"]:
+            try:
+                parsed = json.loads(row["progress_json"])
+                if isinstance(parsed, dict):
+                    progress = parsed
+            except (ValueError, TypeError):
+                progress = {}
+        suppliers = progress.get("suppliers")
+        if not isinstance(suppliers, list):
+            suppliers = []
+        found = False
+        for item in suppliers:
+            if isinstance(item, dict) and item.get("code") == supplier_code:
+                item.update(patch)
+                found = True
+                break
+        if not found:
+            suppliers.append({"code": supplier_code, **patch})
+        progress["suppliers"] = suppliers
+        cur.execute(
+            "UPDATE catalog_sync_runs SET progress_json = %s, updated_at = NOW()"
+            " WHERE id = %s",
+            (json.dumps(progress, ensure_ascii=False), run_id),
+        )
+        conn.commit()
+        return True
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
+    finally:
+        conn.close()
+
+
 def merge_catalog_run_progress(run_id: int, patch: dict) -> bool:
     """Merge `patch` into progress_json under a row lock (few concurrent
     writers — one per parallel export task)."""

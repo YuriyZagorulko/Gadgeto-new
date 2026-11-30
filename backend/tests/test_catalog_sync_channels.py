@@ -29,6 +29,7 @@ def _patch_orchestrator(monkeypatch, run, channels=None):
     monkeypatch.setattr(state, "append_run_log", MagicMock())
     monkeypatch.setattr(state, "update_catalog_run_progress", MagicMock())
     monkeypatch.setattr(state, "merge_catalog_run_progress", MagicMock())
+    monkeypatch.setattr(state, "merge_supplier_import_progress", MagicMock())
     monkeypatch.setattr(state, "touch_catalog_run", MagicMock())
     monkeypatch.setattr("app.tasks.catalog_sync._release_run_lock", MagicMock())
     monkeypatch.setattr("app.tasks.catalog_sync._notify_failure", MagicMock())
@@ -67,7 +68,7 @@ def test_export_phase_includes_all_three_channels(monkeypatch):
     assert out["channels"] == ["rozetka", "prom", "google"]
     assert captured["run_id"] == 21
     assert len(captured["sigs"]) == 3
-    progress = state.update_catalog_run_progress.call_args[0][1]
+    progress = state.merge_catalog_run_progress.call_args[0][1]
     assert progress["phase"] == "export"
     assert [e["channel"] for e in progress["exports"]] == [
         "rozetka", "prom", "google",

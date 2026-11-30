@@ -65,33 +65,49 @@ def _supplier_summary(run: dict) -> list[dict]:
     out = []
     for s in suppliers:
         job_id = s.get("job_id")
-        stats = {}
+        item = {
+            "code": s.get("code"),
+            "name": s.get("name"),
+            "job_id": job_id,
+            "status": s.get("status"),
+            "error": s.get("error"),
+            "started_at": s.get("started_at"),
+            "finished_at": s.get("finished_at"),
+            "processed": s.get("processed"),
+        }
         if job_id:
             conn2, cur2 = admin_cursor()
             try:
                 cur2.execute(
-                    "SELECT status, stats_json, error_details_json"
+                    "SELECT status, stats_json, error_details_json,"
+                    " started_at, finished_at, processed_count"
                     " FROM import_jobs WHERE id = %s", (job_id,)
                 )
                 row = cur2.fetchone()
                 if row:
-                    stats["status"] = row["status"]
+                    item["status"] = row["status"]
+                    if row["started_at"] is not None:
+                        item["started_at"] = row["started_at"]
+                    if row["finished_at"] is not None:
+                        item["finished_at"] = row["finished_at"]
+                    if row["processed_count"] is not None:
+                        item["processed"] = row["processed_count"]
                     try:
-                        stats["stats"] = json.loads(row["stats_json"]) if row["stats_json"] else {}
+                        item["stats"] = json.loads(row["stats_json"]) if row["stats_json"] else {}
                     except (json.JSONDecodeError, TypeError):
-                        stats["stats"] = {}
+                        item["stats"] = {}
                     try:
-                        stats["error"] = json.loads(row["error_details_json"]) if row["error_details_json"] else None
+                        parsed_error = (
+                            json.loads(row["error_details_json"])
+                            if row["error_details_json"] else None
+                        )
                     except (json.JSONDecodeError, TypeError):
-                        stats["error"] = None
+                        parsed_error = None
+                    if parsed_error is not None:
+                        item["error"] = parsed_error
             finally:
                 conn2.close()
-        out.append({
-            "code": s.get("code"),
-            "name": s.get("name"),
-            "job_id": job_id,
-            **stats,
-        })
+        out.append(item)
     return out
 
 

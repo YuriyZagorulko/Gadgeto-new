@@ -206,6 +206,7 @@ def _execute_feed_export(channel_code: str, run_id: int) -> dict:
             "channel": channel_code,
             "status": status,
             "products": exported,
+            "processed": exported,
             "feed_path": feed.get("path"),
             "feed_url": feed_url,
             "stats": stats,
@@ -240,6 +241,42 @@ def _execute_feed_export(channel_code: str, run_id: int) -> dict:
 
 def _execute_channel_export(channel_code: str, run_id: int,
                             triggered_by_user_id: int = 0) -> dict:
+    """One channel. An unexpected error is a FAILED result, not a raise.
+
+    A raise would fail the Celery chord: the callback would not record the
+    other channels, and a redelivered header must not be the reason a
+    channel that already succeeded runs again. Callers keep going.
+    """
+    try:
+        return _execute_channel_export_inner(
+            channel_code, run_id, triggered_by_user_id,
+        )
+    except Exception as exc:
+        logger.exception("Channel export failed for %s", channel_code)
+        started_at = _utc_now_iso()
+        finished_at = _utc_now_iso()
+        error = f"{type(exc).__name__}: {exc}"
+        result = {
+            "channel": channel_code, "status": "FAILED", "error": error,
+            "started_at": started_at, "finished_at": finished_at,
+        }
+        _mark_export(run_id, channel_code, **{k: v for k, v in result.items()
+                                              if k != "channel"})
+        if run_id:
+            try:
+                state.append_run_log(
+                    run_id, "ERROR", f"{channel_code} export failed: {error}",
+                )
+            except Exception:
+                logger.warning(
+                    "Could not log export failure for %s", channel_code,
+                    exc_info=True,
+                )
+        return result
+
+
+def _execute_channel_export_inner(channel_code: str, run_id: int,
+                                  triggered_by_user_id: int = 0) -> dict:
     from app.deploy.pipeline_guard import assert_pipeline_run_active
 
     started_at = _utc_now_iso()
@@ -356,6 +393,7 @@ def _execute_channel_export(channel_code: str, run_id: int,
         state.touch_catalog_run(run_id)
         result = {"channel": channel_code, "status": status,
                   "run_id": export_run_id, "error": outcome.get("error"),
+                  "processed": outcome.get("processed"),
                   "started_at": started_at, "finished_at": _utc_now_iso()}
         _mark_export(run_id, channel_code, **{k: v for k, v in result.items()
                                               if k != "channel"})
