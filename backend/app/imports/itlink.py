@@ -23,9 +23,10 @@ from app.core.config import settings
 from app.services.seo import generate_product_seo
 
 # Core product fields that must NEVER be overwritten by supplier attributes
-# IT-Link YML exposes two dealer prices per offer: ``<price>`` (lower, retail
-# base) and ``<rrp>`` (second figure).  Purchase cost uses the higher of the two
-# when both are present and valid.
+# IT-Link YML exposes two price figures per offer: ``<price>`` (lower) and
+# ``<rrp>`` (the actual supplier cost).  IT-Link has no discounts — both are
+# supplier prices and the correct purchase cost is the higher of the two when
+# both are valid, or the single valid amount.
 ITLINK_PURCHASE_PRICE_TAGS = ("price", "rrp")
 
 PROTECTED_CORE_FIELDS = frozenset({
@@ -138,7 +139,12 @@ class ITLinkImporter:
         return amount if amount > 0 else None
 
     def _itlink_purchase_uah(self, offer) -> Optional[float]:
-        """Higher of ``<price>`` and ``<rrp>`` when both are valid; else None."""
+        """Higher of ``<price>`` and ``<rrp>`` when both are valid; else None.
+
+        Kept for backward compatibility (used by the feed-sample test).
+        New code should use ``_itlink_base_purchase_uah`` which also accepts
+        a single valid price tag.
+        """
         amounts: List[float] = []
         for tag in ITLINK_PURCHASE_PRICE_TAGS:
             amount = self._positive_uah(offer.findtext(tag))
@@ -148,9 +154,30 @@ class ITLinkImporter:
             return None
         return max(amounts)
 
+    def _itlink_base_purchase_uah(self, offer) -> Optional[float]:
+        """Real IT-Link purchase price.
+
+        IT-Link publishes two figures per offer: ``<price>`` (lower) and
+        ``<rrp>`` (the actual supplier cost).  IT-Link has no discounts or
+        promotional prices — both are supplier prices and the correct
+        purchase cost is the higher of the two when both are valid, or the
+        single valid amount when only one tag is present.
+
+        Returns the base UAH price to use for both retail calculation and
+        supplier purchase cost draft, or None when no valid price exists.
+        """
+        amounts: List[float] = []
+        for tag in ITLINK_PURCHASE_PRICE_TAGS:
+            amount = self._positive_uah(offer.findtext(tag))
+            if amount is not None:
+                amounts.append(amount)
+        if not amounts:
+            return None
+        return max(amounts)
+
     def _purchase_price_uah_for_draft(self, offer) -> Optional[float]:
         if self.SUPPLIER_CODE == "itlink":
-            return self._itlink_purchase_uah(offer)
+            return self._itlink_base_purchase_uah(offer)
         return self._positive_uah(offer.findtext("price"))
 
     def parse_feed(self, xml_path: str) -> ET.ElementTree:
@@ -232,27 +259,21 @@ class ITLinkImporter:
             except Exception:
                 _internal_cat_id = None
 
-            price_uah = self._safe_price(offer.findtext("price", "0") or "0")
-            rrp_uah_str = offer.findtext("rrp", "0") or "0"
+            # IT-Link has no discounts or promotional prices.  The real
+            # supplier purchase cost is the higher of <price> and <rrp> when
+            # both are valid, or the single valid amount.  This same value is
+            # used as the base for retail price calculation — no old_price /
+            # discount is ever derived from the two tags.
+            base_purchase_uah = self._itlink_base_purchase_uah(offer)
+            price_uah = base_purchase_uah if base_purchase_uah is not None else 0.0
 
             price = calculate_price(
                 price_uah=price_uah,
                 supplier_code=self.SUPPLIER_CODE,
                 category_path=category_path,
             )
-            if rrp_uah_str != "0":
-                rrp_uah = self._safe_price(rrp_uah_str)
-                multiplier = find_markup_multiplier(
-                    base_price_uah=price_uah,
-                    supplier_code=self.SUPPLIER_CODE,
-                    category_path=category_path,
-                )
-                old_price = calculate_old_price(
-                    source_old_price_uah=rrp_uah,
-                    markup=multiplier,
-                )
-            else:
-                old_price = None
+            # IT-Link: no discounts → old_price is always None.
+            old_price = None
 
             stock_qty = 0
             stock_raw = (offer.findtext("stock_quantity") or "").strip()

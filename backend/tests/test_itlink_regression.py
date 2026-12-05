@@ -260,3 +260,200 @@ def test_missing_available_is_not_treated_as_in_stock(monkeypatch):
 
     assert len(products) == 1
     assert products[0].in_stock is False
+
+
+# ── IT-Link price regression tests (BYL-2218TU scenario) ────────────────────
+
+
+def _price_offer_xml(
+    offer_id,
+    vendor_code,
+    *,
+    price,
+    rrp,
+    available_attr="true",
+):
+    return f"""\
+      <offer id="{offer_id}" available="{available_attr}">
+        <vendorCode>{vendor_code}</vendorCode>
+        <name>Test product {offer_id}</name>
+        <vendor>Test Brand</vendor>
+        <price>{price}</price>
+        <rrp>{rrp}</rrp>
+        <currencyId>UAH</currencyId>
+        <categoryId>category-1</categoryId>
+      </offer>
+    """
+
+
+def test_byl_2218tu_uses_higher_price_as_purchase_cost(monkeypatch):
+    """BYL-2218TU: <price>=279.96, <rrp>=355.00 → purchase cost = 355.00,
+    not the lower 279.96."""
+    products = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("byl-1", "BYL-2218TU", price="279.96", rrp="355.00"),
+    )
+    assert len(products) == 1
+    product = products[0]
+    # The NormalizedProduct.price is the calculated retail price (mocked to 100
+    # in _parse_itlink_products), but purchase_cost_draft carries the source UAH.
+    draft = product.purchase_cost_draft
+    assert draft.source_purchase_amount is not None
+    assert float(draft.source_purchase_amount) == 355.00
+
+
+def test_itlink_no_old_price_from_price_rrp_difference(monkeypatch):
+    """The difference between <price> and <rrp> must NOT create old_price /
+    discount for IT-Link."""
+    products = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("nodisc", "SKU-NODISC", price="279.96", rrp="355.00"),
+    )
+    assert len(products) == 1
+    # _parse_itlink_products monkeypatches calculate_old_price to return None,
+    # but we verify the importer passes old_price=None explicitly.
+    assert products[0].old_price is None
+
+
+def test_itlink_repeat_import_preserves_correct_purchase_price(monkeypatch):
+    """Repeated import of the same offer must keep the higher price, not
+    drift down to the lower <price> tag."""
+    products_first = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("repeat-1", "SKU-REPEAT", price="279.96", rrp="355.00"),
+    )
+    products_second = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("repeat-2", "SKU-REPEAT", price="279.96", rrp="355.00"),
+    )
+    assert len(products_first) == 1
+    assert len(products_second) == 1
+    assert (
+        products_first[0].purchase_cost_draft.source_purchase_amount
+        == products_second[0].purchase_cost_draft.source_purchase_amount
+    )
+    assert float(products_first[0].purchase_cost_draft.source_purchase_amount) == 355.00
+
+
+def test_itlink_invalid_price_does_not_zero_valid_price(monkeypatch):
+    """If <price> is invalid but <rrp> is valid, use <rrp> — do not zero out."""
+    products = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("inv", "SKU-INV", price="not-a-price", rrp="355.00"),
+    )
+    assert len(products) == 1
+    draft = products[0].purchase_cost_draft
+    assert draft.source_purchase_amount is not None
+    assert float(draft.source_purchase_amount) == 355.00
+
+
+def test_itlink_only_price_tag_used_when_rrp_missing(monkeypatch):
+    """When only <price> is present (no valid <rrp>), use it as the base."""
+    offer = _price_offer_xml("onlyp", "SKU-ONLYP", price="150.00", rrp="0")
+    products = _parse_itlink_products(monkeypatch, offer)
+    assert len(products) == 1
+    draft = products[0].purchase_cost_draft
+    assert draft.source_purchase_amount is not None
+    assert float(draft.source_purchase_amount) == 150.00
+
+
+def test_itlink_only_rrp_tag_used_when_price_missing(monkeypatch):
+    """When only <rrp> is present (no valid <price>), use it as the base."""
+    offer = f"""\
+      <offer id="onlyr" available="true">
+        <vendorCode>SKU-ONLYR</vendorCode>
+        <name>Test</name>
+        <vendor>Brand</vendor>
+        <price>0</price>
+        <rrp>420.00</rrp>
+        <currencyId>UAH</currencyId>
+        <categoryId>category-1</categoryId>
+      </offer>
+    """
+    products = _parse_itlink_products(monkeypatch, offer)
+    assert len(products) == 1
+    draft = products[0].purchase_cost_draft
+    assert draft.source_purchase_amount is not None
+    assert float(draft.source_purchase_amount) == 420.00
+
+
+def test_itlink_price_tags_reversed_still_picks_higher(monkeypatch):
+    """If <price> is higher than <rrp>, still use the higher value."""
+    products = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("rev", "SKU-REV", price="500.00", rrp="300.00"),
+    )
+    assert len(products) == 1
+    draft = products[0].purchase_cost_draft
+    assert draft.source_purchase_amount is not None
+    assert float(draft.source_purchase_amount) == 500.00
+
+
+def test_itlink_no_valid_price_returns_none(monkeypatch):
+    """When both price tags are invalid/zero, purchase cost is unconfirmed."""
+    offer = f"""\
+      <offer id="nov" available="true">
+        <vendorCode>SKU-NOV</vendorCode>
+        <name>Test</name>
+        <vendor>Brand</vendor>
+        <price>0</price>
+        <rrp>0</rrp>
+        <currencyId>UAH</currencyId>
+        <categoryId>category-1</categoryId>
+      </offer>
+    """
+    products = _parse_itlink_products(monkeypatch, offer)
+    assert len(products) == 1
+    draft = products[0].purchase_cost_draft
+    assert draft.source_purchase_amount is None
+
+
+def test_itlink_negative_price_uses_valid_rrp(monkeypatch):
+    """When <price> is negative but <rrp> is valid, use <rrp> only."""
+    products = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("neg", "SKU-NEG", price="-50.00", rrp="355.00"),
+    )
+    assert len(products) == 1
+    draft = products[0].purchase_cost_draft
+    assert draft.source_purchase_amount is not None
+    assert float(draft.source_purchase_amount) == 355.00
+
+
+def test_itlink_negative_rrp_uses_valid_price(monkeypatch):
+    """When <rrp> is negative but <price> is valid, use <price> only."""
+    products = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("neg2", "SKU-NEG2", price="200.00", rrp="-100.00"),
+    )
+    assert len(products) == 1
+    draft = products[0].purchase_cost_draft
+    assert draft.source_purchase_amount is not None
+    assert float(draft.source_purchase_amount) == 200.00
+
+
+def test_itlink_both_negative_returns_none(monkeypatch):
+    """When both price tags are negative, purchase cost is None."""
+    products = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("neg3", "SKU-NEG3", price="-50.00", rrp="-100.00"),
+    )
+    assert len(products) == 1
+    draft = products[0].purchase_cost_draft
+    assert draft.source_purchase_amount is None
+
+
+def test_itlink_price_change_on_reimport_updates(monkeypatch):
+    """Reimport with different supplier prices updates purchase cost accordingly."""
+    products_first = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("change-1", "SKU-CHANGE", price="200.00", rrp="300.00"),
+    )
+    products_second = _parse_itlink_products(
+        monkeypatch,
+        _price_offer_xml("change-2", "SKU-CHANGE", price="400.00", rrp="500.00"),
+    )
+    assert len(products_first) == 1
+    assert len(products_second) == 1
+    assert float(products_first[0].purchase_cost_draft.source_purchase_amount) == 300.00
+    assert float(products_second[0].purchase_cost_draft.source_purchase_amount) == 500.00

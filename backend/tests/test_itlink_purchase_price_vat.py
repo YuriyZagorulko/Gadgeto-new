@@ -148,9 +148,11 @@ def test_equal_prices_both_valid(itlink_module, monkeypatch, rate_44_3):
     assert draft.source_purchase_amount == Decimal("100.00")
 
 
-def test_missing_second_price_unconfirmed_not_lower_fallback(
+def test_single_valid_price_used_when_other_tag_is_zero(
     itlink_module, monkeypatch, rate_44_3
 ):
+    """When only one price tag is valid (the other is 0), use the valid one.
+    IT-Link has no discounts — a single valid price is the purchase cost."""
     offer = """
       <offer id="2" available="true">
         <vendorCode>SKU-2</vendorCode>
@@ -163,14 +165,18 @@ def test_missing_second_price_unconfirmed_not_lower_fallback(
       </offer>"""
     products = _parse_offers(itlink_module, offer, monkeypatch=monkeypatch)
     draft = products[0].purchase_cost_draft
-    assert draft.purchase_cost_usd is None
-    assert draft.purchase_cost_status == "unconfirmed"
-    assert draft.purchase_cost_unconfirmed_reason == "invalid_source_price"
+    assert draft.purchase_cost_status == "confirmed"
+    assert draft.source_purchase_amount == Decimal("100.00")
+    assert draft.purchase_cost_usd == (
+        Decimal("100.00") / Decimal("44.3")
+    ).quantize(Decimal("0.0001"))
 
 
-def test_retail_markup_uses_lower_price_not_purchase_max(
+def test_retail_markup_uses_purchase_max_not_lower_price(
     itlink_module, monkeypatch, rate_44_3
 ):
+    """Retail price base must be the IT-Link purchase max (higher of price/rrp),
+    not the lower <price> tag.  IT-Link has no discounts."""
     retail_uah = []
     offer = """
       <offer id="retail" available="true">
@@ -188,9 +194,31 @@ def test_retail_markup_uses_lower_price_not_purchase_max(
         monkeypatch=monkeypatch,
         record_retail_price_uah=retail_uah,
     )
-    assert retail_uah == [209.04]
+    assert retail_uah == [285.0]
     products = _parse_offers(itlink_module, offer, monkeypatch=monkeypatch)
     assert products[0].purchase_cost_draft.source_purchase_amount == Decimal("285.00")
+    # IT-Link has no discounts → old_price must not be set
+    assert products[0].old_price is None
+
+
+def test_itlink_no_old_price_discount_created(
+    itlink_module, monkeypatch, rate_44_3
+):
+    """IT-Link must never create old_price / discount from <price> vs <rrp>."""
+    offer = """
+      <offer id="nodisc" available="true">
+        <vendorCode>SKU-NODISC</vendorCode>
+        <name>Test No Discount</name>
+        <vendor>Brand</vendor>
+        <price>279.96</price>
+        <rrp>355.00</rrp>
+        <currencyId>UAH</currencyId>
+        <categoryId>category-1</categoryId>
+      </offer>"""
+    products = _parse_offers(itlink_module, offer, monkeypatch=monkeypatch)
+    assert products[0].old_price is None
+    # Purchase cost is the higher value (355.00), not the lower (279.96)
+    assert products[0].purchase_cost_draft.source_purchase_amount == Decimal("355.00")
 
 
 def test_royaltoys_still_uses_price_only(itlink_module, monkeypatch, rate_44_3):
